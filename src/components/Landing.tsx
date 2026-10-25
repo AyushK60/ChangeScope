@@ -39,14 +39,17 @@ const STEPS = [
   },
 ]
 
-/** Illustrative graph geometry — decorative, not the demo fixture. */
+/** Illustrative graph geometry — decorative, not the demo fixture.
+ *  Composed like the explorer: a constellation with one highlighted group
+ *  region (graticule ring), a selected node with the double-ring treatment,
+ *  and calm directional edges. */
 const ILLUSTRATION_NODES = [
-  { id: 'web', label: 'web', x: 78, y: 96, r: 13, color: '#5fa8dd', float: 7 },
-  { id: 'api', label: 'api', x: 196, y: 52, r: 11, color: '#5fce9b', float: 9 },
-  { id: 'core', label: 'core', x: 148, y: 132, r: 15, color: '#a78bfa', float: 6 },
-  { id: 'shared', label: 'shared', x: 258, y: 128, r: 12, color: '#e3c06a', float: 8 },
-  { id: 'data', label: 'data', x: 92, y: 190, r: 12, color: '#e2836b', float: 7 },
-  { id: 'tools', label: 'tools', x: 226, y: 202, r: 8, color: '#8fa7bd', float: 10 },
+  { id: 'web', label: 'web', x: 74, y: 92, r: 11, color: '#54b6e6', float: 7 },
+  { id: 'api', label: 'api', x: 200, y: 48, r: 9, color: '#66d687', float: 9 },
+  { id: 'core', label: 'core', x: 150, y: 130, r: 13, color: '#a766d6', float: 6, selected: true },
+  { id: 'shared', label: 'shared', x: 262, y: 124, r: 10, color: '#d6c866', float: 8 },
+  { id: 'data', label: 'data', x: 90, y: 192, r: 10, color: '#66c4d6', float: 7 },
+  { id: 'tools', label: 'tools', x: 228, y: 204, r: 7, color: '#8fa7bd', float: 10 },
 ]
 const ILLUSTRATION_EDGES: Array<[string, string]> = [
   ['web', 'core'],
@@ -57,6 +60,8 @@ const ILLUSTRATION_EDGES: Array<[string, string]> = [
   ['api', 'data'],
   ['tools', 'data'],
 ]
+/** Region ring around the highlighted cluster (decorative graticule). */
+const ILLUSTRATION_REGION = { cx: 148, cy: 122, rx: 74, ry: 62 }
 
 export function Landing({ onExplore }: LandingProps) {
   const [url, setUrl] = useState('')
@@ -138,10 +143,42 @@ export function Landing({ onExplore }: LandingProps) {
 
         <div className="landing-hero-visual" ref={parallaxRef} data-testid="landing-visual">
           <svg viewBox="0 0 320 260" role="img" aria-label="Illustrative module architecture graph">
+            <defs>
+              <radialGradient id="illu-region" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stopColor="#a766d6" stopOpacity="0.10" />
+                <stop offset="78%" stopColor="#a766d6" stopOpacity="0.05" />
+                <stop offset="100%" stopColor="#a766d6" stopOpacity="0" />
+              </radialGradient>
+            </defs>
+            {/* Group containment region — echoes the explorer's graticule enclosure */}
+            <ellipse
+              cx={ILLUSTRATION_REGION.cx}
+              cy={ILLUSTRATION_REGION.cy}
+              rx={ILLUSTRATION_REGION.rx}
+              ry={ILLUSTRATION_REGION.ry}
+              fill="url(#illu-region)"
+              stroke="#a766d6"
+              strokeOpacity="0.35"
+              strokeWidth="1"
+              className="illu-region"
+            />
+            <ellipse
+              cx={ILLUSTRATION_REGION.cx}
+              cy={ILLUSTRATION_REGION.cy}
+              rx={ILLUSTRATION_REGION.rx + 7}
+              ry={ILLUSTRATION_REGION.ry + 7}
+              fill="none"
+              stroke="#a766d6"
+              strokeOpacity="0.22"
+              strokeWidth="1"
+              strokeDasharray="2 6"
+              className="illu-region"
+            />
             {ILLUSTRATION_EDGES.map(([from, to]) => {
               const a = ILLUSTRATION_NODES.find((n) => n.id === from)
               const b = ILLUSTRATION_NODES.find((n) => n.id === to)
               if (!a || !b) return null
+              const highlighted = a.id === 'core' || b.id === 'core'
               return (
                 <line
                   key={`${from}-${to}`}
@@ -149,16 +186,22 @@ export function Landing({ onExplore }: LandingProps) {
                   y1={a.y}
                   x2={b.x}
                   y2={b.y}
-                  className="illu-edge"
-                  stroke="#3a4f68"
-                  strokeWidth={1.4}
+                  className={highlighted ? 'illu-edge illu-edge-strong' : 'illu-edge'}
+                  stroke={highlighted ? '#a766d6' : '#3a4f68'}
+                  strokeWidth={highlighted ? 1.6 : 1.1}
                 />
               )
             })}
             {ILLUSTRATION_NODES.map((node, i) => (
               <g key={node.id} className="illu-node" style={{ animationDelay: `${i * 0.35}s` }}>
+                {node.selected && (
+                  <>
+                    <circle cx={node.x} cy={node.y} r={node.r + 5} fill="none" stroke={node.color} strokeOpacity="0.8" strokeWidth="1.4" />
+                    <circle cx={node.x} cy={node.y} r={node.r + 10} fill="none" stroke={node.color} strokeOpacity="0.25" strokeWidth="1" />
+                  </>
+                )}
                 <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} opacity={0.92} />
-                <text x={node.x} y={node.y - node.r - 6} textAnchor="middle" className="illu-label">
+                <text x={node.x} y={node.y - node.r - 8} textAnchor="middle" className="illu-label">
                   {node.label}
                 </text>
               </g>
