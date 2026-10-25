@@ -1,6 +1,25 @@
 # M1 UX acceptance: premium semantic graph
 
-## Visual bar
+## M1.5 Phase B2 additions (manager-friendly experience) — v0.2
+
+- Graph-first workspace: the interactive graph fills the hero (~80% of the viewport below top
+  navigation); no permanently open side panel; richer statistics live in a collapsible details
+  section below the graph and never block navigation.
+- Floating legend: semi-transparent, collapsible, top-right of the graph. Area entries derive
+  names/colors/counts from the current graph data (no hardcoded group colors); connection entries
+  use live counts from the current view. Hovering or pinning an entry emphasizes matching elements
+  and dims the rest; dimmed elements stay visible.
+- Dual-audience language: friendly explanations first, precise terms secondary ("parts of the
+  application (modules)", "may need checking (candidate impact)"); a Technical-terms switch reveals
+  additional technical rows. Impact is always labeled potential; sizes/disclaimers state that
+  connection counts are not quality, importance or risk.
+- Progressive disclosure: overview shows identity/revision, counts and navigation hints in a compact
+  contextual card; a selected module gets name, connections, reliance counts, potential impact and
+  an "Open technical details" affordance.
+- Responsive: narrow viewports keep the hero dominant, collapse the legend to a pill, and fit the
+  contextual card; details remain reachable.
+
+## Visual bar (M1 baseline, unchanged)
 Polished developer-tool aesthetic; graph is main attraction. Clear, calm colors and typography; readable nodes, directional edges/legend, contrast and hierarchy. No flashy 3D dependency universe or copy of competitor UX.
 
 ## Navigation tests

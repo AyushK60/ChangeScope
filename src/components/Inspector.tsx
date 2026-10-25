@@ -1,7 +1,9 @@
 /**
- * Persistent inspector: context for the current semantic level.
- * Every number is computed live from the fixture via src/graph utilities —
- * the same implementations the unit tests pin down. No hardcoded UI numbers.
+ * Inspector content: rich statistics for the current semantic level, rendered
+ * inside the details section below the graph. Dual-audience labels — friendly
+ * English first, precise term second — with extra technical rows revealed in
+ * Technical mode. Every number is computed live from the fixture via src/graph
+ * (the same implementations the unit tests pin down). No hardcoded numbers.
  */
 
 import { useMemo } from 'react'
@@ -17,23 +19,38 @@ import {
 } from '../graph/traversal'
 import { degreeCounts, groupStats, moduleMetrics, repositoryMetrics } from '../graph/metrics'
 import type { View } from '../state/navigation'
-import { groupColor } from '../theme'
+import { IMPACT_DISCLAIMER, SIZE_DISCLAIMER, TERMS } from '../graph/plainLanguage'
 
 interface InspectorProps {
   graph: RepositoryGraph
   index: GraphIndex
   view: View
+  groupColorOf: (id: string) => string
   onOpenModule: (id: string) => void
   onOpenGroup: (id: string) => void
 }
 
-export function Inspector({ graph, index, view, onOpenModule, onOpenGroup }: InspectorProps) {
+export function Inspector({ graph, index, view, groupColorOf, onOpenModule, onOpenGroup }: InspectorProps) {
   if (view.kind === 'overview')
     return (
-      <OverviewInspector graph={graph} index={index} onOpenGroup={onOpenGroup} onOpenModule={onOpenModule} />
+      <OverviewInspector
+        graph={graph}
+        index={index}
+        groupColorOf={groupColorOf}
+        onOpenGroup={onOpenGroup}
+        onOpenModule={onOpenModule}
+      />
     )
   if (view.kind === 'group')
-    return <GroupInspector graph={graph} index={index} groupId={view.groupId} onOpenModule={onOpenModule} />
+    return (
+      <GroupInspector
+        graph={graph}
+        index={index}
+        groupId={view.groupId}
+        groupColorOf={groupColorOf}
+        onOpenModule={onOpenModule}
+      />
+    )
   return (
     <ModuleInspector
       graph={graph}
@@ -52,11 +69,13 @@ function SyntheticChip() {
 function OverviewInspector({
   graph,
   index,
+  groupColorOf,
   onOpenGroup,
   onOpenModule,
 }: {
   graph: RepositoryGraph
   index: GraphIndex
+  groupColorOf: (id: string) => string
   onOpenGroup: (id: string) => void
   onOpenModule: (id: string) => void
 }) {
@@ -70,7 +89,7 @@ function OverviewInspector({
       </h2>
       <dl className="meta-list">
         <div>
-          <dt>identity</dt>
+          <dt>name</dt>
           <dd className="mono">{graph.repository.identity}</dd>
         </div>
         <div>
@@ -87,40 +106,46 @@ function OverviewInspector({
         </div>
       </dl>
 
-      <h3>Graph metrics</h3>
+      <h3>
+        The architecture at a glance <span className="tech-term">(graph metrics)</span>
+      </h3>
       <div className="stat-grid" data-testid="inspector-metrics">
-        <Stat label="modules" value={metrics.modules} />
-        <Stat label="imports" value={metrics.imports} />
-        <Stat label="groups" value={metrics.groups} />
-        <Stat label="modules in cycles" value={metrics.cyclicModules} />
-        <Stat label="unresolved imports" value={metrics.unresolved} />
+        <Stat friendly={`${graph.nodes.length} parts of the application`} label={TERMS.module.technical + 's'} value={metrics.modules} />
+        <Stat friendly={`${graph.edges.length} connections between parts`} label={TERMS.connection.technical + 's'} value={metrics.imports} />
+        <Stat friendly={`${graph.groups.length} areas of the application`} label={TERMS.group.technical + 's'} value={metrics.groups} />
+        <Stat friendly={`${metrics.cyclicModules} parts in a loop`} label={`in ${TERMS.cycle.technical.split('(')[0].trim()}s`} value={metrics.cyclicModules} />
+        <Stat friendly={`${metrics.unresolved} connections we could not trace`} label={TERMS.unresolved.technical} value={metrics.unresolved} />
       </div>
 
-      <h3>Largest fan-in (direct importers)</h3>
+      <h3>
+        Most relied-upon parts <span className="tech-term">({TERMS.fanIn.technical})</span>
+      </h3>
       <ul className="fanin-list">
         {metrics.topFanIn.map((hub, i) => (
           <li key={hub.id}>
             <button type="button" className="list-link" onClick={() => onOpenModule(hub.id)}>
               <span className="rank">{i + 1}</span>
               <span className="list-label">{moduleLabel(hub.id)}</span>
-              <span className="list-count">imported by {hub.inDegree}</span>
+              <span className="list-count">relied on by {hub.inDegree}</span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="fineprint">High fan-in means many importers — it is a size metric, not a risk score.</p>
+      <p className="fineprint">{SIZE_DISCLAIMER}</p>
 
-      <h3>Groups</h3>
+      <h3>
+        Areas <span className="tech-term">(module groups)</span>
+      </h3>
       <ul className="group-list">
         {graph.groups.map((group) => {
           const s = stats.get(group.id)
           return (
             <li key={group.id}>
               <button type="button" className="list-link" onClick={() => onOpenGroup(group.id)}>
-                <span className="group-dot" style={{ background: groupColor(group.id) }} aria-hidden />
+                <span className="group-dot" style={{ background: groupColorOf(group.id) }} aria-hidden />
                 <span className="list-label">{group.label}</span>
                 <span className="list-count">
-                  {group.nodeIds.length} modules · {s?.outgoingImports ?? 0} imports out
+                  {group.nodeIds.length} parts · {s?.outgoingImports ?? 0} connections out
                 </span>
               </button>
             </li>
@@ -130,7 +155,9 @@ function OverviewInspector({
 
       {graph.unresolved.length > 0 && (
         <>
-          <h3>Unresolved imports</h3>
+          <h3>
+            Connections we could not trace <span className="tech-term">({TERMS.unresolved.technical})</span>
+          </h3>
           <ul className="unresolved-list">
             {graph.unresolved.map((relation) => (
               <li key={`${relation.file}:${relation.specifier}`}>
@@ -146,6 +173,10 @@ function OverviewInspector({
         {graph.coverage.notes.join(' ')} Supported {graph.coverage.supportedFiles} / skipped{' '}
         {graph.coverage.skippedFiles} files.
       </p>
+      <p className="fineprint tech-only">
+        Schema {graph.schemaVersion} · direction contract: edge source imports target · evidence origin{' '}
+        <span className="mono">synthetic-fixture</span>.
+      </p>
     </section>
   )
 }
@@ -154,11 +185,13 @@ function GroupInspector({
   graph,
   index,
   groupId,
+  groupColorOf,
   onOpenModule,
 }: {
   graph: RepositoryGraph
   index: GraphIndex
   groupId: string
+  groupColorOf: (id: string) => string
   onOpenModule: (id: string) => void
 }) {
   const group = index.groupById.get(groupId)
@@ -167,7 +200,7 @@ function GroupInspector({
   if (!group) {
     return (
       <section className="inspector-section">
-        <h2>Unknown group</h2>
+        <h2>Unknown area</h2>
         <p className="fineprint">Group “{groupId}” does not exist in this fixture.</p>
       </section>
     )
@@ -176,28 +209,31 @@ function GroupInspector({
   return (
     <section className="inspector-section" data-testid="inspector-group">
       <h2>
-        <span className="group-dot" style={{ background: groupColor(group.id) }} aria-hidden /> {group.label}
+        <span className="group-dot" style={{ background: groupColorOf(group.id) }} aria-hidden /> {group.label}
+        <span className="tech-term">({TERMS.group.technical})</span>
       </h2>
       <p className="fineprint">{group.note}</p>
       <div className="stat-grid">
-        <Stat label="modules" value={group.nodeIds.length} />
-        <Stat label="internal imports" value={stats?.internalImports ?? 0} />
-        <Stat label="imports out" value={stats?.outgoingImports ?? 0} />
-        <Stat label="imported by (edges in)" value={stats?.incomingDependents ?? 0} />
+        <Stat friendly="parts in this area" label={TERMS.module.technical + 's'} value={group.nodeIds.length} />
+        <Stat friendly="connections inside the area" label="internal imports" value={stats?.internalImports ?? 0} />
+        <Stat friendly="connections this area uses from others" label="imports out" value={stats?.outgoingImports ?? 0} />
+        <Stat friendly="connections other areas rely on" label="imported by (edges in)" value={stats?.incomingDependents ?? 0} />
       </div>
 
       {stats && stats.importsToGroups.length > 0 && (
         <p className="fineprint">
-          Imports into: {stats.importsToGroups.map((id) => index.groupById.get(id)?.label ?? id).join(', ')}
+          This area uses parts from: {stats.importsToGroups.map((id) => index.groupById.get(id)?.label ?? id).join(', ')}
         </p>
       )}
       {stats && stats.importedByGroups.length > 0 && (
         <p className="fineprint">
-          Imported by: {stats.importedByGroups.map((id) => index.groupById.get(id)?.label ?? id).join(', ')}
+          Other areas relying on it: {stats.importedByGroups.map((id) => index.groupById.get(id)?.label ?? id).join(', ')}
         </p>
       )}
 
-      <h3>Modules</h3>
+      <h3>
+        Parts in this area <span className="tech-term">(modules)</span>
+      </h3>
       <ul className="module-list">
         {group.nodeIds.map((id) => {
           const degree = degreeCounts(index, id)
@@ -207,17 +243,19 @@ function GroupInspector({
               <button type="button" className="list-link" onClick={() => onOpenModule(id)}>
                 <span className="list-label">
                   {moduleLabel(id)}
-                  {cycle && <span className="chip chip-cycle" title="Part of an import cycle">cycle</span>}
+                  {cycle && <span className="chip chip-cycle" title="Part of an import cycle">in a loop</span>}
                 </span>
                 <span className="list-count">
-                  ↓{degree.outDegree} ↑{degree.inDegree}
+                  uses {degree.outDegree} · relied on by {degree.inDegree}
                 </span>
               </button>
             </li>
           )
         })}
       </ul>
-      <p className="fineprint">↓ = imports · ↑ = imported by. Slate nodes in the graph are boundary modules from other groups.</p>
+      <p className="fineprint">
+        Pale dots in the graph are parts from other areas that connect here ({TERMS.group.friendly}s).
+      </p>
     </section>
   )
 }
@@ -258,7 +296,7 @@ function ModuleInspector({
   if (!node || !metrics || !impact) {
     return (
       <section className="inspector-section">
-        <h2>Unknown module</h2>
+        <h2>Unknown part</h2>
         <p className="fineprint">Module “{moduleId}” does not exist in this fixture.</p>
       </section>
     )
@@ -279,24 +317,33 @@ function ModuleInspector({
           </button>
         )}
       </div>
+      <p className="fineprint tech-only">stable id: <span className="mono">{node.id}</span></p>
 
       <div className="stat-grid" data-testid="inspector-module-metrics">
-        <Stat label="imports" value={metrics.outDegree} />
-        <Stat label="imported by" value={metrics.inDegree} />
-        <Stat label="candidate impact" value={metrics.transitiveDependents} testId="stat-transitive-dependents" />
-        <Stat label="pulls in (transitive)" value={metrics.transitiveDependencies} />
+        <Stat friendly={`uses ${metrics.outDegree} other ${TERMS.module.friendly}s`} label={TERMS.dependencies.technical} value={metrics.outDegree} />
+        <Stat friendly={`relied on by ${metrics.inDegree} other ${TERMS.module.friendly}s`} label={TERMS.dependents.technical} value={metrics.inDegree} />
+        <Stat
+          friendly={`up to ${metrics.transitiveDependents} parts may need checking (potential)`}
+          label={TERMS.impact.technical}
+          value={metrics.transitiveDependents}
+          testId="stat-transitive-dependents"
+        />
+        <Stat friendly={`pulls in ${metrics.transitiveDependencies} parts through its connections`} label="transitive dependencies" value={metrics.transitiveDependencies} />
       </div>
+      <p className="fineprint">{IMPACT_DISCLAIMER}</p>
 
       {metrics.onCycle && (
         <p className="cycle-warning" data-testid="cycle-warning">
-          This module sits on an import cycle with {cyclePeers.map((id) => moduleLabel(id)).join(', ')}.
-          Impact can travel around the cycle; review peers together.
+          This part and {cyclePeers.map((id) => moduleLabel(id)).join(', ')} are {TERMS.cycle.friendly} (
+          {TERMS.cycle.technical}). Impact can travel around the loop; review peers together.
         </p>
       )}
 
-      <h3>Imports ({deps.length})</h3>
+      <h3>
+        Uses ({deps.length}) <span className="tech-term">({TERMS.dependencies.technical})</span>
+      </h3>
       {deps.length === 0 ? (
-        <p className="fineprint">Imports nothing{node.groupId === 'g:packages/shared' ? ' — foundational by design.' : '.'}</p>
+        <p className="fineprint">Uses nothing{node.groupId === 'g:packages/shared' ? ' — a foundation area by design.' : '.'}</p>
       ) : (
         <ul className="module-list">
           {deps.map((id) => (
@@ -305,9 +352,11 @@ function ModuleInspector({
         </ul>
       )}
 
-      <h3>Imported by ({dents.length})</h3>
+      <h3>
+        Relied on by ({dents.length}) <span className="tech-term">({TERMS.dependents.technical})</span>
+      </h3>
       {dents.length === 0 ? (
-        <p className="fineprint">No module imports this one directly.</p>
+        <p className="fineprint">No part relies on this one directly.</p>
       ) : (
         <ul className="module-list">
           {dents.map((id) => (
@@ -319,10 +368,11 @@ function ModuleInspector({
       {impact.affected.size > 0 && (
         <>
           <details className="impact-details" data-testid="impact-details">
-            <summary>Candidate impact — {impact.affected.size} module{impact.affected.size === 1 ? '' : 's'}</summary>
+            <summary>
+              May need checking — {impact.affected.size} part{impact.affected.size === 1 ? '' : 's'} (potential)
+            </summary>
             <p className="fineprint">
-              Modules with a directed import path into this one. Candidates for review, not proven
-              breakage.
+              {TERMS.impact.friendly} — {TERMS.impact.technical}. {IMPACT_DISCLAIMER}
             </p>
             <ul className="module-list compact">
               {[...impact.affected].sort().map((id) => (
@@ -332,7 +382,7 @@ function ModuleInspector({
           </details>
           {examplePath && (
             <div className="example-path" data-testid="example-path">
-              <div className="fineprint">Example path from {moduleLabel(examplePath.from)}:</div>
+              <div className="fineprint">Example connection path from {moduleLabel(examplePath.from)}:</div>
               <ol className="path-chain">
                 {examplePath.path.map((id, i) => (
                   <li key={`${id}:${i}`}>
@@ -380,11 +430,22 @@ function NeighborRow({
   )
 }
 
-function Stat({ label, value, testId }: { label: string; value: number; testId?: string }) {
+function Stat({
+  label,
+  value,
+  friendly,
+  testId,
+}: {
+  label: string
+  value: number
+  friendly?: string
+  testId?: string
+}) {
   return (
     <div className="stat" data-testid={testId}>
       <span className="stat-value">{value}</span>
       <span className="stat-label">{label}</span>
+      {friendly && <span className="stat-friendly">{friendly}</span>}
     </div>
   )
 }

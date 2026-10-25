@@ -1,27 +1,29 @@
 /**
- * App shell: semantic navigation state -> view model -> GraphView + panels.
+ * App shell — graph-first workspace:
+ *   hero (the graph, ~full viewport height, with floating legend + contextual
+ *   card overlays) then a collapsible details section below the fold.
  * All numbers shown anywhere are computed from the fixture via src/graph.
  */
 
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { buildGraphIndex, validateRepositoryGraph } from './graph/graphUtils'
 import { SYNTHETIC_GRAPH } from './fixtures/syntheticRepo'
-import { repositoryMetrics } from './graph/metrics'
 import { buildFocusModel, buildGroupModel, buildOverviewModel } from './graph/viewModel'
 import type { ViewModel } from './graph/viewModel'
+import { buildGroupColorMap, colorOf } from './graph/groupColors'
+import { buildLegendModel } from './graph/legend'
+import type { LegendHighlight } from './graph/legend'
 import { goBack, navigate, resetNavigation } from './state/navigation'
 import type { NavigationState, View } from './state/navigation'
 import { GraphView } from './components/GraphView'
 import { Breadcrumbs } from './components/Breadcrumbs'
 import { SearchBox } from './components/SearchBox'
-import { Inspector } from './components/Inspector'
-import { Legend } from './components/Legend'
-import { MetricsBar } from './components/MetricsBar'
+import { FloatingLegend } from './components/FloatingLegend'
+import { ContextCard } from './components/ContextCard'
+import { DetailsPanel } from './components/DetailsPanel'
 
 function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(
-    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
+  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
     const onChange = () => setReduced(query.matches)
@@ -49,19 +51,35 @@ export default function App() {
     { current: { kind: 'overview' } as View, history: [] },
   )
   const [hops, setHops] = useState<1 | 2>(1)
-  // Desktop shows the inspector by default; narrow screens start collapsed so
-  // the graph keeps a usable height (the drawer is one tap away).
-  const [inspectorOpen, setInspectorOpen] = useState(
-    () => window.matchMedia('(min-width: 901px)').matches,
-  )
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [technical, setTechnical] = useState(false)
+  const [highlight, setHighlight] = useState<LegendHighlight>(null)
+  const mainRef = useRef<HTMLElement | null>(null)
+  const detailsRef = useRef<HTMLDivElement | null>(null)
 
   const index = useMemo(() => buildGraphIndex(SYNTHETIC_GRAPH), [])
   const validationErrors = useMemo(() => validateRepositoryGraph(SYNTHETIC_GRAPH), [])
-  const metrics = useMemo(() => repositoryMetrics(SYNTHETIC_GRAPH, index), [index])
+  const groupColors = useMemo(() => buildGroupColorMap(SYNTHETIC_GRAPH.groups.map((g) => g.id)), [])
+  const groupColorOf = (id: string) => colorOf(groupColors, id)
   const model = useMemo(() => viewModelFor(nav, hops, index), [nav, hops, index])
+  const legend = useMemo(() => buildLegendModel(SYNTHETIC_GRAPH, model, groupColors), [model, groupColors])
 
   const openModule = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'focus', moduleId: id } })
   const openGroup = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'group', groupId: id } })
+
+  const view = nav.current
+
+  // Navigating returns the viewer to the hero graph.
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }, [view, reducedMotion])
+
+  const openDetails = () => {
+    setDetailsOpen(true)
+    window.setTimeout(() => {
+      detailsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    }, 30)
+  }
 
   // Escape navigates back unless focus is in an input (search handles its own Escape).
   useEffect(() => {
@@ -73,8 +91,6 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
-
-  const view = nav.current
 
   return (
     <div className="app-shell">
@@ -89,7 +105,6 @@ export default function App() {
           </span>
         </div>
         <SearchBox graph={SYNTHETIC_GRAPH} onSelect={openModule} />
-        <MetricsBar metrics={metrics} />
       </header>
 
       <div className="nav-strip">
@@ -127,15 +142,6 @@ export default function App() {
           <button type="button" className="ghost-button" onClick={() => dispatchNav({ type: 'reset' })} data-testid="reset-view">
             Overview
           </button>
-          <button
-            type="button"
-            className="ghost-button inspector-toggle"
-            onClick={() => setInspectorOpen((open) => !open)}
-            aria-expanded={inspectorOpen}
-            data-testid="inspector-toggle"
-          >
-            {inspectorOpen ? 'Hide details' : 'Show details'}
-          </button>
         </div>
       </div>
 
@@ -145,18 +151,44 @@ export default function App() {
         </div>
       )}
 
-      <main className="workspace">
-        <GraphView model={model} index={index} reducedMotion={reducedMotion} onNodeClick={handleNodeClick} />
-        <aside className={`inspector${inspectorOpen ? ' open' : ''}`} aria-label="Details inspector" data-testid="inspector">
-          <Inspector graph={SYNTHETIC_GRAPH} index={index} view={view} onOpenModule={openModule} onOpenGroup={openGroup} />
-        </aside>
+      <main className="main-scroll" ref={mainRef} data-testid="main-scroll">
+        <section className="graph-hero" data-testid="graph-hero">
+          <GraphView
+            model={model}
+            index={index}
+            reducedMotion={reducedMotion}
+            groupColorMap={groupColors}
+            highlight={highlight}
+            onNodeClick={handleNodeClick}
+          />
+          <FloatingLegend
+            legend={legend}
+            highlight={highlight}
+            onHighlightChange={setHighlight}
+            defaultOpen={window.matchMedia('(min-width: 901px)').matches}
+          />
+          <ContextCard graph={SYNTHETIC_GRAPH} index={index} view={view} onOpenDetails={openDetails} />
+        </section>
+
+        <DetailsPanel
+          graph={SYNTHETIC_GRAPH}
+          index={index}
+          view={view}
+          groupColorOf={groupColorOf}
+          open={detailsOpen}
+          onToggleOpen={() => setDetailsOpen((open) => !open)}
+          technical={technical}
+          onToggleTechnical={() => setTechnical((t) => !t)}
+          onOpenModule={openModule}
+          onOpenGroup={openGroup}
+        />
+        <div ref={detailsRef} aria-hidden="true" />
       </main>
 
       <footer className="status-strip">
-        <Legend />
         <span className="fineprint">
-          Click a group to drill in · click a module to focus · Esc goes back · “/” searches. Sizes encode
-          direct degree. {reducedMotion ? 'Reduced motion honored.' : ''}
+          Click a colored area to explore · click a part to focus · Esc goes back · “/” searches · details and
+          statistics live below the graph. Sizes encode connection counts only.
         </span>
       </footer>
     </div>
@@ -164,7 +196,6 @@ export default function App() {
 
   function handleNodeClick(id: string) {
     if (view.kind === 'overview') {
-      // Overview nodes are groups; clicking a group drills into it.
       openGroup(id)
       return
     }

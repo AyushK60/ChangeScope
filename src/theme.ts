@@ -1,9 +1,11 @@
 /**
- * Calm, high-contrast dark palette. Distinct hues per semantic group; direction
- * encoding reserved for edges (amber = incoming dependents, cyan = outgoing imports).
+ * Calm, high-contrast dark palette. Group hues are NOT defined here — they are
+ * derived from graph data via src/graph/groupColors.ts. Direction encoding is
+ * reserved for edges (amber = incoming dependents, cyan = outgoing imports).
  */
 
 import type { EdgeRole, NodeRole } from './graph/viewModel'
+import { colorOf, FALLBACK_GROUP_COLOR } from './graph/groupColors'
 
 export const PALETTE = {
   bg: '#0a0e13',
@@ -17,39 +19,26 @@ export const PALETTE = {
   accent: '#5cc8f0',
   focusNode: '#f2f6fa',
   external: '#5c6e82',
-  edgeDefault: '#2b3a4d',
+  edgeDefault: '#33465c',
   edgeInternal: '#3a4f68',
+  edgeCrossGroup: '#5d7396',
   edgeIncoming: '#e8a35c',
   edgeOutgoing: '#4fb6e8',
+  dimNode: '#182130',
+  dimEdge: '#151d28',
   synthetic: '#e0b368',
 } as const
 
-/** Group hue assignment follows the fixture's group order (stable, documented). */
-export const GROUP_COLORS: Readonly<Record<string, string>> = {
-  'g:apps/web': '#5fa8dd',
-  'g:apps/api': '#5fce9b',
-  'g:packages/core': '#a78bfa',
-  'g:packages/shared': '#e3c06a',
-  'g:packages/data': '#e2836b',
-  'g:tools': '#8fa7bd',
-}
+export { FALLBACK_GROUP_COLOR, colorOf }
 
-export const FALLBACK_GROUP_COLOR = '#7d93a9'
-
-export function groupColor(groupId: string): string {
-  return GROUP_COLORS[groupId] ?? FALLBACK_GROUP_COLOR
-}
-
-export function nodeColor(role: NodeRole, groupId: string): string {
+export function nodeColor(role: NodeRole, groupId: string, groupColorMap: Map<string, string>): string {
   switch (role) {
-    case 'group':
-      return groupColor(groupId)
     case 'external':
       return PALETTE.external
     case 'focus':
       return PALETTE.focusNode
     default:
-      return groupColor(groupId)
+      return colorOf(groupColorMap, groupId)
   }
 }
 
@@ -59,6 +48,8 @@ export function edgeColor(role: EdgeRole): string {
       return PALETTE.edgeIncoming
     case 'outgoing':
       return PALETTE.edgeOutgoing
+    case 'cross-group':
+      return PALETTE.edgeCrossGroup
     case 'internal':
       return PALETTE.edgeInternal
     default:

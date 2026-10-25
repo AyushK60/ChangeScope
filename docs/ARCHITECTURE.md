@@ -56,10 +56,14 @@ Accepted trade-offs (revisited if they bite):
 
 ```
 src/
-  graph/        pure data layer: types, validation, traversal, metrics, layout, view models, search
+  graph/        pure data layer: types, validation, traversal, metrics, layout, view models,
+                search, groupColors (derived palette), plainLanguage (dual-audience terms),
+                legend (legend model + emphasis rules)
   fixtures/     synthetic RepositoryGraph (clearly labeled, evidence origin 'synthetic-fixture')
   state/        navigation state machine (pure reducers, unit-tested)
-  components/   React shell: graph pane (Sigma), inspector, breadcrumbs, search, legend, controls
+  lib/          cameraTween (rAF-independent camera animation)
+  components/   React shell: graph pane (Sigma), floating legend, contextual card,
+                details panel (with Inspector content), breadcrumbs, search
 ```
 
 Rules:
@@ -68,6 +72,18 @@ Rules:
 - The React layer only *renders* view models produced by `src/graph/viewModel.ts`; it never
   recomputes traversals inline, so UI numbers and test numbers come from one implementation.
 - Node sizes are bounded functions of a **named metric** (direct degree), never a "risk score".
+- Group colors are **derived from graph data** (`buildGroupColorMap`, golden-angle hues, hex for
+  the WebGL renderer) — never hardcoded per repository group. One map feeds graph, legend and
+  inspector, so hues stay consistent across views and zoom levels.
+- Legend emphasis rules are pure functions (`src/graph/legend.ts`); the renderer applies them by
+  direct attribute mutation (Sigma's hover mechanism) — dimmed elements stay visible.
+
+## B2 workspace layout
+
+The workspace is graph-first: a hero section fills the viewport below the top bars (~80%), with
+the floating legend (top-right) and contextual card (bottom-left) as overlays; statistics and
+dependency lists live in a collapsible details section below the fold. The details section reuses
+the Inspector view-model rendering — information is reorganized, never removed.
 
 ## Verification hooks
 

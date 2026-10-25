@@ -17,6 +17,7 @@ describe('buildOverviewModel', () => {
 
   it('aggregates inter-group imports deterministically with counts', () => {
     expect(model.edges).toHaveLength(7)
+    expect(model.edges.every((e) => e.role === 'cross-group')).toBe(true)
     const webToShared = model.edges.find((e) => e.source === 'g:apps/web' && e.target === 'g:packages/shared')
     expect(webToShared?.label).toBe('3 imports')
     const apiToData = model.edges.find((e) => e.source === 'g:apps/api' && e.target === 'g:packages/data')
@@ -54,7 +55,7 @@ describe('buildGroupModel', () => {
 
   it('splits internal from crossing edges', () => {
     expect(model.edges.filter((e) => e.role === 'internal')).toHaveLength(7)
-    expect(model.edges.filter((e) => e.role !== 'internal')).toHaveLength(6)
+    expect(model.edges.filter((e) => e.role === 'cross-group')).toHaveLength(6)
   })
 })
 

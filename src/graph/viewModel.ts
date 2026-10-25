@@ -14,7 +14,7 @@ import { focusLayout, groupOverviewLayout, moduleLayout } from './layout'
 
 export type NodeRole = 'group' | 'module' | 'external' | 'focus' | 'dependent' | 'dependency' | 'both'
 
-export type EdgeRole = 'default' | 'internal' | 'incoming' | 'outgoing'
+export type EdgeRole = 'default' | 'internal' | 'incoming' | 'outgoing' | 'cross-group'
 
 export interface ViewNode {
   id: string
@@ -109,7 +109,7 @@ export function buildOverviewModel(graph: RepositoryGraph, index: GraphIndex): O
       source: entry.source,
       target: entry.target,
       size: 1 + Math.min(3, entry.count * 0.4),
-      role: 'default',
+      role: 'cross-group',
       label: `${entry.count} import${entry.count === 1 ? '' : 's'}`,
     }))
 
@@ -174,13 +174,16 @@ export function buildGroupModel(graph: RepositoryGraph, index: GraphIndex, group
   }
 
   const edges: ViewEdge[] = relevantEdges
-    .map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      size: memberIds.has(edge.source) && memberIds.has(edge.target) ? 1.7 : 1.1,
-      role: memberIds.has(edge.source) && memberIds.has(edge.target) ? ('internal' as EdgeRole) : ('default' as EdgeRole),
-    }))
+    .map((edge) => {
+      const bothInside = memberIds.has(edge.source) && memberIds.has(edge.target)
+      return {
+        id: edge.id,
+        source: edge.source,
+        target: edge.target,
+        size: bothInside ? 1.7 : 1.1,
+        role: bothInside ? ('internal' as EdgeRole) : ('cross-group' as EdgeRole),
+      }
+    })
     .sort((a, b) => a.id.localeCompare(b.id))
 
   return { kind: 'group', groupId, nodes, edges, boundaryCount: boundary.size, sizeMetric: MODULE_SIZE_METRIC }
@@ -237,6 +240,7 @@ export function buildFocusModel(
       else if (edge.target === moduleId) role = 'incoming'
       else if (canReachFocus(edge.source) && canReachFocus(edge.target)) role = 'incoming'
       else if (reachedFromFocus(edge.source) && reachedFromFocus(edge.target)) role = 'outgoing'
+      else if (index.nodeById.get(edge.source)?.groupId !== index.nodeById.get(edge.target)?.groupId) role = 'cross-group'
       else role = 'default'
       return {
         id: edge.id,
