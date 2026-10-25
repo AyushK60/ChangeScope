@@ -1,0 +1,84 @@
+# ChangeScope architecture decision record — v0.1 (M0)
+
+## Scope of this document
+
+M0 decisions that later milestones build on: frontend stack, graph renderer selection, and the
+separation between graph data (pure, testable) and graph rendering (interactive). Product scope
+itself lives in `docs/PRODUCT_SPEC.md`; edge semantics in `docs/GRAPH_SCHEMA.md`.
+
+## Stack
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| UI framework | React 19 + TypeScript (strict) | Contract-ready typing for the graph schema; broad tooling |
+| Build/dev server | Vite 7 | Fast local-first workflow; no backend in M1 |
+| Renderer | **Sigma.js 3 + Graphology** | See comparison below |
+| Unit tests | Vitest 3 | Runs the same TypeScript graph code the UI uses, headlessly |
+| Lint / types | ESLint 9 (flat config, typescript-eslint) + `tsc` | `npm run lint` / `npm run typecheck` are separate gates |
+
+## Renderer comparison (evaluated for M1+, thousands of directed relationships)
+
+Factual comparison of the three candidates. Licensing from each project's published license text.
+
+| Criterion | Sigma.js 3 + Graphology | Cytoscape.js | React Flow (xyflow) |
+| --- | --- | --- | --- |
+| Rendering | WebGL 2 (canvas fallback); built for large-graph exploration; commonly used with 10k+ nodes/edges | HTML5 canvas; comfortable in the low thousands of elements, needs edge culling beyond that | SVG edges + DOM nodes; excellent for editors, DOM cost per node limits dense graphs |
+| Data model | Graphology: standalone typed graph model + algorithms; usable headlessly in Node/tests, independent of any renderer | Model lives inside the Cytoscape instance (headless mode exists but ecosystem centers on the visual instance) | Flow-model keyed to React nodes; graph theory is out of scope |
+| Drill-down / semantic zoom | Not built in (by design); we own a semantic state machine (overview → group → module) and rebuild the rendered subgraph per level | Built-in layouts and element show/hide; drill-down typically via style/visibility filtering | Node/edge show/hide trivial; strongest for app-style panels rather than dense exploration |
+| Direction encoding | Edge color/width programmable; no built-in arrowheads (trade-off accepted, see below) | Built-in `target-arrow-shape` arrowheads | Trivial (SVG markers) |
+| React integration | Thin: own `useEffect` lifecycle around Sigma instance (~150 LOC), no wrapper dependency needed | Community wrappers of varying maintenance | Native React |
+| License | Sigma.js MIT; Graphology MIT | MIT | MIT core (attribution requested; paid Pro components optional) |
+
+### Decision: Sigma.js 3 + Graphology
+
+Rationale:
+
+1. **Performance headroom.** The product promise is "thousands of directed relationships" that stay
+   interactive; WebGL rendering is the only one of the three designed for that scale first.
+2. **Testable data model.** `docs/GRAPH_SCHEMA.md` requires graph data independent of layout and
+   rendering, and traversals reused by UI and tests. Graphology is a plain data structure we can
+   instantiate in Vitest without a DOM; the reverse-impact traversals used by the UI are the same
+   functions the tests exercise.
+3. **Deterministic layouts.** Force-directed animation fights reproducible screenshots and tests.
+   Neither Sigma nor the contract demands it: we compute deterministic layouts in-repo (rings by
+   semantic role), so identical input always yields identical geometry.
+4. **License-clean.** MIT across the board.
+
+Accepted trade-offs (revisited if they bite):
+
+- **No built-in arrowheads.** Direction is encoded by (a) the legend "`A -> B` means A imports B",
+  (b) edge color once a module is focused — cyan for outgoing imports, amber for incoming
+  dependents — and (c) exact incoming/outgoing lists in the inspector. If arrowheads become
+  necessary, `@sigma/edge-arrow` is a drop-in candidate to evaluate.
+- **Lower-level styling** than Cytoscape/React Flow; we own label budget and interaction glue.
+
+## Module layout (code architecture)
+
+```
+src/
+  graph/        pure data layer: types, validation, traversal, metrics, layout, view models, search
+  fixtures/     synthetic RepositoryGraph (clearly labeled, evidence origin 'synthetic-fixture')
+  state/        navigation state machine (pure reducers, unit-tested)
+  components/   React shell: graph pane (Sigma), inspector, breadcrumbs, search, legend, controls
+```
+
+Rules:
+
+- `src/graph` and `src/state` must not import React or Sigma; they run headlessly in Vitest.
+- The React layer only *renders* view models produced by `src/graph/viewModel.ts`; it never
+  recomputes traversals inline, so UI numbers and test numbers come from one implementation.
+- Node sizes are bounded functions of a **named metric** (direct degree), never a "risk score".
+
+## Verification hooks
+
+- `npm run typecheck` / `npm run lint` / `npm run test` / `npm run build` — all must pass before a
+  milestone commit.
+- Browser verification uses the real dev server (`npm run dev`) with interactive checks; see
+  `docs/M1_ACCEPTANCE_REPORT.md`.
+
+## Revisit triggers
+
+- Graphs > ~50k edges where label culling degrades → revisit layout levels-of-detail.
+- M4 real-repo import if edge arrowheads are required for readability → evaluate `@sigma/edge-arrow`.
+- If Cytoscape-style built-in layouts ever become needed, Graphology's ecosystem
+  (`@graphology/layout`) keeps us in-place rather than forcing a renderer switch.
