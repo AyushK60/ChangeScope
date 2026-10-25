@@ -341,6 +341,75 @@ summary:focus-visible {
   flex: none;
 }
 
+/* ---------- Recoverable failure state (error boundary) ---------- */
+
+.error-boundary {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  z-index: 30;
+}
+
+.error-boundary-card {
+  max-width: 460px;
+  padding: 22px 26px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel-raised);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  display: grid;
+  gap: 10px;
+}
+
+.error-boundary-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.error-boundary-detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.error-boundary-cause {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #3a1f1f;
+  color: #f0b7b7;
+  font-size: 12px;
+  font-family: var(--mono, monospace);
+  overflow-wrap: anywhere;
+}
+
+.error-boundary-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.primary-button {
+  padding: 5px 14px;
+  border-radius: 7px;
+  border: 1px solid var(--accent);
+  background: rgba(92, 200, 240, 0.16);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.primary-button:hover {
+  background: rgba(92, 200, 240, 0.26);
+}
+
 /* ---------- Scrolling main: hero graph + details below ---------- */
 
 .main-scroll {

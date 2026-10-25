@@ -100,6 +100,20 @@ describe('presentUniverse — group view', () => {
     expect(target.camera.y).toBeCloseTo((group as { ny: number }).ny, 5)
     expect(target.camera.ratio).toBe(0.55)
   })
+
+  it('assigns live roles to visible edges (no stale cross-group metadata)', () => {
+    // M1.6 regression: renderer writes present.role into edge attributes, so the
+    // presentation itself must classify internal vs cross-group per view.
+    let internal = 0
+    let touchingCross = 0
+    for (const [, present] of target.edges) {
+      if (!present.visible) continue
+      if (present.role === 'internal') internal += 1
+      if (present.role === 'cross-group') touchingCross += 1
+    }
+    expect(internal).toBeGreaterThan(0)
+    expect(touchingCross).toBeGreaterThan(0)
+  })
 })
 
 describe('presentUniverse — module focus', () => {

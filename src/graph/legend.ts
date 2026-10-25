@@ -71,8 +71,12 @@ export function buildGroupLegend(graph: RepositoryGraph, colorMap: Map<string, s
   }))
 }
 
-/** Connection entries with live counts from the current view model or presentation. */
-export function buildRelationshipLegend(model: { edges: Array<{ role: EdgeRole }> }): RelationshipLegendEntry[] {
+/** Connection entries with live counts from the current view model or presentation.
+ *  Edges hidden by the current presentation are excluded: the legend counts what
+ *  the viewer can actually see, never the full universe. */
+export function buildRelationshipLegend(model: {
+  edges: Array<{ role: EdgeRole; visible?: boolean }>
+}): RelationshipLegendEntry[] {
   const counts: Record<RelationshipLegendEntry['key'], number> = {
     incoming: 0,
     outgoing: 0,
@@ -80,6 +84,7 @@ export function buildRelationshipLegend(model: { edges: Array<{ role: EdgeRole }
     other: 0,
   }
   for (const edge of model.edges) {
+    if (edge.visible === false) continue
     if (edge.role === 'incoming' || edge.role === 'outgoing' || edge.role === 'cross-group') counts[edge.role] += 1
     else counts.other += 1
   }
@@ -92,7 +97,7 @@ export function buildRelationshipLegend(model: { edges: Array<{ role: EdgeRole }
 
 export function buildLegendModel(
   graph: RepositoryGraph,
-  model: { edges: Array<{ role: EdgeRole }> },
+  model: { edges: Array<{ role: EdgeRole; visible?: boolean }> },
   colorMap: Map<string, string>,
 ): LegendModel {
   return { groups: buildGroupLegend(graph, colorMap), relationships: buildRelationshipLegend(model) }

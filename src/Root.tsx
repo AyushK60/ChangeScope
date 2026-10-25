@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { routeFromHash } from './routes'
 import { Landing } from './components/Landing'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import App from './App'
 
 export default function Root() {
@@ -20,5 +21,9 @@ export default function Root() {
   if (route.name === 'landing') {
     return <Landing onExplore={() => { window.location.hash = '#/demo' }} />
   }
-  return <App />
+  return (
+    <ErrorBoundary label="explorer">
+      <App />
+    </ErrorBoundary>
+  )
 }

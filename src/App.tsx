@@ -15,6 +15,7 @@ import type { LegendHighlight } from './graph/legend'
 import { goBack, navigate, resetNavigation } from './state/navigation'
 import type { NavigationState, View } from './state/navigation'
 import { GraphView } from './components/GraphView'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Breadcrumbs } from './components/Breadcrumbs'
 import { SearchBox } from './components/SearchBox'
 import { FloatingLegend } from './components/FloatingLegend'
@@ -85,6 +86,13 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Dev-only legend regression harness (?selftest=1 in a DEV build).
+  useEffect(() => {
+    if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('selftest')) {
+      void import('./dev/legendSelfTest').then((m) => m.mountLegendSelfTest())
+    }
   }, [])
 
   return (
@@ -158,16 +166,18 @@ export default function App() {
 
       <main className="main-scroll" ref={mainRef} data-testid="main-scroll">
         <section className="graph-hero" data-testid="graph-hero">
-          <GraphView
-            graph={SYNTHETIC_GRAPH}
-            index={index}
-            groupColorMap={groupColors}
-            view={view}
-            hops={hops}
-            highlight={highlight}
-            reducedMotion={reducedMotion}
-            onNodeClick={handleNodeClick}
-          />
+          <ErrorBoundary label="graph explorer" onReset={() => dispatchNav({ type: 'reset' })}>
+            <GraphView
+              graph={SYNTHETIC_GRAPH}
+              index={index}
+              groupColorMap={groupColors}
+              view={view}
+              hops={hops}
+              highlight={highlight}
+              reducedMotion={reducedMotion}
+              onNodeClick={handleNodeClick}
+            />
+          </ErrorBoundary>
           <FloatingLegend legend={legend} highlight={highlight} onHighlightChange={setHighlight} />
           <ContextCard graph={SYNTHETIC_GRAPH} index={index} view={view} onOpenDetails={openDetails} />
         </section>

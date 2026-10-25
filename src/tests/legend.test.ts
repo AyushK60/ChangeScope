@@ -60,10 +60,25 @@ describe('legend model (derived from the current graph + view)', () => {
     const legend = buildLegendModel(SYNTHETIC_GRAPH, focusModel, colors)
     expect(legend.relationships.find((r) => r.key === 'incoming')?.count).toBe(8)
   })
+
+  it('excludes presentation edges hidden by the current view (counts what is visible)', () => {
+    // The App passes the whole universe presentation; hidden edges must not inflate counts.
+    const legend = buildLegendModel(SYNTHETIC_GRAPH, {
+      edges: [
+        { role: 'cross-group', visible: true },
+        { role: 'cross-group', visible: false },
+        { role: 'cross-group', visible: false },
+        { role: 'internal', visible: true },
+        { role: 'incoming', visible: false },
+      ],
+    }, colors)
+    expect(legend.relationships.find((r) => r.key === 'cross-group')?.count).toBe(1)
+    expect(legend.relationships.find((r) => r.key === 'other')?.count).toBe(1)
+    expect(legend.relationships.some((r) => r.key === 'incoming')).toBe(false)
+  })
 })
 
-describe('legend highlight rules (pure)', () => {
-  it('group highlight matches only that group’s nodes', () => {
+describe('legend highlight rules (pure)', () => {  it('group highlight matches only that group’s nodes', () => {
     const highlight = { kind: 'group' as const, groupId: 'g:tools' }
     expect(nodeMatchesHighlight({ groupKey: 'g:tools' }, highlight)).toBe(true)
     expect(nodeMatchesHighlight({ groupKey: 'g:apps/web' }, highlight)).toBe(false)

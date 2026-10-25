@@ -221,6 +221,7 @@ export function GraphView({
       // shared coordinate space stays stable); solid-bg lines would otherwise
       // ghost against the tinted background gradient.
       g.setEdgeAttribute(edge.id, 'hidden', !present.visible)
+      g.setEdgeAttribute(edge.id, 'role', present.role)
       g.setEdgeAttribute(edge.id, 'color', present.visible ? (present.dimmed ? PALETTE.dimEdge : edgeColor(present.role)) : INVISIBLE)
       g.setEdgeAttribute(edge.id, 'size', present.visible ? present.size : 0.05)
     }
@@ -291,10 +292,10 @@ export function GraphView({
       const attrs = g.getNodeAttributes(node.id) as { baseColor: string; labelFull: string }
       const touches =
         highlight?.kind === 'relationship'
-          ? g.edges(node).some((e) => edgeMatches(e))
+          ? g.edges(node.id).some((e) => edgeMatches(e))
           : highlight?.kind === 'group'
             ? attrs.baseColor !== undefined &&
-              (node.groupKey === highlight.groupId || g.edges(node).some((e) => edgeMatches(e)))
+              (node.groupKey === highlight.groupId || g.edges(node.id).some((e) => edgeMatches(e)))
             : true
       if (!present.visible) continue
       if (highlight == null || touches) {
