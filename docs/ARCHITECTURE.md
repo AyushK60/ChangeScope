@@ -91,10 +91,36 @@ stays stable. Draw discipline: `refresh() + render()` only; do NOT call `process
 
 ## Landing page (M1.5 Checkpoint B)
 
-Hash routing (`#/` ⇄ `#/demo`) via `src/routes.ts`; `src/Root.tsx` switches between `Landing` and
-the explorer. The landing's URL input honestly explains that repository analysis arrives in M2 and
-never fakes an analysis. The illustrated hero graph is decorative SVG, visually separate from the
-verified demo fixture.
+Hash routing (`#/` ⇄ `#/demo`) via `src/routes.ts`; `src/Root.tsx` switches between `Landing`
+and the explorer. The landing's URL input honestly explains that repository analysis arrives in
+M2 and never fakes an analysis. The illustrated hero graph is decorative SVG, visually separate
+from the verified demo fixture.
+
+## M1.6 — semantic zoom, containment, bounds-aware camera
+
+Three new pure modules in `src/graph` (unit-tested, headless):
+
+- `semanticZoom.ts` — wheel/pinch navigation policy. Expanding a group by zooming uses the
+  same reducer actions as clicking; expand below `0.78×` and collapse above `1.5×` of each
+  level's fitted ratio form a hysteresis dead zone. GraphView debounces camera `updated`
+  events and guards against its own tweens plus a cooldown.
+- `cameraFit.ts` — bounds-aware camera: fits the level's undimmed nodes (with node+label
+  clearance) into the overlay-free viewport rect, recentered exactly on that rect via a 2×2
+  projector solve, then verify-and-relax by real projection. Replaces all fixed ratios
+  (including on resize).
+- `geometry.ts` — deterministic convex hull + outward expansion for group enclosures.
+
+Renderer additions (GraphView): a 2D hull canvas beneath the WebGL layers draws each expanded
+group's containment region from members' live positions (membership visual — never import
+edges); a separate alpha transition player prevents emergence-task cancellation; emergence
+stagger is bounded per node (≤360 ms). `buildUniverse` normalization now replicates Sigma's
+exactly (`0.5 + (x − center)/maxSpan`, aspect-preserving, no flip) — camera targets, semantic
+zoom capture and fitting all share Sigma's framing space. Sigma is retained after a bounded
+evaluation (see `docs/RENDERER_DECISION.md`); the GPU-picking probe + CPU fallback keeps
+hover/click alive in embedded panes whose framebuffer readback is dead (self-probing, dormant
+in normal browsers). Crash containment: `ErrorBoundary` wraps the graph pane and the explorer
+root — renderer/graph failures degrade to a recoverable card, never a blank page.
+
 
 ## Verification hooks
 

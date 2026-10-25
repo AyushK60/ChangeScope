@@ -1,5 +1,27 @@
 # M1 UX acceptance: premium semantic graph
 
+## M1.6 additions (semantic zoom + containment + fitted camera) — v0.4
+
+- **True semantic zoom**: zooming toward a group with the wheel/trackpad expands it at a
+  documented threshold (0.78× the fitted overview ratio) through the same navigation state as
+  clicking it; zooming back out past 1.5× collapses one level (group → overview, focus →
+  group). A dead zone between the thresholds prevents level flickering. Rapid navigation,
+  tweening and cooldowns are guarded; `prefers-reduced-motion` snaps instantly.
+- **Containment enclosure**: each expanded group shows a translucent, rounded hull region
+  around its modules (color derived from the group palette) drawn beneath the graph; dimmed
+  context groups show fainter regions. Membership is a *membership* visual and never becomes
+  an import edge; edge directions stay source-backed.
+- **Bounds-aware framing**: every semantic level (overview, group, 1/2-hop focus, narrow
+  viewport, resize) fits the important nodes with node/label clearance into the viewport area
+  left over after the legend, contextual card and controls are reserved. No clipped group
+  nodes at overview; no empty-space extremes.
+- **Stability**: legend hover/click/pin/unpin can never blank the page — the crash root cause
+  is fixed and both graph pane and explorer are wrapped by error boundaries offering a
+  recoverable failure state. Legend relationship counts always match the *visible* edges of
+  the current view; edge role metadata always matches the current presentation.
+- **Dev-only regression harness**: `#/demo?selftest=1` (dev build) runs the legend + role
+  interaction suite in-browser and reports PASS/FAIL per case.
+
 ## M1.5 final additions (spatial navigation + landing) — v0.3
 
 - **Spatial continuity**: navigation between overview, group and module focus must not feel like
