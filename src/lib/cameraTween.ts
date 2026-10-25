@@ -27,11 +27,21 @@ export interface CameraLike {
 const activeTweens = new WeakMap<object, number>()
 
 const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3)
+/** Approach easing: accelerates, then settles — reads as moving INTO a region. */
+const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
+
+export type CameraEasing = 'standard' | 'approach'
 
 export function tweenCamera(
   camera: CameraLike,
   target: CameraStateTarget,
-  options: { durationMs: number; reducedMotion: boolean; renderStep?: () => void; onDone?: () => void },
+  options: {
+    durationMs: number
+    reducedMotion: boolean
+    renderStep?: () => void
+    onDone?: () => void
+    easing?: CameraEasing
+  },
 ): void {
   const key = camera as unknown as object
   const previous = activeTweens.get(key)
@@ -44,6 +54,7 @@ export function tweenCamera(
     ratio: target.ratio ?? current.ratio,
     angle: target.angle ?? current.angle,
   }
+  const ease = options.easing === 'approach' ? easeInOutCubic : easeOutCubic
 
   const draw = () => options.renderStep?.()
   const finish = () => {
@@ -62,7 +73,7 @@ export function tweenCamera(
   const startedAt = performance.now()
   const step = () => {
     const t = Math.min(1, (performance.now() - startedAt) / options.durationMs)
-    const eased = easeOutCubic(t)
+    const eased = ease(t)
     camera.setState({
       x: from.x + (goal.x - from.x) * eased,
       y: from.y + (goal.y - from.y) * eased,

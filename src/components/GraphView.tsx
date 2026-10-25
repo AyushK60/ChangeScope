@@ -173,7 +173,7 @@ export function GraphView({
   }, [])
 
   const setEnclosureAlphas = useCallback(
-    (target: UniversePresentation, animate: boolean) => {
+    (target: UniversePresentation, animate: boolean, goingDeeper = true) => {
       const targets = enclosureTargets(target, viewRef.current)
       const alphaPlayer = alphaPlayerRef.current
       const tasks: Parameters<NonNullable<typeof alphaPlayer>['play']>[0] = []
@@ -181,7 +181,7 @@ export function GraphView({
         const from = enclosureAlphaRef.current.get(groupId) ?? 0
         enclosureAlphaRef.current.set(groupId, animate ? from : goal)
         if (animate && Math.abs(goal - from) > 0.01) {
-          tasks.push(scalarTask(from, goal, (v) => enclosureAlphaRef.current.set(groupId, v), 420))
+          tasks.push(scalarTask(from, goal, (v) => enclosureAlphaRef.current.set(groupId, v), goingDeeper ? 620 : 480))
         }
       }
       if (animate && tasks.length > 0 && alphaPlayer) alphaPlayer.play(tasks)
@@ -218,7 +218,7 @@ export function GraphView({
 
       const emerging = animate && present.visible && !visibleRef.current.has(node.id) && node.kind === 'module'
       if (emerging) {
-        const delay = Math.min(360, emergingCount * 36)
+        const delay = Math.min(330, emergingCount * 30)
         emergingCount += 1
         // Emerge from the containing group's anchor.
         const anchor =
@@ -231,9 +231,9 @@ export function GraphView({
         g.setNodeAttribute(node.id, 'color', INVISIBLE)
         g.setNodeAttribute(node.id, 'label', '')
         tasks.push(
-          scalarTask(anchor.x, node.x, (v) => g.setNodeAttribute(node.id, 'x', v), 460, delay),
-          scalarTask(anchor.y, node.y, (v) => g.setNodeAttribute(node.id, 'y', v), 460, delay),
-          scalarTask(0.001, finalSize, (v) => g.setNodeAttribute(node.id, 'size', v), 460, delay),
+          scalarTask(anchor.x, node.x, (v) => g.setNodeAttribute(node.id, 'x', v), 500, delay),
+          scalarTask(anchor.y, node.y, (v) => g.setNodeAttribute(node.id, 'y', v), 500, delay),
+          scalarTask(0.001, finalSize, (v) => g.setNodeAttribute(node.id, 'size', v), 500, delay),
           {
             apply: (t) =>
               g.setNodeAttribute(
@@ -678,6 +678,8 @@ export function GraphView({
   }, [graph, index, groupColorMap, computeFittedCamera, setEnclosureAlphas])
 
   // Semantic navigation: present the new level and travel the fitted camera.
+  // Direction-aware choreography: descending into a region accelerates then
+  // settles (approach); retreating starts immediately and glides out (standard).
   useEffect(() => {
     const universe = universeRef.current
     const sigma = sigmaRef.current
@@ -685,19 +687,20 @@ export function GraphView({
     const target = presentUniverse(view, hops, universe, index)
     applyPresentation(target, !motionRef.current)
     presentationRef.current = target
-    setEnclosureAlphas(target, !motionRef.current)
 
     const camera = computeFittedCamera(sigma, target)
     hintsRef.current[view.kind] = camera.ratio
     cameraRef.current = camera
+    const goingDeeper = camera.ratio < sigma.getCamera().getState().ratio
+    setEnclosureAlphas(target, !motionRef.current, goingDeeper)
     tweeningRef.current = !motionRef.current
     tweenCamera(sigma.getCamera(), camera, {
-      durationMs: 620,
+      durationMs: motionRef.current ? 0 : goingDeeper ? 680 : 540,
       reducedMotion: motionRef.current,
+      easing: goingDeeper ? 'approach' : 'standard',
       renderStep: () => {
         const s = sigmaRef.current as unknown as { render: () => void } | null
         s?.render()
-        // Enclosures track the camera during the tween.
       },
       onDone: () => {
         tweeningRef.current = false
