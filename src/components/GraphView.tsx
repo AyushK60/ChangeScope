@@ -53,6 +53,7 @@ export function GraphView({
   const sigmaRef = useRef<Sigma | null>(null)
   const universeRef = useRef<UniverseBuild | null>(null)
   const presentationRef = useRef<UniversePresentation | null>(null)
+  const cameraRef = useRef<{ x: number; y: number; ratio: number } | null>(null)
   const playerRef = useRef<ReturnType<typeof createTransitionPlayer> | null>(null)
   const visibleRef = useRef<Set<string>>(new Set())
   const visibleEdgesRef = useRef<Set<string>>(new Set())
@@ -216,6 +217,10 @@ export function GraphView({
       const present = target.edges.get(edge.id)
       if (!present) continue
       if (present.visible) nextVisibleEdges.add(edge.id)
+      // Edges are hidden outright (they do not affect the node extent, so the
+      // shared coordinate space stays stable); solid-bg lines would otherwise
+      // ghost against the tinted background gradient.
+      g.setEdgeAttribute(edge.id, 'hidden', !present.visible)
       g.setEdgeAttribute(edge.id, 'color', present.visible ? (present.dimmed ? PALETTE.dimEdge : edgeColor(present.role)) : INVISIBLE)
       g.setEdgeAttribute(edge.id, 'size', present.visible ? present.size : 0.05)
     }
@@ -240,12 +245,21 @@ export function GraphView({
     const target = presentUniverse(view, hops, universe, index)
     applyPresentation(target, !motionRef.current)
     presentationRef.current = target
-    tweenCamera(sigma.getCamera(), target.camera, {
+    // Camera anchor comes from sigma's own normalized display data (authoritative
+    // mapping); presentUniverse's nx/ny are only hints.
+    const anchorId = view.kind === 'group' ? view.groupId : view.kind === 'focus' ? view.moduleId : null
+    let camera = target.camera
+    if (anchorId && sigma.getGraph().hasNode(anchorId)) {
+      const anchor = sigma.getNodeDisplayData(anchorId)
+      if (anchor) camera = { x: anchor.x, y: anchor.y, ratio: view.kind === 'group' ? 0.55 : 0.5 }
+    }
+    cameraRef.current = camera
+    tweenCamera(sigma.getCamera(), camera, {
       durationMs: 620,
       reducedMotion: motionRef.current,
       renderStep: () => (sigmaRef.current as unknown as { render: () => void } | null)?.render(),
     })
-     
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, hops, index])
 
   // Legend emphasis: dims visible elements without touching visibility itself.
@@ -350,8 +364,7 @@ export function GraphView({
   const fit = () => {
     const camera = sigmaRef.current?.getCamera()
     if (!camera) return
-    const presentation = presentationRef.current
-    tweenCamera(camera, presentation?.camera ?? OVERVIEW_CAMERA, {
+    tweenCamera(camera, cameraRef.current ?? OVERVIEW_CAMERA, {
       durationMs: 380,
       reducedMotion: motionRef.current,
       renderStep: () => (sigmaRef.current as unknown as { render: () => void } | null)?.render(),
