@@ -444,6 +444,10 @@ summary:focus-visible {
 .graph-canvas {
   position: absolute;
   inset: 0;
+  /* Subtle depth vignette — calm radial falloff, no decorative gradients on UI chrome. */
+  background:
+    radial-gradient(120% 90% at 50% 42%, rgba(21, 33, 48, 0.55) 0%, rgba(10, 14, 19, 0) 62%),
+    var(--bg);
 }
 
 .graph-empty {

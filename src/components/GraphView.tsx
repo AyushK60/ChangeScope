@@ -149,7 +149,8 @@ export function GraphView({
     [project],
   )
 
-  /** Target enclosure opacity per group for a presentation (containment cue). */
+  /** Target enclosure opacity per group for a presentation (containment cue).
+   *  The expanded group reads strongest; context regions stay clearly secondary. */
   const enclosureTargets = useCallback((target: UniversePresentation, viewNow: View): Map<string, number> => {
     const universe = universeRef.current
     const targets = new Map<string, number>()
@@ -162,9 +163,9 @@ export function GraphView({
         (m) => m.kind === 'module' && m.groupKey === node.id && target.nodes.get(m.id)?.visible,
       )
       if (anyMemberVisible) {
-        if (viewNow.kind === 'group' && viewNow.groupId === node.id) alpha = 1
-        else if (viewNow.kind === 'focus' && focusGroup === node.id) alpha = 0.75
-        else alpha = 0.45
+        if (viewNow.kind === 'group') alpha = viewNow.groupId === node.id ? 1 : 0.28
+        else if (viewNow.kind === 'focus') alpha = focusGroup === node.id ? 0.72 : 0.22
+        else alpha = 0.4
       }
       targets.set(node.id, alpha)
     }
@@ -386,7 +387,7 @@ export function GraphView({
           memberCount += 1
         }
         if (memberCount === 0) continue
-        const padUnits = (26 * ratioNow) / pxPerUnit
+        const padUnits = (30 * ratioNow) / pxPerUnit
         const hullPts = expandHull(convexHull(points), padUnits)
         if (hullPts.length < 2) continue
         const screen = hullPts.map((p) => sigma.framedGraphToViewport(p))
@@ -405,12 +406,12 @@ export function GraphView({
           ctx.quadraticCurveTo(screen[i].x, screen[i].y, m.x, m.y)
         }
         ctx.closePath()
-        ctx.globalAlpha = alpha * 0.16
+        ctx.globalAlpha = alpha * 0.13
         ctx.fillStyle = color
         ctx.fill()
-        ctx.globalAlpha = alpha * 0.42
+        ctx.globalAlpha = alpha * 0.4
         ctx.strokeStyle = color
-        ctx.lineWidth = 1.4
+        ctx.lineWidth = 1.3
         ctx.stroke()
         ctx.globalAlpha = 1
       }
