@@ -176,6 +176,7 @@ export default function App() {
               highlight={highlight}
               reducedMotion={reducedMotion}
               onNodeClick={handleNodeClick}
+              onBack={() => dispatchNav({ type: 'back' })}
             />
           </ErrorBoundary>
           <FloatingLegend legend={legend} highlight={highlight} onHighlightChange={setHighlight} />

@@ -31,7 +31,10 @@ export function groupOverviewLayout(graph: RepositoryGraph): PositionMap {
 /**
  * Every module positioned inside its group's sector. Groups sit on a circle of
  * radius GROUP_RADIUS; each group's modules spread on a single ring whose
- * radius adapts to the member count, ordered by module id.
+ * radius adapts to the member count. Ring order follows dependency locality:
+ * a deterministic DFS over the group's internal import graph from the
+ * highest-degree member, so strongly connected modules sit adjacent instead of
+ * in arbitrary id order (fewer long internal edges, readable clusters).
  */
 export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   const positions = new Map<string, Position>()
@@ -42,7 +45,7 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
     const centerAngle = groupAngle(gi)
     const cx = GROUP_RADIUS * Math.cos(centerAngle)
     const cy = -GROUP_RADIUS * Math.sin(centerAngle)
-    const ids = [...group.nodeIds].sort()
+    const ids = dependencyOrderedMembers(group.nodeIds, graph.edges)
     // Ring grows with member count so labels never collide (sector half-width is ~0.65).
     const radius = Math.max(0.27, 0.11 + 0.043 * ids.length)
     ids.forEach((id, mi) => {
@@ -54,6 +57,40 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
     })
   })
   return positions
+}
+
+/** Members ordered by a deterministic DFS over internal import edges (locality). */
+function dependencyOrderedMembers(nodeIds: readonly string[], edges: RepositoryGraph['edges']): string[] {
+  const members = new Set(nodeIds)
+  const adjacency = new Map<string, string[]>()
+  for (const id of nodeIds) adjacency.set(id, [])
+  for (const edge of edges) {
+    if (!members.has(edge.source) || !members.has(edge.target) || edge.source === edge.target) continue
+    adjacency.get(edge.source)?.push(edge.target)
+    adjacency.get(edge.target)?.push(edge.source)
+  }
+  for (const neighbors of adjacency.values()) neighbors.sort()
+  const degree = (id: string) => adjacency.get(id)?.length ?? 0
+
+  const visited = new Set<string>()
+  const order: string[] = []
+  const roots = [...nodeIds].sort((a, b) => degree(b) - degree(a) || a.localeCompare(b))
+  for (const root of roots) {
+    if (visited.has(root)) continue
+    const stack = [root]
+    while (stack.length > 0) {
+      const id = stack.pop() as string
+      if (visited.has(id)) continue
+      visited.add(id)
+      order.push(id)
+      const neighbors = adjacency.get(id) ?? []
+      for (let i = neighbors.length - 1; i >= 0; i -= 1) {
+        const n = neighbors[i]
+        if (!visited.has(n)) stack.push(n)
+      }
+    }
+  }
+  return order
 }
 
 // Slightly inside the unit circle so fitted views keep headroom for labels and

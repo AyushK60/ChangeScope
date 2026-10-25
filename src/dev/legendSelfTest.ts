@@ -202,18 +202,28 @@ export function mountLegendSelfTest() {
   if (w.__selfTestStarted) return
   w.__selfTestStarted = true
   void (async () => {
-    await wait(600) // let the initial presentation settle
-    const results = await runLegendSelfTest()
-    sigmaWindow().__selfTestResults = results
-    const failed = results.filter((r) => !r.pass)
-    console.log(
-      `[selftest] ${results.length - failed.length}/${results.length} passed${failed.length ? ` — FAILED: ${failed.map((f) => f.name).join('; ')}` : ''}`,
-    )
-    const panel = document.createElement('div')
-    panel.id = 'selftest-panel'
-    panel.style.cssText =
-      'position:fixed;left:12px;bottom:34px;z-index:9999;background:#10161f;border:1px solid #2d3c4f;border-radius:8px;padding:10px 14px;font:12px monospace;color:#e8eef4;max-width:520px;'
-    panel.textContent = `SELFTEST ${results.length - failed.length}/${results.length} — ${failed.length ? 'FAIL' : 'PASS'}`
-    document.body.appendChild(panel)
+    try {
+      await wait(600) // let the initial presentation settle
+      const results = await runLegendSelfTest()
+      sigmaWindow().__selfTestResults = results
+      const failed = results.filter((r) => !r.pass)
+      console.log(
+        `[selftest] ${results.length - failed.length}/${results.length} passed${failed.length ? ` — FAILED: ${failed.map((f) => f.name).join('; ')}` : ''}`,
+      )
+      const panel = document.createElement('div')
+      panel.id = 'selftest-panel'
+      panel.style.cssText =
+        'position:fixed;left:12px;bottom:34px;z-index:9999;background:#10161f;border:1px solid #2d3c4f;border-radius:8px;padding:10px 14px;font:12px monospace;color:#e8eef4;max-width:520px;'
+      panel.textContent = `SELFTEST ${results.length - failed.length}/${results.length} — ${failed.length ? 'FAIL' : 'PASS'}`
+      document.body.appendChild(panel)
+    } catch (error) {
+      console.error('[selftest] crashed:', error)
+      const panel = document.createElement('div')
+      panel.id = 'selftest-panel'
+      panel.style.cssText =
+        'position:fixed;left:12px;bottom:34px;z-index:9999;background:#3a1f1f;border:1px solid #f0b7b7;border-radius:8px;padding:10px 14px;font:12px monospace;color:#f0b7b7;max-width:520px;'
+      panel.textContent = `SELFTEST CRASHED: ${error instanceof Error ? error.message : String(error)}`
+      document.body.appendChild(panel)
+    }
   })()
 }

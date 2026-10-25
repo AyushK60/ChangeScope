@@ -31,7 +31,7 @@ const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3)
 export function tweenCamera(
   camera: CameraLike,
   target: CameraStateTarget,
-  options: { durationMs: number; reducedMotion: boolean; renderStep?: () => void },
+  options: { durationMs: number; reducedMotion: boolean; renderStep?: () => void; onDone?: () => void },
 ): void {
   const key = camera as unknown as object
   const previous = activeTweens.get(key)
@@ -46,10 +46,14 @@ export function tweenCamera(
   }
 
   const draw = () => options.renderStep?.()
+  const finish = () => {
+    activeTweens.delete(key)
+    options.onDone?.()
+  }
 
   if (options.reducedMotion || options.durationMs <= 0) {
     camera.setState(goal)
-    activeTweens.delete(key)
+    finish()
     draw()
     return
   }
@@ -67,7 +71,7 @@ export function tweenCamera(
     })
     draw()
     if (t < 1) activeTweens.set(key, window.setTimeout(step, 16))
-    else activeTweens.delete(key)
+    else finish()
   }
   step()
 }

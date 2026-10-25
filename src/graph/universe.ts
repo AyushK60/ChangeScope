@@ -17,6 +17,7 @@ import type { RepositoryGraph } from './types'
 import type { GraphIndex } from './graphUtils'
 import type { View } from '../state/navigation'
 import { groupOverviewLayout, moduleLayout } from './layout'
+import type { Position } from './layout'
 import { moduleLabel } from './graphUtils'
 import { degreeCounts } from './metrics'
 import { affectedByChanging, neighborhood, reachableFrom } from './traversal'
@@ -28,7 +29,8 @@ export interface UniverseNode {
   label: string
   x: number
   y: number
-  /** Normalized [0,1] coordinates (sigma's normalization, y flipped) — camera targets. */
+  /** Sigma-normalized [0,1] coordinates (aspect-preserving, centered) — the
+   *  framing space the camera and all viewport math share. */
   nx: number
   ny: number
   baseSize: number
@@ -54,6 +56,10 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
   const modulePositions = moduleLayout(graph, index)
 
   // Universe extent for normalization (all positions, visible or not — stable).
+  // Sigma's own normalization (createNormalizationFunction) maps the graph
+  // bbox into [0,1]² aspect-preserving around the center with scale
+  // maxSpan = max(spanX, spanY); we replicate it exactly so camera fitting,
+  // semantic zoom and hull drawing share Sigma's coordinate space.
   const xs: number[] = []
   const ys: number[] = []
   for (const p of [...groupPositions.values(), ...modulePositions.values()]) {
@@ -66,18 +72,26 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
   const maxY = Math.max(...ys)
   const spanX = maxX - minX || 1
   const spanY = maxY - minY || 1
+  const maxSpan = Math.max(spanX, spanY)
+  const centerX = (maxX + minX) / 2
+  const centerY = (maxY + minY) / 2
+  const toFramed = (p: Position) => ({
+    x: 0.5 + (p.x - centerX) / maxSpan,
+    y: 0.5 + (p.y - centerY) / maxSpan,
+  })
 
   const nodes: UniverseNode[] = []
   for (const group of graph.groups) {
     const p = groupPositions.get(group.id) as { x: number; y: number }
+    const framed = toFramed(p)
     nodes.push({
       id: group.id,
       kind: 'group',
       label: group.label,
       x: p.x,
       y: p.y,
-      nx: (p.x - minX) / spanX,
-      ny: (maxY - p.y) / spanY,
+      nx: framed.x,
+      ny: framed.y,
       baseSize: 6 + Math.min(10, group.nodeIds.length * 1.4),
       groupKey: group.id,
     })
@@ -85,14 +99,15 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
   for (const module of graph.nodes) {
     const p = modulePositions.get(module.id) as { x: number; y: number }
     const degree = degreeCounts(index, module.id)
+    const framed = toFramed(p)
     nodes.push({
       id: module.id,
       kind: 'module',
       label: moduleLabel(module.id),
       x: p.x,
       y: p.y,
-      nx: (p.x - minX) / spanX,
-      ny: (maxY - p.y) / spanY,
+      nx: framed.x,
+      ny: framed.y,
       baseSize: 5 + Math.min(9, degree.totalDegree * 1.1),
       groupKey: module.groupId,
     })
