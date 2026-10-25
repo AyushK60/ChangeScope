@@ -15,13 +15,15 @@ export interface Position {
 
 export type PositionMap = Map<string, Position>
 
-/** Groups on a unit circle, ordered by their fixture declaration order. */
+/** Groups on a circle, ordered by their fixture declaration order.
+ *  Uses the same GROUP_RADIUS anchors as moduleLayout so overview group
+ *  positions and their modules' sector positions share one coordinate space. */
 export function groupOverviewLayout(graph: RepositoryGraph): PositionMap {
   const positions = new Map<string, Position>()
   const count = graph.groups.length
   graph.groups.forEach((group, i) => {
     const angle = (2 * Math.PI * i) / count + Math.PI / 2
-    positions.set(group.id, { x: Math.cos(angle), y: -Math.sin(angle) })
+    positions.set(group.id, { x: GROUP_RADIUS * Math.cos(angle), y: -GROUP_RADIUS * Math.sin(angle) })
   })
   return positions
 }
@@ -42,7 +44,7 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
     const cy = -GROUP_RADIUS * Math.sin(centerAngle)
     const ids = [...group.nodeIds].sort()
     // Ring grows with member count so labels never collide (sector half-width is ~0.65).
-    const radius = Math.max(0.3, 0.12 + 0.048 * ids.length)
+    const radius = Math.max(0.27, 0.11 + 0.043 * ids.length)
     ids.forEach((id, mi) => {
       const node = index.nodeById.get(id)
       // Deterministic tiny jitter de-overlaps coincident points in degenerate cases.
@@ -54,7 +56,9 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
   return positions
 }
 
-const GROUP_RADIUS = 1.35
+// Slightly inside the unit circle so fitted views keep headroom for labels and
+// the on-canvas overlays (legend, contextual card, zoom controls).
+const GROUP_RADIUS = 1.18
 
 /** Deterministic tiny hash to [0,1) — used only to de-overlap coincident points. */
 function hash01(id: string): number {

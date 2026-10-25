@@ -13,7 +13,8 @@ interface FloatingLegendProps {
   legend: LegendModel
   highlight: LegendHighlight
   onHighlightChange: (highlight: LegendHighlight) => void
-  defaultOpen: boolean
+  /** Legends start compact by default; pass true to render expanded initially. */
+  defaultOpen?: boolean
 }
 
 const RELATIONSHIP_TECHNICAL: Record<RelationshipLegendEntry['key'], string> = {
@@ -23,7 +24,7 @@ const RELATIONSHIP_TECHNICAL: Record<RelationshipLegendEntry['key'], string> = {
   other: 'internal or context edges',
 }
 
-export function FloatingLegend({ legend, highlight, onHighlightChange, defaultOpen }: FloatingLegendProps) {
+export function FloatingLegend({ legend, highlight, onHighlightChange, defaultOpen = false }: FloatingLegendProps) {
   const [open, setOpen] = useState(defaultOpen)
   const [pinned, setPinned] = useState<string | null>(null)
 

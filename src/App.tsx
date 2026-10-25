@@ -8,8 +8,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { buildGraphIndex, validateRepositoryGraph } from './graph/graphUtils'
 import { SYNTHETIC_GRAPH } from './fixtures/syntheticRepo'
-import { buildFocusModel, buildGroupModel, buildOverviewModel } from './graph/viewModel'
-import type { ViewModel } from './graph/viewModel'
+import { buildUniverse, presentUniverse } from './graph/universe'
 import { buildGroupColorMap, colorOf } from './graph/groupColors'
 import { buildLegendModel } from './graph/legend'
 import type { LegendHighlight } from './graph/legend'
@@ -33,13 +32,6 @@ function useReducedMotion(): boolean {
   return reduced
 }
 
-function viewModelFor(state: NavigationState, hops: 1 | 2, index: ReturnType<typeof buildGraphIndex>): ViewModel {
-  const view = state.current
-  if (view.kind === 'overview') return buildOverviewModel(SYNTHETIC_GRAPH, index)
-  if (view.kind === 'group') return buildGroupModel(SYNTHETIC_GRAPH, index, view.groupId)
-  return buildFocusModel(SYNTHETIC_GRAPH, index, view.moduleId, hops)
-}
-
 export default function App() {
   const reducedMotion = useReducedMotion()
   const [nav, dispatchNav] = useReducer(
@@ -61,13 +53,16 @@ export default function App() {
   const validationErrors = useMemo(() => validateRepositoryGraph(SYNTHETIC_GRAPH), [])
   const groupColors = useMemo(() => buildGroupColorMap(SYNTHETIC_GRAPH.groups.map((g) => g.id)), [])
   const groupColorOf = (id: string) => colorOf(groupColors, id)
-  const model = useMemo(() => viewModelFor(nav, hops, index), [nav, hops, index])
-  const legend = useMemo(() => buildLegendModel(SYNTHETIC_GRAPH, model, groupColors), [model, groupColors])
+  const universe = useMemo(() => buildUniverse(SYNTHETIC_GRAPH, index), [index])
+  const view = nav.current
+  const presentation = useMemo(() => presentUniverse(view, hops, universe, index), [view, hops, universe, index])
+  const legend = useMemo(
+    () => buildLegendModel(SYNTHETIC_GRAPH, { edges: [...presentation.edges.values()] }, groupColors),
+    [presentation, groupColors],
+  )
 
   const openModule = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'focus', moduleId: id } })
   const openGroup = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'group', groupId: id } })
-
-  const view = nav.current
 
   // Navigating returns the viewer to the hero graph.
   useEffect(() => {
@@ -154,19 +149,16 @@ export default function App() {
       <main className="main-scroll" ref={mainRef} data-testid="main-scroll">
         <section className="graph-hero" data-testid="graph-hero">
           <GraphView
-            model={model}
+            graph={SYNTHETIC_GRAPH}
             index={index}
-            reducedMotion={reducedMotion}
             groupColorMap={groupColors}
+            view={view}
+            hops={hops}
             highlight={highlight}
+            reducedMotion={reducedMotion}
             onNodeClick={handleNodeClick}
           />
-          <FloatingLegend
-            legend={legend}
-            highlight={highlight}
-            onHighlightChange={setHighlight}
-            defaultOpen={window.matchMedia('(min-width: 901px)').matches}
-          />
+          <FloatingLegend legend={legend} highlight={highlight} onHighlightChange={setHighlight} />
           <ContextCard graph={SYNTHETIC_GRAPH} index={index} view={view} onOpenDetails={openDetails} />
         </section>
 

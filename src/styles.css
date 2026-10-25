@@ -37,6 +37,7 @@ body {
   color: var(--text-1);
   font-size: 14px;
   line-height: 1.5;
+  overflow-x: hidden;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -343,17 +344,21 @@ summary:focus-visible {
 /* ---------- Scrolling main: hero graph + details below ---------- */
 
 .main-scroll {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scroll-behavior: smooth;
 }
 
 .graph-hero {
   position: relative;
-  /* Graph dominates the workspace: full viewport minus chrome (top bars + footer). */
-  height: calc(100vh - var(--chrome));
+  /* Graph fills the visible main area exactly — chrome is resolved by the flex
+     layout, not a hardcoded constant, so nothing clips below the viewport. */
+  height: 100%;
   min-height: 460px;
+  flex: none;
 }
 
 /* ---------- Graph pane ---------- */
@@ -361,6 +366,7 @@ summary:focus-visible {
 .graph-pane {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   background:
     radial-gradient(ellipse 72% 64% at 50% 42%, rgba(92, 200, 240, 0.055), transparent),
     var(--bg);
@@ -646,9 +652,11 @@ summary:focus-visible {
 .context-card {
   position: absolute;
   left: 14px;
-  bottom: 14px;
+  bottom: 16px;
   z-index: 20;
   width: min(360px, calc(100% - 28px));
+  max-height: min(52%, 340px);
+  overflow-y: auto;
   padding: 12px 14px;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);

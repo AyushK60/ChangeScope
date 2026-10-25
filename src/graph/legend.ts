@@ -8,9 +8,8 @@
  */
 
 import type { RepositoryGraph } from './types'
-import type { EdgeRole, ViewModel } from './viewModel'
+import type { EdgeRole } from './viewModel'
 import { colorOf } from './groupColors'
-
 export interface GroupLegendEntry {
   id: string
   label: string
@@ -72,8 +71,8 @@ export function buildGroupLegend(graph: RepositoryGraph, colorMap: Map<string, s
   }))
 }
 
-/** Connection entries with live counts from the current view model. */
-export function buildRelationshipLegend(model: ViewModel): RelationshipLegendEntry[] {
+/** Connection entries with live counts from the current view model or presentation. */
+export function buildRelationshipLegend(model: { edges: Array<{ role: EdgeRole }> }): RelationshipLegendEntry[] {
   const counts: Record<RelationshipLegendEntry['key'], number> = {
     incoming: 0,
     outgoing: 0,
@@ -91,7 +90,11 @@ export function buildRelationshipLegend(model: ViewModel): RelationshipLegendEnt
     .map((key) => ({ key, ...RELATIONSHIP_META[key], count: counts[key] }))
 }
 
-export function buildLegendModel(graph: RepositoryGraph, model: ViewModel, colorMap: Map<string, string>): LegendModel {
+export function buildLegendModel(
+  graph: RepositoryGraph,
+  model: { edges: Array<{ role: EdgeRole }> },
+  colorMap: Map<string, string>,
+): LegendModel {
   return { groups: buildGroupLegend(graph, colorMap), relationships: buildRelationshipLegend(model) }
 }
 
