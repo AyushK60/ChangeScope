@@ -28,8 +28,8 @@ export function groupOverviewLayout(graph: RepositoryGraph): PositionMap {
 
 /**
  * Every module positioned inside its group's sector. Groups sit on a circle of
- * radius GROUP_RADIUS; modules fill up to two concentric rings around the group
- * center, ordered by module id.
+ * radius GROUP_RADIUS; each group's modules spread on a single ring whose
+ * radius adapts to the member count, ordered by module id.
  */
 export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   const positions = new Map<string, Position>()
@@ -41,27 +41,20 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
     const cx = GROUP_RADIUS * Math.cos(centerAngle)
     const cy = -GROUP_RADIUS * Math.sin(centerAngle)
     const ids = [...group.nodeIds].sort()
+    // Ring grows with member count so labels never collide (sector half-width is ~0.65).
+    const radius = Math.max(0.3, 0.12 + 0.048 * ids.length)
     ids.forEach((id, mi) => {
-      const ring = mi < RING_ONE_CAPACITY ? 0 : 1
-      const ringIndex = ring === 0 ? mi : mi - RING_ONE_CAPACITY
-      const ringSize = ring === 0 ? Math.min(ids.length, RING_ONE_CAPACITY) : ids.length - RING_ONE_CAPACITY
-      const radius = ring === 0 ? RING_ONE_RADIUS : RING_TWO_RADIUS
-      const angle = (2 * Math.PI * ringIndex) / Math.max(1, ringSize) + centerAngle + RING_OFFSET
       const node = index.nodeById.get(id)
-      // Keep every module unique even in degenerate single-module rings.
-      const jitter = node ? ((hash01(id) - 0.5) * 2 * Math.PI) / 48 : 0
-      const a = angle + jitter
-      positions.set(id, { x: cx + radius * Math.cos(a), y: cy + radius * Math.sin(a) })
+      // Deterministic tiny jitter de-overlaps coincident points in degenerate cases.
+      const jitter = node ? ((hash01(id) - 0.5) * 2 * Math.PI) / 64 : 0
+      const angle = (2 * Math.PI * mi) / Math.max(1, ids.length) + centerAngle + Math.PI / 7 + jitter
+      positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
     })
   })
   return positions
 }
 
 const GROUP_RADIUS = 1.35
-const RING_ONE_CAPACITY = 8
-const RING_ONE_RADIUS = 0.22
-const RING_TWO_RADIUS = 0.38
-const RING_OFFSET = Math.PI / 7
 
 /** Deterministic tiny hash to [0,1) — used only to de-overlap coincident points. */
 function hash01(id: string): number {
@@ -75,8 +68,9 @@ function hash01(id: string): number {
 
 /**
  * Focus neighborhood layout: focus at the center; hop-1 nodes on an inner ring,
- * hop-2 nodes on an outer ring. Dependents (importers, impact side) on the left
- * half, dependencies (imports) on the right half, dual-role nodes at the top.
+ * hop-2 nodes on an outer ring. Semantic geography matches the legend's edge
+ * colors: dependents (impact side) on the left arc, dependencies (usage side)
+ * on the right arc, dual-role cycle peers at the top pole.
  */
 export function focusLayout(neighborhood: Neighborhood): PositionMap {
   const positions = new Map<string, Position>([[neighborhood.focus, { x: 0, y: 0 }]])
@@ -89,11 +83,12 @@ export function focusLayout(neighborhood: Neighborhood): PositionMap {
     for (const node of neighborhood.nodes.values()) if (node.distance === distance) byRole[node.role].push(node.id)
     for (const role of Object.keys(byRole) as Array<keyof typeof byRole>) byRole[role].sort()
 
-    const radius = distance === 1 ? 0.6 : 1.15
+    const radius = distance === 1 ? 0.75 : 1.35
     const arcs: Array<{ role: keyof typeof byRole; from: number; to: number }> = [
-      { role: 'dependent', from: Math.PI * 0.6, to: Math.PI * 1.4 },
-      { role: 'both', from: Math.PI * 1.45, to: Math.PI * 1.55 },
-      { role: 'dependency', from: Math.PI * 1.6, to: Math.PI * 2.4 },
+      // Top pole for cycle peers, left half for impact, right half for usage.
+      { role: 'both', from: Math.PI * 0.38, to: Math.PI * 0.62 },
+      { role: 'dependent', from: Math.PI * 0.72, to: Math.PI * 1.28 },
+      { role: 'dependency', from: Math.PI * 1.72, to: Math.PI * 2.28 },
     ]
     for (const arc of arcs) {
       const ids = byRole[arc.role]

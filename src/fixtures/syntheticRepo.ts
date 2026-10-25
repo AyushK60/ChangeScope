@@ -212,7 +212,7 @@ export const SYNTHETIC_GRAPH: RepositoryGraph = {
     },
   ],
   coverage: {
-    supportedFiles: 25,
+    supportedFiles: 28,
     skippedFiles: 0,
     notes: ['Synthetic fixture generated for M1 UI verification; no real repository parsing was performed.'],
   },
