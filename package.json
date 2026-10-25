@@ -14,15 +14,19 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
     "graphology": "^0.26.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "sigma": "~3.0.3"
+    "sigma": "~3.0.3",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^5.2.0",

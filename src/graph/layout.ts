@@ -84,8 +84,9 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
   return positions
 }
 
-/** Members ordered by a deterministic DFS over internal import edges (locality). */
-function dependencyOrderedMembers(nodeIds: readonly string[], edges: RepositoryGraph['edges']): string[] {
+/** Members ordered by a deterministic DFS over internal import edges (locality).
+ *  Shared by the 2D sector rings and the 3D orbital layout. */
+export function dependencyOrderedMembers(nodeIds: readonly string[], edges: RepositoryGraph['edges']): string[] {
   const members = new Set(nodeIds)
   const adjacency = new Map<string, string[]>()
   for (const id of nodeIds) adjacency.set(id, [])

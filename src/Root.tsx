@@ -8,6 +8,7 @@ import { routeFromHash } from './routes'
 import { Landing } from './components/Landing'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import App from './App'
+import { VisualLab } from './visual3d/VisualLab'
 
 export default function Root() {
   const [route, setRoute] = useState(() => routeFromHash(window.location.hash))
@@ -20,6 +21,13 @@ export default function Root() {
 
   if (route.name === 'landing') {
     return <Landing onExplore={() => { window.location.hash = '#/demo' }} />
+  }
+  if (route.name === 'visual-lab') {
+    return (
+      <ErrorBoundary label="3D visual lab">
+        <VisualLab />
+      </ErrorBoundary>
+    )
   }
   return (
     <ErrorBoundary label="explorer">
