@@ -1,5 +1,25 @@
 # M1 UX acceptance: premium semantic graph
 
+## Visual Excellence Pass additions (Scientific Observatory) — v0.5
+
+- **Locked direction**: 75% scientific observatory / 20% precision engineering / 5% spatial
+  constellation. Visual system documented in `docs/VISUAL_DESIGN_SYSTEM.md`.
+- **Composition**: overview ring radius biased by group connection degree (hubs central);
+  module sectors ordered by dependency locality; aggregate edge widths capped; no clipped
+  nodes at any level (bounds-aware fitting with overlay reserves, narrow-viewport pads).
+- **Containment**: entered group = solid boundary + dotted graticule ring + faint fill;
+  context groups = faint dotted outlines only. Membership never becomes an import edge.
+- **Hover/selection**: instrument-style hover (double ring + dark glass chip, group-tinted
+  border) replaces white hover boxes; selection enlarges and colorizes focus with amber/cyan
+  direction emphasis.
+- **Motion**: direction-aware camera easing (approach 680 ms / retreat 540 ms), 500 ms node
+  emergence with bounded stagger, enclosure alphas synced to camera direction, all transitions
+  cancellable, zero rendering while idle, reduced-motion snaps.
+- **Landing**: hero reuses the explorer's visual language (graticule region, selected ring,
+  matched palette) with restrained breathe/parallax motion; demo + URL honesty unchanged.
+- Regression protection: 115/115 unit tests, dev self-test 8/8, screenshot evidence under
+  `docs/screenshots/visual-pass/`, matrix in `docs/FINAL_VISUAL_ACCEPTANCE.md`.
+
 ## M1.6 additions (semantic zoom + containment + fitted camera) — v0.4
 
 - **True semantic zoom**: zooming toward a group with the wheel/trackpad expands it at a

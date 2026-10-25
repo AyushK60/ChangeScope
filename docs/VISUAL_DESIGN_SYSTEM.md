@@ -1,0 +1,70 @@
+# ChangeScope visual design system — Scientific Observatory
+
+Locked direction: **75% Scientific Observatory + 20% Precision Engineering + 5% Spatial
+Constellation.** This document is the single source of truth for the visual language introduced
+by the Visual Excellence Pass. It describes what exists in code, not aspirations.
+
+## Foundations
+
+- **Surface**: dark graphite-navy (`--bg #0a0e13`) with a restrained radial depth vignette on
+  the graph pane and hero panel — depth through light falloff, never decorative gradient chrome.
+- **Glass instruments**: floating overlays (legend, context card, zoom controls, hover chips)
+  use one recipe — `rgba(16,22,31,0.8)` fill, `blur(10px)`, `--border-strong` hairline, one soft
+  shadow. Nothing else in the UI may introduce stronger translucency.
+- **Group colors**: derived from graph data (golden-angle hues, `S52 L61` — refined, not neon;
+  `src/graph/groupColors.ts`). The same group keeps the same hue at every level; palettes are
+  never hardcoded per group.
+- **Direction encoding** (reserved for edges only): amber `#e2a25c` = incoming dependents
+  (impact side), cyan `#54b6e6` = outgoing imports (usage side), muted slate `#46597c` =
+  cross-group aggregates, `#3a4f68` internal. The legend states the semantics in plain language.
+- **Typography**: system sans for UI and node labels; monospace (`--mono`) for paths, revisions,
+  counts metadata. Node labels 12px/500; technical metadata 11–11.5px with letter-spaced
+  uppercase micro-headers.
+
+## Graph composition
+
+- **Overview**: groups sit on a ring whose radius is biased by cross-group connection degree —
+  hubs closer to the center (shorter aggregate edges), peripheral groups at full radius
+  (`computeGroupAnchors`). Aggregate edge width is capped (`1 + min(1.8, count×0.26)`) so no
+  line dominates. Deterministic; no force simulation.
+- **Modules** fan around their group anchor in dependency-locality order (deterministic DFS
+  over internal import edges) so related modules sit adjacent on the sector ring.
+- **Containment regions** (2D canvas beneath WebGL): the *entered* group draws a solid boundary
+  + fill (α 0.10) + a dotted graticule ring slightly outside the boundary; context groups draw
+  only a faint dotted hairline outline (α ≤ 0.3). Draw order puts the entered region last.
+  Containment is a *membership* visual — it never becomes an import edge.
+- **Hover** (`defaultDrawNodeHover` override): crisp double ring in the node's color + a dark
+  glass label chip with a group-tinted border. Sigma's default white hover box is disabled.
+- **Selection/focus**: enlarged node, near-white fill, amber/cyan edge emphasis, everything
+  unrelated dimmed but visible.
+
+## Motion system
+
+- Camera travel: `tweenCamera` with direction-aware easing — **approach** (`easeInOutCubic`,
+  680 ms) when descending into a region; **standard** (`easeOutCubic`, 540 ms) when retreating.
+  Zoom buttons 220 ms, fit 380–420 ms. All tweens cancel the previous one; reduced motion snaps.
+- Node emergence: 500 ms ease-out glide from the group anchor, per-node stagger 30 ms capped at
+  330 ms; labels appear after emergence. Enclosure alpha tweens are synchronized to the camera
+  direction (620/480 ms) on a **separate** transition player so node animation is never
+  cancelled by region updates.
+- Semantic zoom thresholds (documented, pure `src/graph/semanticZoom.ts`): expand below
+  `0.78×` the fitted overview ratio near a group; collapse above `1.5×` the current level's
+  fitted ratio. The dead zone between them is the hysteresis. Debounced camera checks
+  (150 ms) + tween guard + 700 ms cooldown after each auto-navigation.
+- **Idle discipline**: no timers, rAF loops or renders run while idle (verified: zero
+  `afterRender` events across idle windows). All motion is interaction-driven.
+
+## Landing ↔ explorer identity
+
+The landing hero re-uses the explorer's language at lower fidelity: same palette, a graticule
+containment ellipse around the highlighted cluster, double-ring selected node, calm edges —
+slightly more cinematic (breathe animation, parallax fade on scroll), disabled under
+reduced motion. The hero demonstrates architectural exploration; it never shows arbitrary
+particles or fake connections.
+
+## Accessibility & honesty rules
+
+- `prefers-reduced-motion` disables float/breathe animations and snaps camera+emergence.
+- Sizes encode a named metric (direct connection count) only; impact is always labeled
+  potential; containment ≠ dependency, in copy as well as pixels.
+- Legend counts always match the *visible* edges of the current view.
