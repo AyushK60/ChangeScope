@@ -311,7 +311,7 @@ export function GraphView({
       g.addEdgeWithKey(edge.id, edge.source, edge.target, {
         color: INVISIBLE,
         size: 0.05,
-        baseSize: edge.kind === 'aggregate' ? 1 + Math.min(3, edge.count * 0.4) : 1.2,
+        baseSize: edge.kind === 'aggregate' ? 1 + Math.min(1.8, edge.count * 0.26) : 1.2,
         role: 'cross-group',
       })
     }
@@ -326,6 +326,7 @@ export function GraphView({
       minCameraRatio: 0.06,
       maxCameraRatio: 6,
       defaultEdgeType: 'line',
+      defaultDrawNodeHover: drawHoverInstrument as never,
     })
     sigmaRef.current = sigma
 
@@ -355,7 +356,10 @@ export function GraphView({
     }
     sizeHullCanvas()
 
-    /** Draw translucent group enclosures beneath the graph. */
+    /** Draw group containment regions beneath the graph.
+     *  Observatory treatment: the entered group reads as a precisely bounded
+     *  region (solid boundary + dotted graticule ring); context groups are
+     *  faint dotted outlines — unmistakably secondary, never decorative blobs. */
     const drawEnclosures = () => {
       const ctx = hull.getContext('2d')
       const presentation = presentationRef.current
@@ -368,6 +372,16 @@ export function GraphView({
       const b = sigma.framedGraphToViewport({ x: 1, y: 0.5 })
       const pxPerUnit = Math.abs(b.x - a.x) || 1
       const ratioNow = sigma.getCamera().getState().ratio
+
+      interface Region {
+        id: string
+        color: string
+        alpha: number
+        entered: boolean
+        path: Path2D
+        screen: Array<{ x: number; y: number }>
+      }
+      const regions: Region[] = []
 
       for (const node of universe.nodes) {
         if (node.kind !== 'group') continue
@@ -387,32 +401,85 @@ export function GraphView({
           memberCount += 1
         }
         if (memberCount === 0) continue
-        const padUnits = (30 * ratioNow) / pxPerUnit
+        const entered = alpha >= 0.9
+        const padUnits = ((entered ? 20 : 24) * ratioNow) / pxPerUnit
         const hullPts = expandHull(convexHull(points), padUnits)
         if (hullPts.length < 2) continue
         const screen = hullPts.map((p) => sigma.framedGraphToViewport(p))
-        const color = colorsRef.current.get(node.id) ?? '#5d7396'
-
-        ctx.beginPath()
+        const path = new Path2D()
         // Rounded blob: quadratic curves through edge midpoints.
         const mid = (i: number) => {
           const p = screen[i]
           const q = screen[(i + 1) % screen.length]
           return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
         }
-        ctx.moveTo(mid(screen.length - 1).x, mid(screen.length - 1).y)
+        path.moveTo(mid(screen.length - 1).x, mid(screen.length - 1).y)
         for (let i = 0; i < screen.length; i += 1) {
           const m = mid(i)
-          ctx.quadraticCurveTo(screen[i].x, screen[i].y, m.x, m.y)
+          path.quadraticCurveTo(screen[i].x, screen[i].y, m.x, m.y)
         }
-        ctx.closePath()
-        ctx.globalAlpha = alpha * 0.13
-        ctx.fillStyle = color
-        ctx.fill()
-        ctx.globalAlpha = alpha * 0.4
-        ctx.strokeStyle = color
-        ctx.lineWidth = 1.3
-        ctx.stroke()
+        path.closePath()
+        regions.push({
+          id: node.id,
+          color: colorsRef.current.get(node.id) ?? '#5d7396',
+          alpha,
+          entered,
+          path,
+          screen,
+        })
+      }
+
+      // Context regions first, the entered region last (visual priority).
+      regions.sort((r1, r2) => Number(r1.entered) - Number(r2.entered))
+      for (const region of regions) {
+        // Fill: barely-there shading that never obscures edges or labels.
+        ctx.globalAlpha = region.alpha * (region.entered ? 0.1 : 0.05)
+        ctx.fillStyle = region.color
+        ctx.fill(region.path)
+
+        if (region.entered) {
+          // Solid boundary — the region you are inside.
+          ctx.globalAlpha = region.alpha * 0.6
+          ctx.strokeStyle = region.color
+          ctx.lineWidth = 1.2
+          ctx.stroke(region.path)
+
+          // Dotted graticule ring slightly outside the boundary.
+          const cx = region.screen.reduce((s, p) => s + p.x, 0) / region.screen.length
+          const cy = region.screen.reduce((s, p) => s + p.y, 0) / region.screen.length
+          const outer = region.screen.map((p) => {
+            const dx = p.x - cx
+            const dy = p.y - cy
+            const len = Math.hypot(dx, dy) || 1
+            const offset = (6 * ratioNow) / pxPerUnit
+            return { x: p.x + (dx / len) * offset, y: p.y + (dy / len) * offset }
+          })
+          const outerPath = new Path2D()
+          const mid = (i: number) => {
+            const p = outer[i]
+            const q = outer[(i + 1) % outer.length]
+            return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }
+          }
+          outerPath.moveTo(mid(outer.length - 1).x, mid(outer.length - 1).y)
+          for (let i = 0; i < outer.length; i += 1) {
+            const m = mid(i)
+            outerPath.quadraticCurveTo(outer[i].x, outer[i].y, m.x, m.y)
+          }
+          outerPath.closePath()
+          ctx.globalAlpha = region.alpha * 0.32
+          ctx.setLineDash([2, 6])
+          ctx.lineWidth = 1
+          ctx.stroke(outerPath)
+          ctx.setLineDash([])
+        } else {
+          // Context: dotted hairline only.
+          ctx.globalAlpha = region.alpha * 0.3
+          ctx.setLineDash([2, 6])
+          ctx.strokeStyle = region.color
+          ctx.lineWidth = 1
+          ctx.stroke(region.path)
+          ctx.setLineDash([])
+        }
         ctx.globalAlpha = 1
       }
     }
@@ -799,6 +866,62 @@ export function GraphView({
 }
 
 type ViewModelEdgeRole = Parameters<typeof edgeColor>[0]
+
+/**
+ * Observatory-style hover treatment: a precise double ring around the node and
+ * a dark glass label chip — replaces Sigma's default white hover box.
+ */
+interface HoverDrawData {
+  x: number
+  y: number
+  size: number
+  label: string
+  color: string
+}
+function drawHoverInstrument(
+  context: CanvasRenderingContext2D,
+  data: HoverDrawData,
+  settings: { labelSize: number; labelFont: string; labelWeight: string },
+) {
+  const { x, y, size, label, color } = data
+  // Emphasis rings — crisp, not glowing.
+  context.beginPath()
+  context.arc(x, y, size + 3.5, 0, Math.PI * 2)
+  context.strokeStyle = color
+  context.globalAlpha = 0.9
+  context.lineWidth = 1.6
+  context.stroke()
+  context.beginPath()
+  context.arc(x, y, size + 7.5, 0, Math.PI * 2)
+  context.globalAlpha = 0.28
+  context.lineWidth = 1
+  context.stroke()
+  context.globalAlpha = 1
+
+  if (!label) return
+  const fontSize = settings.labelSize + 1
+  context.font = `${settings.labelWeight} ${fontSize}px ${settings.labelFont}`
+  const textWidth = context.measureText(label).width
+  const padX = 10
+  const padY = 6
+  const chipW = textWidth + padX * 2
+  const chipH = fontSize + padY * 2
+  const chipX = x + size + 9
+  const chipY = y - chipH / 2
+  context.beginPath()
+  if (typeof context.roundRect === 'function') context.roundRect(chipX, chipY, chipW, chipH, 7)
+  else context.rect(chipX, chipY, chipW, chipH)
+  context.fillStyle = 'rgba(13, 19, 28, 0.94)'
+  context.fill()
+  context.strokeStyle = color
+  context.globalAlpha = 0.55
+  context.lineWidth = 1
+  context.stroke()
+  context.globalAlpha = 1
+  context.fillStyle = '#e8eef4'
+  context.textBaseline = 'middle'
+  context.fillText(label, chipX + padX, y + 0.5)
+}
 
 function mix(from: string, to: string, t: number): string {
   const parse = (hex: string) => [

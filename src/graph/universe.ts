@@ -52,7 +52,7 @@ export interface UniverseBuild {
 }
 
 export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): UniverseBuild {
-  const groupPositions = groupOverviewLayout(graph)
+  const groupPositions = groupOverviewLayout(graph, index)
   const modulePositions = moduleLayout(graph, index)
 
   // Universe extent for normalization (all positions, visible or not — stable).
@@ -234,7 +234,7 @@ export function presentUniverse(
     // Hidden modules would otherwise leave stray zero-size anchors for hover.
     for (const edge of universe.edges) {
       if (edge.kind === 'aggregate') {
-        setEdge(edge.id, { visible: true, size: 1 + Math.min(3, edge.count * 0.4), role: 'cross-group' })
+        setEdge(edge.id, { visible: true, size: 1 + Math.min(1.8, edge.count * 0.26), role: 'cross-group' })
       }
     }
     return { camera: CAMERA.overview, nodes, edges }
@@ -262,7 +262,7 @@ export function presentUniverse(
     for (const edge of universe.edges) {
       if (edge.kind === 'aggregate') {
         const touches = edge.source === groupId || edge.target === groupId
-        setEdge(edge.id, { visible: true, dimmed: !touches, size: touches ? 1 + Math.min(3, edge.count * 0.4) : 0.6, role: 'cross-group' })
+        setEdge(edge.id, { visible: true, dimmed: !touches, size: touches ? 1 + Math.min(1.8, edge.count * 0.26) : 0.6, role: 'cross-group' })
       } else {
         const inside = members.has(edge.source) && members.has(edge.target)
         const touches = members.has(edge.source) || members.has(edge.target)

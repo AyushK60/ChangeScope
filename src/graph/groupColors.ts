@@ -30,11 +30,13 @@ function hslToHex(h: number, s: number, l: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-/** Build a stable groupId -> hex color map from the graph's group list. */
+/** Build a stable groupId -> hex color map from the graph's group list.
+ *  Saturation/lightness tuned for the observatory direction: clearly
+ *  differentiated hues, refined rather than neon. */
 export function buildGroupColorMap(groupIds: string[]): Map<string, string> {
   const map = new Map<string, string>()
   groupIds.forEach((id, index) => {
-    map.set(id, hslToHex(hueForIndex(index), 58, 62))
+    map.set(id, hslToHex(hueForIndex(index), 52, 61))
   })
   return map
 }

@@ -16,16 +16,40 @@ export interface Position {
 export type PositionMap = Map<string, Position>
 
 /** Groups on a circle, ordered by their fixture declaration order.
- *  Uses the same GROUP_RADIUS anchors as moduleLayout so overview group
- *  positions and their modules' sector positions share one coordinate space. */
-export function groupOverviewLayout(graph: RepositoryGraph): PositionMap {
+ *  The ring radius is biased by each group's cross-group connection degree:
+ *  the most-connected groups sit slightly closer to the center, which shortens
+ *  aggregate edges and balances the overview composition. Deterministic.
+ *  Uses the same anchors as moduleLayout so overview group positions and their
+ *  modules' sector positions share one coordinate space. */
+export function groupOverviewLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
+  return computeGroupAnchors(graph, index)
+}
+
+/** Shared group-anchor computation for the overview ring and module sectors. */
+function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   const positions = new Map<string, Position>()
+  const degrees = groupCrossDegrees(graph, index)
+  const maxDegree = Math.max(1, ...degrees.values())
   const count = graph.groups.length
   graph.groups.forEach((group, i) => {
     const angle = (2 * Math.PI * i) / count + Math.PI / 2
-    positions.set(group.id, { x: GROUP_RADIUS * Math.cos(angle), y: -GROUP_RADIUS * Math.sin(angle) })
+    const radius = GROUP_RADIUS * (1 - 0.14 * ((degrees.get(group.id) ?? 0) / maxDegree))
+    positions.set(group.id, { x: radius * Math.cos(angle), y: -radius * Math.sin(angle) })
   })
   return positions
+}
+
+/** Cross-group import count per group (in + out), from the real graph. */
+function groupCrossDegrees(graph: RepositoryGraph, index: GraphIndex): Map<string, number> {
+  const degrees = new Map<string, number>(graph.groups.map((g) => [g.id, 0]))
+  for (const edge of graph.edges) {
+    const from = index.nodeById.get(edge.source)?.groupId
+    const to = index.nodeById.get(edge.target)?.groupId
+    if (!from || !to || from === to) continue
+    degrees.set(from, (degrees.get(from) ?? 0) + 1)
+    degrees.set(to, (degrees.get(to) ?? 0) + 1)
+  }
+  return degrees
 }
 
 /**
@@ -38,13 +62,14 @@ export function groupOverviewLayout(graph: RepositoryGraph): PositionMap {
  */
 export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   const positions = new Map<string, Position>()
-  const groupCount = graph.groups.length
-  const groupAngle = (i: number) => (2 * Math.PI * i) / groupCount + Math.PI / 2
+  const anchors = computeGroupAnchors(graph, index)
 
-  graph.groups.forEach((group, gi) => {
-    const centerAngle = groupAngle(gi)
-    const cx = GROUP_RADIUS * Math.cos(centerAngle)
-    const cy = -GROUP_RADIUS * Math.sin(centerAngle)
+  graph.groups.forEach((group) => {
+    const anchor = anchors.get(group.id) as Position
+    const cx = anchor.x
+    const cy = anchor.y
+    // Ring positions fan around the group's own sector direction.
+    const centerAngle = Math.atan2(-cy, cx)
     const ids = dependencyOrderedMembers(group.nodeIds, graph.edges)
     // Ring grows with member count so labels never collide (sector half-width is ~0.65).
     const radius = Math.max(0.27, 0.11 + 0.043 * ids.length)

@@ -77,7 +77,7 @@ const MODULE_SIZE_METRIC = NODE_SIZE_METRIC
 
 /** Overview: one node per group; inter-group edges aggregated with import counts. */
 export function buildOverviewModel(graph: RepositoryGraph, index: GraphIndex): OverviewModel {
-  const positions = groupOverviewLayout(graph)
+  const positions = groupOverviewLayout(graph, index)
   const stats = groupStats(graph, index)
   const nodes: ViewNode[] = graph.groups.map((group) => {
     return {
@@ -108,7 +108,7 @@ export function buildOverviewModel(graph: RepositoryGraph, index: GraphIndex): O
       id: `agg:${entry.source}->${entry.target}`,
       source: entry.source,
       target: entry.target,
-      size: 1 + Math.min(3, entry.count * 0.4),
+      size: 1 + Math.min(1.8, entry.count * 0.26),
       role: 'cross-group',
       label: `${entry.count} import${entry.count === 1 ? '' : 's'}`,
     }))
