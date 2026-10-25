@@ -91,10 +91,20 @@ export default function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden>
-            ◈
-          </span>
-          <span className="brand-name">ChangeScope</span>
+          <button
+            type="button"
+            className="brand-home"
+            onClick={() => {
+              window.location.hash = '#/'
+            }}
+            aria-label="Back to the landing page"
+            data-testid="back-to-landing"
+          >
+            <span className="brand-mark" aria-hidden>
+              ◈
+            </span>
+            <span className="brand-name">ChangeScope</span>
+          </button>
           <span className="chip chip-synthetic" data-testid="synthetic-demo-badge">
             SYNTHETIC DEMO
           </span>

@@ -58,32 +58,43 @@ Accepted trade-offs (revisited if they bite):
 src/
   graph/        pure data layer: types, validation, traversal, metrics, layout, view models,
                 search, groupColors (derived palette), plainLanguage (dual-audience terms),
-                legend (legend model + emphasis rules)
+                legend (legend model + emphasis rules), universe (persistent space + presentations)
   fixtures/     synthetic RepositoryGraph (clearly labeled, evidence origin 'synthetic-fixture')
   state/        navigation state machine (pure reducers, unit-tested)
-  lib/          cameraTween (rAF-independent camera animation)
-  components/   React shell: graph pane (Sigma), floating legend, contextual card,
-                details panel (with Inspector content), breadcrumbs, search
+  lib/          cameraTween (rAF-independent camera animation),
+                transitionPlayer (cancellable staggered attribute tweens)
+  components/   React shell: Root (hash routing), Landing, graph pane (persistent universe
+                renderer), floating legend, contextual card, details panel, breadcrumbs, search
 ```
 
 Rules:
 
 - `src/graph` and `src/state` must not import React or Sigma; they run headlessly in Vitest.
-- The React layer only *renders* view models produced by `src/graph/viewModel.ts`; it never
+- The React layer only renders presentations derived by `src/graph/universe.ts`; it never
   recomputes traversals inline, so UI numbers and test numbers come from one implementation.
 - Node sizes are bounded functions of a **named metric** (direct degree), never a "risk score".
 - Group colors are **derived from graph data** (`buildGroupColorMap`, golden-angle hues, hex for
-  the WebGL renderer) — never hardcoded per repository group. One map feeds graph, legend and
-  inspector, so hues stay consistent across views and zoom levels.
+  the WebGL renderer) — never hardcoded per repository group.
 - Legend emphasis rules are pure functions (`src/graph/legend.ts`); the renderer applies them by
   direct attribute mutation (Sigma's hover mechanism) — dimmed elements stay visible.
 
-## B2 workspace layout
+## Persistent universe navigation (M1.5 Checkpoint A)
 
-The workspace is graph-first: a hero section fills the viewport below the top bars (~80%), with
-the floating legend (top-right) and contextual card (bottom-left) as overlays; statistics and
-dependency lists live in a collapsible details section below the fold. The details section reuses
-the Inspector view-model rendering — information is reorganized, never removed.
+One Sigma instance and one graphology graph hold all 34 nodes (6 groups + 28 modules) at fixed
+positions for the whole explorer session. Semantic navigation never remounts the renderer:
+`presentUniverse()` derives per-level visibility/emphasis/camera, newly revealed modules emerge
+from their group anchor with staggered cancellable tweens, context dims without vanishing, and the
+camera anchors come from Sigma's own normalized display data. Hidden elements render invisibly
+(bg color, ~zero size; edges use `hidden`) so the normalization — and therefore every position —
+stays stable. Draw discipline: `refresh() + render()` only; do NOT call `process()` outside mount
+(it desynchronizes hit-testing from the presented frame in embedded panes).
+
+## Landing page (M1.5 Checkpoint B)
+
+Hash routing (`#/` ⇄ `#/demo`) via `src/routes.ts`; `src/Root.tsx` switches between `Landing` and
+the explorer. The landing's URL input honestly explains that repository analysis arrives in M2 and
+never fakes an analysis. The illustrated hero graph is decorative SVG, visually separate from the
+verified demo fixture.
 
 ## Verification hooks
 

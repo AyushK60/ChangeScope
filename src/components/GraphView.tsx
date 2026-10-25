@@ -259,7 +259,7 @@ export function GraphView({
       reducedMotion: motionRef.current,
       renderStep: () => (sigmaRef.current as unknown as { render: () => void } | null)?.render(),
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [view, hops, index])
 
   // Legend emphasis: dims visible elements without touching visibility itself.

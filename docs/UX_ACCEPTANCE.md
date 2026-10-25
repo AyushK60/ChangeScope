@@ -1,5 +1,19 @@
 # M1 UX acceptance: premium semantic graph
 
+## M1.5 final additions (spatial navigation + landing) — v0.3
+
+- **Spatial continuity**: navigation between overview, group and module focus must not feel like
+  loading another diagram. One persistent renderer holds all group and module nodes in a single
+  coordinate space; the camera travels to the selection, newly revealed modules emerge from their
+  group anchor, context groups/modules shrink and dim without vanishing, and the containing group
+  stays identifiable. Rapid navigation supersedes running animations; `prefers-reduced-motion`
+  snaps instantly; the explorer stays functional where rAF is throttled.
+- **Landing page**: the app opens on a product landing page (hero headline/subheading, Explore
+  Demo, illustrative animated graph, four-step walkthrough, final CTA). `#/demo` opens the
+  explorer; the demo's brand control returns to the landing page; browser back/forward and refresh
+  work. The GitHub URL input never fakes analysis — submitting explains that live repository
+  analysis arrives in M2.
+
 ## M1.5 Phase B2 additions (manager-friendly experience) — v0.2
 
 - Graph-first workspace: the interactive graph fills the hero (~80% of the viewport below top
