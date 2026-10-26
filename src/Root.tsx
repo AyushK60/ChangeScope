@@ -1,10 +1,11 @@
 /**
  * Hash routing between the landing page and the explorer. Back/forward and
  * refresh work via hashchange; the analysis session survives route switches
- * because it lives here, in Root.
+ * because it lives here, in Root. Going home keeps the loaded session, so
+ * returning to the explorer is instant and the landing stays interactive.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { routeFromHash } from './routes'
 import { Landing } from './components/Landing'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -14,6 +15,8 @@ import { useAnalysisSession } from './state/analysis'
 export default function Root() {
   const [route, setRoute] = useState(() => routeFromHash(window.location.hash))
   const analysis = useAnalysisSession()
+  // Demo auto-start happens at most once per page load (first deep link).
+  const demoStartedRef = useRef(false)
 
   useEffect(() => {
     const onHashChange = () => setRoute(routeFromHash(window.location.hash))
@@ -33,9 +36,13 @@ export default function Root() {
     )
   }
 
+  // Explorer route. Only when no session has EVER been loaded in this page
+  // (a true deep link to #/demo) do we prepare the demo graph for the user.
   if (analysis.session == null) {
-    // Deep link to #/demo before loading anything: prepare the demo instead of a blank wall.
-    window.setTimeout(() => analysis.loadDemo(), 0)
+    if (!demoStartedRef.current) {
+      demoStartedRef.current = true
+      window.setTimeout(() => analysis.loadDemo(), 0)
+    }
     return (
       <div className="root-loading" data-testid="root-loading">
         <p>Preparing the demo graph…</p>
@@ -49,7 +56,6 @@ export default function Root() {
         session={analysis.session}
         isDemo={analysis.isDemo}
         onExit={() => {
-          analysis.exit()
           window.location.hash = '#/'
         }}
       />

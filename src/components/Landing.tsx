@@ -74,6 +74,21 @@ export function Landing({ onExplore, analysis }: LandingProps) {
     analysis.analyze(url, advancedOpen ? token : undefined)
   }
 
+  // When the session becomes ready while the user is still HERE (analyze just
+  // finished, a cached chip or the demo was opened), follow them into the
+  // explorer. On mount with an already-loaded session (user returning from the
+  // explorer) do nothing — they are leaving, not entering. Object-identity
+  // comparison makes this immune to React StrictMode double effect runs.
+  const prevAnalysisRef = useRef<AnalysisState | 'unset'>('unset')
+  useEffect(() => {
+    if (prevAnalysisRef.current === analysis.analysis) return
+    const prev = prevAnalysisRef.current
+    prevAnalysisRef.current = analysis.analysis
+    if (prev !== 'unset' && analysis.analysis.kind === 'ready') {
+      window.location.hash = '#/demo'
+    }
+  }, [analysis.analysis])
+
   const RATE_LIMIT_HINT = 'Optional: your own GitHub token raises the public rate limit from 60 to 5,000 requests/hour. It stays in your browser only.'
 
   return (

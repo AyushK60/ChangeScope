@@ -398,15 +398,22 @@ function ModuleInspector({
       )}
 
       <p className="fineprint coverage-note">
-        Edge evidence origin: <span className="mono">synthetic-fixture</span> — synthetic demo data; no
-        line numbers are fabricated.
+        Edge evidence origin: <span className="mono">{evidenceOrigin(graph)}</span> —{' '}
+        {graph.repository.source === 'synthetic'
+          ? 'synthetic demo data; no line numbers are fabricated.'
+          : 'import statement positions from the static JS/TS scanner of the pinned revision.'}
       </p>
     </section>
   )
 }
 
-function NeighborRow({
-  id,
+/** The parser origin recorded in the graph's own evidence, surfaced for auditability. */
+function evidenceOrigin(graph: RepositoryGraph): string {
+  const first = graph.edges[0]?.evidence[0]?.origin ?? 'unspecified'
+  return first
+}
+
+function NeighborRow({  id,
   index,
   onOpen,
   direction,

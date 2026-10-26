@@ -861,8 +861,15 @@ export function GraphView({
         </button>
       </div>
 
-      <div className="graph-watermark" data-testid="synthetic-watermark">
-        SYNTHETIC DATA — fixture graph, not a real repository
+      <div
+        className="graph-watermark"
+        data-testid="synthetic-watermark"
+      >
+        {graph.repository.source === 'synthetic'
+          ? 'SYNTHETIC DATA — fixture graph, not a real repository'
+          : graph.repository.source === 'github'
+            ? `ANALYZED FROM GITHUB${' · '}revision ${(graph.repository.revision ?? '').slice(0, 10)} · parse-only, never executed`
+            : 'LOCAL ANALYSIS'}
       </div>
     </div>
   )
