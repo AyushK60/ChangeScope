@@ -5,7 +5,7 @@
 
 import type { GraphIndex } from './graphUtils'
 import type { RepositoryGraph } from './types'
-import { affectedByChanging, cyclicModules, dependencies, dependents, reachableFrom, stronglyConnectedComponents } from './traversal'
+import { affectedByChanging, cyclicModules, cycleComponents, dependencies, dependents, reachableFrom, stronglyConnectedComponents } from './traversal'
 
 /** Label surfaced in the legend/UI whenever node size is visualized. */
 export const NODE_SIZE_METRIC = 'direct degree (imports + importers)'
@@ -53,6 +53,8 @@ export interface RepositoryMetrics {
   languages: string[]
   /** Top fan-in modules (most direct importers), deterministic top-3. */
   topFanIn: Array<{ id: string; inDegree: number }>
+  /** Full cycle clusters via cycleComponents (engine view-model, not a risk measure). */
+  cycles: string[][]
 }
 
 export function repositoryMetrics(graph: RepositoryGraph, index: GraphIndex): RepositoryMetrics {
@@ -60,6 +62,7 @@ export function repositoryMetrics(graph: RepositoryGraph, index: GraphIndex): Re
     .map((node) => ({ id: node.id, inDegree: dependents(index, node.id).length }))
     .sort((a, b) => b.inDegree - a.inDegree || a.id.localeCompare(b.id))
   const cyclic = cyclicModules(index)
+  const cycles = graph.nodes.length > 0 ? cycleComponents(index) : []
   const cyclicSCCs = graph.nodes.length > 0 ? countCyclicSCCs(index) : 0
   return {
     modules: graph.nodes.length,
@@ -68,6 +71,7 @@ export function repositoryMetrics(graph: RepositoryGraph, index: GraphIndex): Re
     unresolved: graph.unresolved.length,
     cyclicSCCs,
     cyclicModules: cyclic.size,
+    cycles,
     languages: [...new Set(graph.nodes.map((n) => n.language))].sort(),
     topFanIn: perModuleIn.slice(0, 3),
   }

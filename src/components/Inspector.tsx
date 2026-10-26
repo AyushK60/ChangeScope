@@ -133,6 +133,38 @@ function OverviewInspector({
       </ul>
       <p className="fineprint">{SIZE_DISCLAIMER}</p>
 
+      {metrics.cycles.length > 0 && (
+        <>
+          <h3 data-testid="cycles-panel">
+            Cycle clusters <span className="tech-term">(strongly connected components)</span>
+          </h3>
+          <p className="fineprint">
+            Modules within a cluster import each other (directly or in a loop). Being in a cycle is a structural
+            observation, not a defect — but changes inside one cluster can affect the others in it.
+          </p>
+          <ul className="cycle-list">
+            {metrics.cycles.map((cycle, i) => (
+              <li key={cycle.join('|')} data-testid={`cycle-${i + 1}`}>
+                <span className="cycle-rank" aria-hidden>
+                  ⟳
+                </span>
+                <span className="chain">
+                  {cycle.map((id, j) => (
+                    <span key={id}>
+                      {j > 0 && <span className="cycle-sep" aria-hidden>→</span>}
+                      <button type="button" className="cycle-link" onClick={() => onOpenModule(id)}>
+                        {moduleLabel(id)}
+                      </button>
+                    </span>
+                  ))}
+                  {cycle.length === 1 && <span className="cycle-sep" aria-hidden>self-import</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <h3>
         Areas <span className="tech-term">(module groups)</span>
       </h3>

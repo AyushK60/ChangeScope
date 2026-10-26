@@ -6,7 +6,7 @@
  * "is this data real? which revision? what did the analyzer skip?"
  */
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { GraphSource, RepositoryGraph } from '../graph/types'
 import { buildGraphIndex, validateRepositoryGraph, type GraphIndex } from '../graph/graphUtils'
 import { ingestPublicRepo, type IngestProgress } from '../ingest/ingest'
@@ -90,12 +90,18 @@ export interface AnalysisApi {
 export function useAnalysisSession(): AnalysisApi {
   const [analysis, setAnalysis] = useState<AnalysisState>({ kind: 'idle' })
   const [recents, setRecents] = useState<Snapshot[]>(() => listSnapshotMeta(localStorage) as Snapshot[])
+  // Monotonic token: demo/cached loads bump it so an in-flight GitHub analysis
+  // cannot overwrite the user's current choice when it finishes.
+  const runRef = useRef(0)
 
   const refreshRecents = useCallback(() => {
     setRecents(listSnapshotMeta(localStorage) as Snapshot[])
   }, [])
 
   const loadDemo = useCallback(() => {
+    // Any pending GitHub analysis becomes irrelevant the moment the user picks
+    // another graph; bumping the run token discards its eventual result.
+    runRef.current += 1
     const index = buildGraphIndex(SYNTHETIC_GRAPH)
     const groupColors = buildGroupColorMap(SYNTHETIC_GRAPH.groups.map((g) => g.id))
     setAnalysis({
@@ -111,6 +117,7 @@ export function useAnalysisSession(): AnalysisApi {
   }, [])
 
   const loadCached = useCallback((key: string) => {
+    runRef.current += 1
     const snapshot = loadGraphSnapshot(key, localStorage)
     if (!snapshot) {
       setAnalysis({ kind: 'error', title: 'Snapshot unavailable', message: 'The stored analysis could not be loaded or has expired. Analyze the repository again.' })
@@ -131,8 +138,11 @@ export function useAnalysisSession(): AnalysisApi {
   }, [refreshRecents])
 
   const analyze = useCallback((url: string, token?: string) => {
+    const runId = runRef.current + 1
+    runRef.current = runId
     setAnalysis({ kind: 'loading', stage: 'meta', message: 'Preparing analysis…', done: 0, total: null })
     const onProgress = (progress: IngestProgress) => {
+      if (runRef.current !== runId) return
       setAnalysis({
         kind: 'loading',
         stage: progress.stage,
@@ -144,12 +154,15 @@ export function useAnalysisSession(): AnalysisApi {
     void (async () => {
       try {
         const result = await ingestPublicRepo(url, { token: token?.trim() ? token.trim() : null, onProgress })
+        if (runRef.current !== runId) return
         const validationErrors = validateRepositoryGraph(result.graph)
         if (validationErrors.length > 0) {
+          if (runRef.current !== runId) return
           setAnalysis({ kind: 'error', title: 'Graph contract violation', message: `Internal inconsistency: ${validationErrors[0]}` })
           return
         }
         const save = saveGraphSnapshot(result.graph, result.notes, localStorage)
+        if (runRef.current !== runId) return
         const index = buildGraphIndex(result.graph)
         setAnalysis({
           kind: 'ready',
@@ -163,6 +176,7 @@ export function useAnalysisSession(): AnalysisApi {
         })
         if (save.saved) refreshRecents()
       } catch (error) {
+        if (runRef.current !== runId) return
         const known = error as { name?: string; message?: string; resetAt?: string | null }
         let title = DEFAULT_ERROR_TITLE
         let message = known.message === undefined ? String(error) : known.message
@@ -189,6 +203,7 @@ export function useAnalysisSession(): AnalysisApi {
   }, [refreshRecents])
 
   const exit = useCallback(() => {
+    runRef.current += 1
     setAnalysis({ kind: 'idle' })
   }, [])
 

@@ -257,3 +257,16 @@ export function cyclicModules(index: GraphIndex): Set<string> {
   }
   return cyclic
 }
+
+/**
+ * The full cycle clusters: every SCC whose members form an import loop
+ * (size > 1, or a single module importing itself). Deterministic order via
+ * stronglyConnectedComponents; a view-model for the cycles panel, never a
+ * risk score.
+ */
+export function cycleComponents(index: GraphIndex): string[][] {
+  return stronglyConnectedComponents(index).filter(
+    (component) =>
+      component.length > 1 || (component.length === 1 && dependencies(index, component[0] ?? '').includes(component[0] ?? '')),
+  )
+}

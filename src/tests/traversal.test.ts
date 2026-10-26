@@ -4,6 +4,7 @@ import { SYNTHETIC_GRAPH } from '../fixtures/syntheticRepo'
 import {
   affectedByChanging,
   cyclicModules,
+  cycleComponents,
   dependencies,
   dependents,
   neighborhood,
@@ -163,6 +164,18 @@ describe('strongly connected components', () => {
     const multi = components.filter((c) => c.length > 1)
     expect(multi).toEqual([[CACHE_INDEX, CACHE, SESSION]])
     expect(cyclicModules(index)).toEqual(new Set([CACHE_INDEX, CACHE, SESSION]))
+  })
+
+  it('cycleComponents exposes the cycle cluster as a click-through view-model', () => {
+    // The fixture has one deliberate cycle: CACHE_INDEX -> CACHE -> SESSION -> CACHE_INDEX.
+    expect(cycleComponents(index)).toEqual([[CACHE_INDEX, CACHE, SESSION]])
+  })
+
+  it('ignores singleton SCCs that are not self-imports', () => {
+    // Sanity: MAIN lives in a singleton SCC but has no import to itself.
+    const components = stronglyConnectedComponents(index)
+    expect(components.some((c) => c.length === 1 && c.includes(MAIN))).toBe(true)
+    expect(cycleComponents(index).flat()).not.toContain(MAIN)
   })
 })
 

@@ -28,7 +28,9 @@ export default function Root() {
     return (
       <Landing
         onExplore={() => {
-          if (analysis.analysis.kind !== 'ready') analysis.loadDemo()
+          // Always (re)load the demo graph, even when a real repo session is
+          // ready — "Explore demo" must mean exactly that.
+          analysis.loadDemo()
           window.location.hash = '#/demo'
         }}
         analysis={analysis}
