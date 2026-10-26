@@ -1,73 +1,58 @@
 /**
- * Landing page: product hero, illustrated architecture graph (synthetic,
- * illustrative — visually separate from the verified demo graph), a four-step
- * walkthrough, and a final call to action. Scroll-driven motion is subtle and
- * disabled under prefers-reduced-motion.
- *
- * The GitHub URL input is part of the intended design but repository ingestion
- * does not exist yet (M2): submitting never fakes an analysis — it explains
- * honestly and points to the demo.
+ * Landing page: product hero with a REAL analysis entry point.
+ * - URL form triggers bounded GitHub ingestion with visible progress.
+ * - Errors surface exactly what went wrong (rate limits, private repos,
+ *   oversized trees) — no silent downgrades.
+ * - Recent analyses (cached graphs) can be reopened offline and cost no
+ *   rate limits.
+ * - The synthetic demo stays available and clearly labeled.
  */
 
 import { useEffect, useRef, useState } from 'react'
 import { TERMS } from '../graph/plainLanguage'
+import type { AnalysisApi, AnalysisState } from '../state/analysis'
 
 interface LandingProps {
   onExplore: () => void
+  analysis: AnalysisApi
 }
 
 const STEPS = [
   {
     title: 'Import a repository',
-    friendly: 'Point ChangeScope at a public repository.',
-    technical: 'Public GitHub URL, pinned revision (M2).',
+    friendly: 'Paste a public GitHub URL — the exact revision is pinned before anything else happens.',
+    technical: 'Bounded fetch: tree + source blobs only, vendored code skipped.',
   },
   {
     title: 'Explore the architecture',
-    friendly: 'See the major areas and travel into the parts that interest you.',
-    technical: 'Directory-grouped module graph, semantic zoom.',
+    friendly: 'See the major areas of the codebase and travel into the parts that interest you.',
+    technical: 'Directory-clustered module graph with semantic zoom.',
   },
   {
     title: 'Follow dependency paths',
-    friendly: 'Trace what uses what — with the direction always clear.',
-    technical: 'Directed import edges and bounded path enumeration.',
+    friendly: 'Trace what uses what — direction is always explicit and inspectable.',
+    technical: 'Directed import edges with per-edge file/line evidence.',
   },
   {
     title: 'Rehearse a change',
-    friendly: 'See which parts may need checking before you change code.',
+    friendly: 'Select a file and see which parts may need checking before you change it.',
     technical: 'Reverse-reachable dependents (candidates, not certainty).',
   },
 ]
 
-/** Illustrative graph geometry — decorative, not the demo fixture.
- *  Composed like the explorer: a constellation with one highlighted group
- *  region (graticule ring), a selected node with the double-ring treatment,
- *  and calm directional edges. */
-const ILLUSTRATION_NODES = [
-  { id: 'web', label: 'web', x: 74, y: 92, r: 11, color: '#54b6e6', float: 7 },
-  { id: 'api', label: 'api', x: 200, y: 48, r: 9, color: '#66d687', float: 9 },
-  { id: 'core', label: 'core', x: 150, y: 130, r: 13, color: '#a766d6', float: 6, selected: true },
-  { id: 'shared', label: 'shared', x: 262, y: 124, r: 10, color: '#d6c866', float: 8 },
-  { id: 'data', label: 'data', x: 90, y: 192, r: 10, color: '#66c4d6', float: 7 },
-  { id: 'tools', label: 'tools', x: 228, y: 204, r: 7, color: '#8fa7bd', float: 10 },
-]
-const ILLUSTRATION_EDGES: Array<[string, string]> = [
-  ['web', 'core'],
-  ['web', 'shared'],
-  ['api', 'shared'],
-  ['core', 'shared'],
-  ['data', 'core'],
-  ['api', 'data'],
-  ['tools', 'data'],
-]
-/** Region ring around the highlighted cluster (decorative graticule). */
-const ILLUSTRATION_REGION = { cx: 148, cy: 122, rx: 74, ry: 62 }
+function progressLabel(state: Extract<AnalysisState, { kind: 'loading' }>): string {
+  const ratio = state.total ? Math.round((state.done / Math.max(1, state.total)) * 100) : null
+  return ratio != null ? `${state.message} (${state.done}/${state.total})` : state.message
+}
 
-export function Landing({ onExplore }: LandingProps) {
+export function Landing({ onExplore, analysis }: LandingProps) {
   const [url, setUrl] = useState('')
-  const [urlNotice, setUrlNotice] = useState<string | null>(null)
+  const [token, setToken] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const parallaxRef = useRef<HTMLDivElement | null>(null)
   const reducedMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const loading = analysis.analysis.kind === 'loading'
+  const error = analysis.analysis.kind === 'error' ? analysis.analysis : null
 
   // Subtle scroll-driven parallax on the illustration (skipped for reduced motion).
   useEffect(() => {
@@ -85,12 +70,11 @@ export function Landing({ onExplore }: LandingProps) {
 
   const submitUrl = (event: React.FormEvent) => {
     event.preventDefault()
-    setUrlNotice(
-      url.trim().length > 0
-        ? 'Live repository analysis is coming in M2 — nothing was downloaded or analyzed. The demo uses a synthetic fixture you can explore right now.'
-        : 'Paste a public GitHub repository URL here once M2 lands. For now, the synthetic demo shows the full experience.',
-    )
+    if (loading) return
+    analysis.analyze(url, advancedOpen ? token : undefined)
   }
+
+  const RATE_LIMIT_HINT = 'Optional: your own GitHub token raises the public rate limit from 60 to 5,000 requests/hour. It stays in your browser only.'
 
   return (
     <div className="landing" data-testid="landing">
@@ -108,76 +92,140 @@ export function Landing({ onExplore }: LandingProps) {
 
       <section className="landing-hero">
         <div className="landing-hero-copy">
-          <span className="chip chip-synthetic">SYNTHETIC DEMO INSIDE</span>
+          <span className="chip chip-synthetic">LOCAL-FIRST · NOTHING LEAVES YOUR MACHINE</span>
           <h1>
             Understand the architecture
             <br />
             before you change the code.
           </h1>
           <p className="landing-sub">
-            Explore code dependencies, navigate interconnected modules, and preview the potential
-            impact of changes — {TERMS.impact.friendly}, clearly labeled as potential.
+            Explore real dependency graphs, navigate interconnected modules, and preview {TERMS.impact.friendly} —
+            clearly labeled as potential, never certainty.
           </p>
-          <div className="landing-actions">
-            <button type="button" className="landing-cta" onClick={onExplore} data-testid="explore-demo">
-              Explore Demo
+          <form className="landing-url" onSubmit={submitUrl} data-testid="landing-url-form">
+            <input
+              type="url"
+              placeholder="github.com/owner/repository"
+              aria-label="Public GitHub repository URL"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              disabled={loading}
+              data-testid="landing-url-input"
+            />
+            <button type="submit" disabled={loading || url.trim().length === 0} data-testid="landing-url-submit">
+              {loading ? 'Analyzing…' : 'Analyze'}
             </button>
-            <form className="landing-url" onSubmit={submitUrl} data-testid="landing-url-form">
-              <input
-                type="url"
-                placeholder="https://github.com/owner/repository"
-                aria-label="Public GitHub repository URL"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-              />
-              <button type="submit">Analyze</button>
-            </form>
-          </div>
-          {urlNotice && (
-            <p className="landing-url-notice" role="status" data-testid="landing-url-notice">
-              {urlNotice}
-            </p>
+          </form>
+          {loading && analysis.analysis.kind === 'loading' && (
+            <div className="landing-progress" role="status" data-testid="landing-progress">
+              <span>{progressLabel(analysis.analysis)}</span>
+              {analysis.analysis.total != null && (
+                <div className="landing-progress-bar" aria-hidden>
+                  <span style={{ width: `${Math.min(100, (analysis.analysis.done / Math.max(1, analysis.analysis.total)) * 100)}%` }} />
+                </div>
+              )}
+            </div>
           )}
-          <p className="landing-url-hint">Repository import arrives with M2 — analysis runs locally, no code leaves your machine.</p>
+          {error && (
+            <div className="landing-error" role="alert" data-testid="landing-error">
+              <strong>{error.title}</strong>
+              <p>{error.message}</p>
+            </div>
+          )}
+          <div className="landing-advanced">
+            <button
+              type="button"
+              className="landing-advanced-toggle"
+              onClick={() => setAdvancedOpen((open) => !open)}
+              aria-expanded={advancedOpen}
+              data-testid="landing-advanced-toggle"
+            >
+              {advancedOpen ? '▾' : '▸'} Advanced — GitHub token
+            </button>
+            {advancedOpen && (
+              <div>
+                <input
+                  type="password"
+                  placeholder="ghp_… (optional)"
+                  aria-label="GitHub API token (optional)"
+                  value={token}
+                  onChange={(event) => setToken(event.target.value)}
+                  autoComplete="off"
+                  data-testid="landing-token-input"
+                />
+                <p className="landing-url-hint">{RATE_LIMIT_HINT}</p>
+              </div>
+            )}
+          </div>
+          {analysis.recents.length > 0 && (
+            <div className="landing-recents" data-testid="landing-recents">
+              <span className="landing-recents-label">Recent analyses (cached locally):</span>
+              <ul>
+                {analysis.recents.map((recent) => (
+                  <li key={recent.key}>
+                    <button type="button" className="landing-recent" onClick={() => analysis.loadCached(recent.key)} data-testid={`landing-recent-${recent.identity}`}>
+                      <strong>{recent.identity}</strong>
+                      <span className="recent-meta">
+                        {recent.nodeCount} modules · {recent.revision.slice(0, 8)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="landing-recent-clear"
+                      onClick={() => analysis.clearRecent(recent.key)}
+                      aria-label={`Forget ${recent.identity}`}
+                      data-testid={`landing-recent-clear-${recent.identity}`}
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="landing-actions-row">
+            <button type="button" className="landing-cta ghost" onClick={onExplore} data-testid="explore-demo">
+              Explore the demo (no account needed)
+            </button>
+          </div>
+          <p className="landing-url-hint">
+            Analysis runs in this browser against the public GitHub API; the parsed graph is cached locally for
+            offline revisits. Imported code is parsed, never executed.
+          </p>
         </div>
 
         <div className="landing-hero-visual" ref={parallaxRef} data-testid="landing-visual">
           <svg viewBox="0 0 320 260" role="img" aria-label="Illustrative module architecture graph">
             <defs>
               <radialGradient id="illu-region" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#a766d6" stopOpacity="0.10" />
-                <stop offset="78%" stopColor="#a766d6" stopOpacity="0.05" />
-                <stop offset="100%" stopColor="#a766d6" stopOpacity="0" />
+                <stop offset="0%" stopColor="#5aa3e8" stopOpacity="0.12" />
+                <stop offset="78%" stopColor="#5aa3e8" stopOpacity="0.05" />
+                <stop offset="100%" stopColor="#5aa3e8" stopOpacity="0" />
               </radialGradient>
             </defs>
-            {/* Group containment region — echoes the explorer's graticule enclosure */}
             <ellipse
-              cx={ILLUSTRATION_REGION.cx}
-              cy={ILLUSTRATION_REGION.cy}
-              rx={ILLUSTRATION_REGION.rx}
-              ry={ILLUSTRATION_REGION.ry}
+              cx={148}
+              cy={122}
+              rx={74}
+              ry={62}
               fill="url(#illu-region)"
-              stroke="#a766d6"
-              strokeOpacity="0.35"
+              stroke="#5aa3e8"
+              strokeOpacity="0.4"
               strokeWidth="1"
               className="illu-region"
             />
-            <ellipse
-              cx={ILLUSTRATION_REGION.cx}
-              cy={ILLUSTRATION_REGION.cy}
-              rx={ILLUSTRATION_REGION.rx + 7}
-              ry={ILLUSTRATION_REGION.ry + 7}
-              fill="none"
-              stroke="#a766d6"
-              strokeOpacity="0.22"
-              strokeWidth="1"
-              strokeDasharray="2 6"
-              className="illu-region"
-            />
-            {ILLUSTRATION_EDGES.map(([from, to]) => {
-              const a = ILLUSTRATION_NODES.find((n) => n.id === from)
-              const b = ILLUSTRATION_NODES.find((n) => n.id === to)
-              if (!a || !b) return null
+            <ellipse cx={148} cy={122} rx={81} ry={69} fill="none" stroke="#5aa3e8" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="2 6" className="illu-region" />
+            {[
+              ['web', 'core'],
+              ['web', 'shared'],
+              ['api', 'shared'],
+              ['core', 'shared'],
+              ['data', 'core'],
+              ['api', 'data'],
+              ['tools', 'data'],
+            ].map(([from, to]) => {
+              const a = NODES.find((n) => n.id === from)!
+              const b = NODES.find((n) => n.id === to)!
               const highlighted = a.id === 'core' || b.id === 'core'
               return (
                 <line
@@ -187,16 +235,16 @@ export function Landing({ onExplore }: LandingProps) {
                   x2={b.x}
                   y2={b.y}
                   className={highlighted ? 'illu-edge illu-edge-strong' : 'illu-edge'}
-                  stroke={highlighted ? '#a766d6' : '#3a4f68'}
+                  stroke={highlighted ? '#5aa3e8' : '#38506b'}
                   strokeWidth={highlighted ? 1.6 : 1.1}
                 />
               )
             })}
-            {ILLUSTRATION_NODES.map((node, i) => (
+            {NODES.map((node, i) => (
               <g key={node.id} className="illu-node" style={{ animationDelay: `${i * 0.35}s` }}>
                 {node.selected && (
                   <>
-                    <circle cx={node.x} cy={node.y} r={node.r + 5} fill="none" stroke={node.color} strokeOpacity="0.8" strokeWidth="1.4" />
+                    <circle cx={node.x} cy={node.y} r={node.r + 5} fill="none" stroke={node.color} strokeOpacity="0.85" strokeWidth="1.4" />
                     <circle cx={node.x} cy={node.y} r={node.r + 10} fill="none" stroke={node.color} strokeOpacity="0.25" strokeWidth="1" />
                   </>
                 )}
@@ -207,7 +255,7 @@ export function Landing({ onExplore }: LandingProps) {
               </g>
             ))}
           </svg>
-          <p className="illu-caption">Illustrative view — the real demo graph is fully interactive.</p>
+          <p className="illu-caption">Illustrative view — real graphs are fully interactive.</p>
         </div>
       </section>
 
@@ -225,8 +273,8 @@ export function Landing({ onExplore }: LandingProps) {
       <section className="landing-final">
         <h2>See your architecture as a place, not a list of files.</h2>
         <p>
-          The demo runs entirely on a synthetic fixture — {SYNTHETIC_NOTE} — with the complete
-          navigation, dependency direction and impact experience.
+          Prefer to look first? The demo runs on a clearly-labeled synthetic repository — 28 modules, 41 imports,
+          one deliberate cycle — with the complete navigation and impact experience, no GitHub needed.
         </p>
         <button type="button" className="landing-cta" onClick={onExplore} data-testid="explore-demo-final">
           Explore Demo
@@ -236,4 +284,11 @@ export function Landing({ onExplore }: LandingProps) {
   )
 }
 
-const SYNTHETIC_NOTE = '28 parts, 41 connections, one deliberate loop'
+const NODES = [
+  { id: 'web', label: 'web', x: 74, y: 92, r: 11, color: '#5aa3e8' },
+  { id: 'api', label: 'api', x: 200, y: 48, r: 9, color: '#4cc38a' },
+  { id: 'core', label: 'core', x: 150, y: 130, r: 13, color: '#8b7cf6', selected: true },
+  { id: 'shared', label: 'shared', x: 262, y: 124, r: 10, color: '#d4b95c' },
+  { id: 'data', label: 'data', x: 90, y: 192, r: 10, color: '#4cc9d4' },
+  { id: 'tools', label: 'tools', x: 228, y: 204, r: 7, color: '#8fa7bd' },
+]

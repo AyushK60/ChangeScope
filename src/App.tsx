@@ -1,13 +1,12 @@
 /**
- * App shell — graph-first workspace:
- *   hero (the graph, ~full viewport height, with floating legend + contextual
- *   card overlays) then a collapsible details section below the fold.
- * All numbers shown anywhere are computed from the fixture via src/graph.
+ * App shell — graph-first workspace: hero (the graph, ~full viewport height,
+ * with floating legend + contextual card overlays), then a collapsible details
+ * section below the fold. All numbers shown anywhere are computed from the
+ * LOADED graph (synthetic demo or a real analyzed repository) via src/graph.
  */
 
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { buildGraphIndex, validateRepositoryGraph } from './graph/graphUtils'
-import { SYNTHETIC_GRAPH } from './fixtures/syntheticRepo'
+import { validateRepositoryGraph } from './graph/graphUtils'
 import { buildUniverse, presentUniverse } from './graph/universe'
 import { buildGroupColorMap, colorOf } from './graph/groupColors'
 import { buildLegendModel } from './graph/legend'
@@ -21,6 +20,7 @@ import { SearchBox } from './components/SearchBox'
 import { FloatingLegend } from './components/FloatingLegend'
 import { ContextCard } from './components/ContextCard'
 import { DetailsPanel } from './components/DetailsPanel'
+import type { LoadedSession } from './state/analysis'
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -28,12 +28,19 @@ function useReducedMotion(): boolean {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
     const onChange = () => setReduced(query.matches)
     query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
+    return () => window.removeEventListener('change', onChange)
   }, [])
   return reduced
 }
 
-export default function App() {
+interface AppProps {
+  session: LoadedSession
+  isDemo: boolean
+  onExit: () => void
+}
+
+export default function App({ session, isDemo, onExit }: AppProps) {
+  const { graph, index, provenance } = session
   const reducedMotion = useReducedMotion()
   const [nav, dispatchNav] = useReducer(
     (state: NavigationState, action: { type: 'navigate'; view: View } | { type: 'back' } | { type: 'reset' }) => {
@@ -50,17 +57,16 @@ export default function App() {
   const mainRef = useRef<HTMLElement | null>(null)
   const detailsRef = useRef<HTMLDivElement | null>(null)
 
-  const index = useMemo(() => buildGraphIndex(SYNTHETIC_GRAPH), [])
-  const validationErrors = useMemo(() => validateRepositoryGraph(SYNTHETIC_GRAPH), [])
-  const groupColors = useMemo(() => buildGroupColorMap(SYNTHETIC_GRAPH.groups.map((g) => g.id)), [])
+  const groupColors = useMemo(() => buildGroupColorMap(graph.groups.map((g) => g.id)), [graph])
   const groupColorOf = (id: string) => colorOf(groupColors, id)
-  const universe = useMemo(() => buildUniverse(SYNTHETIC_GRAPH, index), [index])
+  const universe = useMemo(() => buildUniverse(graph, index), [graph, index])
   const view = nav.current
   const presentation = useMemo(() => presentUniverse(view, hops, universe, index), [view, hops, universe, index])
   const legend = useMemo(
-    () => buildLegendModel(SYNTHETIC_GRAPH, { edges: [...presentation.edges.values()] }, groupColors),
-    [presentation, groupColors],
+    () => buildLegendModel(graph, { edges: [...presentation.edges.values()] }, groupColors),
+    [graph, presentation, groupColors],
   )
+  const validationErrors = useMemo(() => validateRepositoryGraph(graph), [graph])
 
   const openModule = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'focus', moduleId: id } })
   const openGroup = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'group', groupId: id } })
@@ -102,9 +108,7 @@ export default function App() {
           <button
             type="button"
             className="brand-home"
-            onClick={() => {
-              window.location.hash = '#/'
-            }}
+            onClick={onExit}
             aria-label="Back to the landing page"
             data-testid="back-to-landing"
           >
@@ -113,16 +117,25 @@ export default function App() {
             </span>
             <span className="brand-name">ChangeScope</span>
           </button>
-          <span className="chip chip-synthetic" data-testid="synthetic-demo-badge">
-            SYNTHETIC DEMO
+          <span
+            className={`chip ${isDemo ? 'chip-synthetic' : 'chip-repo'}`}
+            data-testid="loaded-chip"
+            title={
+              isDemo
+                ? 'Synthetic demo fixture — clearly not real repository data'
+                : `${provenance.sourceLabel} · analyzed revision ${provenance.revisionShort ?? 'unpinned'}${provenance.cached ? '' : ' · snapshot cached locally'}`
+            }
+          >
+            {isDemo ? 'SYNTHETIC DEMO' : `${graph.repository.identity}${provenance.revisionShort ? ` @ ${provenance.revisionShort}` : ''}`}
           </span>
         </div>
-        <SearchBox graph={SYNTHETIC_GRAPH} onSelect={openModule} />
+        <SearchBox graph={graph} onSelect={openModule} />
+        {provenance.source !== 'synthetic' && <span className="chip chip-note">{provenance.sourceLabel}</span>}
       </header>
 
       <div className="nav-strip">
         <Breadcrumbs
-          repoIdentity={SYNTHETIC_GRAPH.repository.identity}
+          repoIdentity={graph.repository.identity}
           view={view}
           index={index}
           canGoBack={nav.history.length > 0}
@@ -158,9 +171,9 @@ export default function App() {
         </div>
       </div>
 
-      {validationErrors.length > 0 && (
+      {!isDemo && validationErrors.length > 0 && (
         <div className="validation-banner" role="alert">
-          Fixture contract violations: {validationErrors.slice(0, 3).join(' | ')}
+          Graph contract violations: {validationErrors.slice(0, 3).join(' | ')}
         </div>
       )}
 
@@ -168,7 +181,7 @@ export default function App() {
         <section className="graph-hero" data-testid="graph-hero">
           <ErrorBoundary label="graph explorer" onReset={() => dispatchNav({ type: 'reset' })}>
             <GraphView
-              graph={SYNTHETIC_GRAPH}
+              graph={graph}
               index={index}
               groupColorMap={groupColors}
               view={view}
@@ -180,11 +193,11 @@ export default function App() {
             />
           </ErrorBoundary>
           <FloatingLegend legend={legend} highlight={highlight} onHighlightChange={setHighlight} />
-          <ContextCard graph={SYNTHETIC_GRAPH} index={index} view={view} onOpenDetails={openDetails} />
+          <ContextCard graph={graph} index={index} view={view} onOpenDetails={openDetails} />
         </section>
 
         <DetailsPanel
-          graph={SYNTHETIC_GRAPH}
+          graph={graph}
           index={index}
           view={view}
           groupColorOf={groupColorOf}
@@ -200,8 +213,8 @@ export default function App() {
 
       <footer className="status-strip">
         <span className="fineprint">
-          Click a colored area to explore · click a part to focus · Esc goes back · “/” searches · details and
-          statistics live below the graph. Sizes encode connection counts only.
+          Click a colored area to explore · click a part to focus · Esc goes back · “/” searches · Sizes encode
+          connection counts only — larger never means better or riskier.
         </span>
       </footer>
     </div>
