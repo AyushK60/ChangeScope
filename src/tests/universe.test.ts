@@ -52,15 +52,19 @@ describe('buildUniverse (persistent one-space graph)', () => {
 describe('presentUniverse — overview', () => {
   const target = presentUniverse({ kind: 'overview' }, 1, universe, index)
 
-  it('shows groups, hides modules, shows aggregates, camera fits', () => {
+  it('composes an inhabited map: hubs and their member modules, trunks plus hairlines', () => {
+    // Product change: a groups-only overview left the canvas nearly empty, so
+    // member modules are now drawn inside their area's territory.
     for (const node of universe.nodes) {
       const present = target.nodes.get(node.id)
       expect(present).toBeDefined()
-      if (node.kind === 'group') expect(present?.visible).toBe(true)
-      else expect(present?.visible).toBe(false)
+      expect(present?.visible).toBe(true)
+      expect(present?.fit).toBe(true)
     }
     for (const edge of universe.edges) {
-      expect(target.edges.get(edge.id)?.visible).toBe(edge.kind === 'aggregate')
+      // Aggregates are arrowed trunks; readable graphs keep individual imports
+      // as faint hairlines underneath them.
+      expect(target.edges.get(edge.id)?.visible).toBe(true)
     }
     expect(target.camera).toEqual({ x: 0.5, y: 0.5, ratio: 1.08 })
   })
@@ -86,12 +90,14 @@ describe('presentUniverse — group view', () => {
     expect(target.nodes.get('apps/web/src/main.tsx')?.visible).toBe(false)
   })
 
-  it('shows internal module edges and touching aggregates', () => {
+  it('shows internal module edges; aggregates give way to module-level edges', () => {
     // orders-repo imports db — the fixture edge direction (source imports target).
     expect(target.edges.get('e:packages/data/src/repositories/orders-repo.ts->packages/data/src/db.ts(import)')?.visible).toBe(true)
+    // Inside an area, real module edges carry direction; a hub-to-hub trunk on
+    // top of them would double-draw the same information.
     const dataAgg = universe.edges.find((e) => e.kind === 'aggregate' && (e.source === 'g:packages/data' || e.target === 'g:packages/data'))
     expect(dataAgg).toBeDefined()
-    expect(target.edges.get((dataAgg as { id: string }).id)?.visible).toBe(true)
+    expect(target.edges.get((dataAgg as { id: string }).id)?.visible).toBe(false)
   })
 
   it('moves the camera toward the selected group', () => {

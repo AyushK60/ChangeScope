@@ -284,7 +284,7 @@ export function hoverInfoFor(index: GraphIndex, id: string): HoverInfo | null {
     return {
       id,
       label: group.label,
-      path: group.id,
+      path: group.id.replace(/^g:/, ''),
       detail: `group · ${group.nodeIds.length} modules · ${group.method} grouping`,
       inDegree,
       outDegree: dependenciesOfGroup(index, group.id).length,

@@ -1,7 +1,11 @@
 /**
  * Deterministic layouts. Pure functions of input data — identical input always
  * yields identical geometry, which keeps screenshots and tests reproducible.
- * No force simulation, no randomness.
+ * No randomness: every "organic" arrangement is a fixed iterative relaxation
+ * seeded by the graph's own declaration order.
+ *
+ * Coordinate space: raw graph units (roughly −1.2 … 1.2). src/graph/universe.ts
+ * normalizes them once into Sigma's [0,1] framing space.
  */
 
 import type { RepositoryGraph } from './types'
@@ -15,50 +19,178 @@ export interface Position {
 
 export type PositionMap = Map<string, Position>
 
-/** Groups on a circle, ordered by their fixture declaration order.
- *  The ring radius is biased by each group's cross-group connection degree:
- *  the most-connected groups sit slightly closer to the center, which shortens
- *  aggregate edges and balances the overview composition. Deterministic.
- *  Uses the same anchors as moduleLayout so overview group positions and their
- *  modules' sector positions share one coordinate space. */
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+/**
+ * Overview geography: group anchors are packed by a deterministic force
+ * relaxation — related areas attract along cross-group imports, all areas
+ * repel and collide by their territory radius, and a weak gravity keeps the
+ * archipelago centered. A ring would leave the middle of the canvas empty;
+ * relaxation produces an organic, fully-used map instead.
+ *
+ * Uses the same anchors as moduleLayout so overview group positions and their
+ * modules' sector positions share one coordinate space.
+ */
 export function groupOverviewLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   return computeGroupAnchors(graph, index)
 }
 
-/** Shared group-anchor computation for the overview ring and module sectors. */
-function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): PositionMap {
-  const positions = new Map<string, Position>()
-  const degrees = groupCrossDegrees(graph, index)
-  const maxDegree = Math.max(1, ...degrees.values())
-  const count = graph.groups.length
-  graph.groups.forEach((group, i) => {
-    const angle = (2 * Math.PI * i) / count + Math.PI / 2
-    const radius = GROUP_RADIUS * (1 - 0.14 * ((degrees.get(group.id) ?? 0) / maxDegree))
-    positions.set(group.id, { x: radius * Math.cos(angle), y: -radius * Math.sin(angle) })
-  })
-  return positions
+/** Territory radius (raw units) that a group's module ring can occupy. */
+export function groupClusterRadius(memberCount: number): number {
+  return Math.min(0.46, 0.2 + 0.075 * Math.sqrt(Math.max(1, memberCount)))
 }
 
-/** Cross-group import count per group (in + out), from the real graph. */
-function groupCrossDegrees(graph: RepositoryGraph, index: GraphIndex): Map<string, number> {
-  const degrees = new Map<string, number>(graph.groups.map((g) => [g.id, 0]))
+function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): PositionMap {
+  const positions = new Map<string, Position>()
+  const groups = graph.groups
+  const n = groups.length
+  if (n === 0) return positions
+  if (n === 1) {
+    positions.set(groups[0].id, { x: 0, y: 0 })
+    return positions
+  }
+
+  const radii = new Map(groups.map((group) => [group.id, groupClusterRadius(group.nodeIds.length)]))
+  const order = groups.map((group) => group.id)
+
+  // Deterministic seed: phyllotaxis spiral — even coverage, no random jitter.
+  const raw = new Map<string, Position>()
+  groups.forEach((group, i) => {
+    const angle = i * GOLDEN_ANGLE
+    const radius = 0.72 * Math.sqrt(i)
+    raw.set(group.id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+  })
+
+  // Undirected cross-group import weights (the "gravity" between areas).
+  const weights = new Map<string, number>()
   for (const edge of graph.edges) {
     const from = index.nodeById.get(edge.source)?.groupId
     const to = index.nodeById.get(edge.target)?.groupId
     if (!from || !to || from === to) continue
-    degrees.set(from, (degrees.get(from) ?? 0) + 1)
-    degrees.set(to, (degrees.get(to) ?? 0) + 1)
+    const [a, b] = from < to ? [from, to] : [to, from]
+    const key = `${a}\u0000${b}`
+    weights.set(key, (weights.get(key) ?? 0) + 1)
   }
-  return degrees
+  const links = [...weights.entries()]
+    .map(([key, weight]) => {
+      const [a, b] = key.split('\u0000')
+      return { a, b, weight }
+    })
+    .sort((l1, l2) => l1.a.localeCompare(l2.a) || l1.b.localeCompare(l2.b))
+
+  const ITERATIONS = 420
+  for (let step = 0; step < ITERATIONS; step += 1) {
+    const cooling = 1 - step / ITERATIONS
+    const temperature = 0.22 * cooling * cooling + 0.004
+    const disp = new Map<string, Position>(order.map((id) => [id, { x: 0, y: 0 }]))
+
+    // Pairwise repulsion + hard collision between territories.
+    for (let i = 0; i < order.length; i += 1) {
+      for (let j = i + 1; j < order.length; j += 1) {
+        const a = order[i]
+        const b = order[j]
+        const pa = raw.get(a) as Position
+        const pb = raw.get(b) as Position
+        let dx = pa.x - pb.x
+        let dy = pa.y - pb.y
+        let distance = Math.hypot(dx, dy)
+        if (distance < 1e-5) {
+          // Deterministic tie-break for coincident seeds.
+          dx = Math.cos((i + 1) * 1.7)
+          dy = Math.sin((i + 1) * 1.7)
+          distance = 1e-3
+        }
+        const ux = dx / distance
+        const uy = dy / distance
+        const minSep = (radii.get(a) ?? 0.3) + (radii.get(b) ?? 0.3) + 0.16
+        const repulsion = (0.5 * minSep * minSep) / distance
+        const overlap = distance < minSep ? (minSep - distance) * 2.6 : 0
+        const force = repulsion + overlap
+        const da = disp.get(a) as Position
+        const db = disp.get(b) as Position
+        da.x += ux * force
+        da.y += uy * force
+        db.x -= ux * force
+        db.y -= uy * force
+      }
+    }
+
+    // Spring attraction along real imports, resting just outside the territories.
+    for (const link of links) {
+      const pa = raw.get(link.a) as Position
+      const pb = raw.get(link.b) as Position
+      let dx = pb.x - pa.x
+      let dy = pb.y - pa.y
+      let distance = Math.hypot(dx, dy)
+      if (distance < 1e-5) {
+        dx = Math.cos(link.weight)
+        dy = Math.sin(link.weight)
+        distance = 1e-3
+      }
+      const rest = (radii.get(link.a) ?? 0.3) + (radii.get(link.b) ?? 0.3) + 0.34
+      if (distance <= rest) continue
+      const pull = 0.075 * Math.min(3, link.weight) * (distance - rest)
+      const ux = dx / distance
+      const uy = dy / distance
+      const da = disp.get(link.a) as Position
+      const db = disp.get(link.b) as Position
+      da.x += ux * pull
+      da.y += uy * pull
+      db.x -= ux * pull
+      db.y -= uy * pull
+    }
+
+    // Weak gravity: keeps the archipelago from drifting apart.
+    for (const id of order) {
+      const p = raw.get(id) as Position
+      const d = disp.get(id) as Position
+      d.x -= p.x * 0.028
+      d.y -= p.y * 0.028
+      const move = Math.hypot(d.x, d.y)
+      if (move < 1e-6) continue
+      const limit = Math.min(move, temperature)
+      p.x += (d.x / move) * limit
+      p.y += (d.y / move) * limit
+    }
+  }
+
+  // Normalize the archipelago into a landscape survey area. The force
+  // relaxation is roughly isotropic, but screens (and the reserved legend rail)
+  // are wide: stretching x and compressing y slightly fills the plate without
+  // distorting the circular survey rings drawn around each area afterwards.
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const p of raw.values()) {
+    minX = Math.min(minX, p.x)
+    maxX = Math.max(maxX, p.x)
+    minY = Math.min(minY, p.y)
+    maxY = Math.max(maxY, p.y)
+  }
+  const spanX = maxX - minX || 1
+  const spanY = maxY - minY || 1
+  const scaleX = 2.55 / spanX
+  const scaleY = 1.72 / spanY
+  const cx = (minX + maxX) / 2
+  const cy = (minY + maxY) / 2
+  for (const id of order) {
+    const p = raw.get(id) as Position
+    positions.set(id, { x: (p.x - cx) * scaleX, y: (p.y - cy) * scaleY })
+  }
+  return positions
 }
 
 /**
- * Every module positioned inside its group's sector. Groups sit on a circle of
- * radius GROUP_RADIUS; each group's modules spread on a single ring whose
- * radius adapts to the member count. Ring order follows dependency locality:
- * a deterministic DFS over the group's internal import graph from the
- * highest-degree member, so strongly connected modules sit adjacent instead of
- * in arbitrary id order (fewer long internal edges, readable clusters).
+ * Every module positioned inside its group's territory. Groups sit at their
+ * relaxed anchors; each group's modules spread on a ring whose radius adapts to
+ * the member count. Ring order follows dependency locality: a deterministic DFS
+ * over the group's internal import graph from the highest-degree member, so
+ * strongly connected modules sit adjacent instead of in arbitrary id order.
+ *
+ * Small groups (< 9 members) use one readable ring; larger groups switch to a
+ * deterministic sunflower pack inside a capped territory so a 200-module
+ * directory never explodes the overview bounds.
  */
 export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
   const positions = new Map<string, Position>()
@@ -68,25 +200,38 @@ export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): Positio
     const anchor = anchors.get(group.id) as Position
     const cx = anchor.x
     const cy = anchor.y
-    // Ring positions fan around the group's own sector direction.
-    const centerAngle = Math.atan2(-cy, cx)
     const ids = dependencyOrderedMembers(group.nodeIds, graph.edges)
-    // Ring grows with member count so labels never collide (sector half-width is ~0.65).
-    const radius = Math.max(0.27, 0.11 + 0.043 * ids.length)
+    const centerAngle = Math.atan2(-cy, cx)
+    const n = ids.length
+
+    if (n === 0) return
+    if (n <= 8) {
+      // One fan ring facing away from the map center.
+      const radius = Math.max(0.3, 0.16 + 0.045 * n)
+      ids.forEach((id, mi) => {
+        const jitter = ((hash01(id) - 0.5) * 2 * Math.PI) / 64
+        const angle = (2 * Math.PI * mi) / Math.max(1, n) + centerAngle + Math.PI / 7 + jitter
+        positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
+      })
+      return
+    }
+
+    // Sunflower packing inside the territory — even density, no collisions.
+    const radius = Math.min(0.44, 0.18 + 0.052 * Math.sqrt(n))
     ids.forEach((id, mi) => {
-      const node = index.nodeById.get(id)
-      // Deterministic tiny jitter de-overlaps coincident points in degenerate cases.
-      const jitter = node ? ((hash01(id) - 0.5) * 2 * Math.PI) / 64 : 0
-      const angle = (2 * Math.PI * mi) / Math.max(1, ids.length) + centerAngle + Math.PI / 7 + jitter
-      positions.set(id, { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) })
+      const r = radius * Math.sqrt((mi + 0.5) / n)
+      const angle = mi * GOLDEN_ANGLE + centerAngle
+      positions.set(id, { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) })
     })
   })
   return positions
 }
 
-/** Members ordered by a deterministic DFS over internal import edges (locality).
- *  Shared by the 2D sector rings and the 3D orbital layout. */
-export function dependencyOrderedMembers(nodeIds: readonly string[], edges: RepositoryGraph['edges']): string[] {
+/** Members ordered by a deterministic DFS over internal import edges (locality). */
+export function dependencyOrderedMembers(
+  nodeIds: readonly string[],
+  edges: ReadonlyArray<{ source: string; target: string }>,
+): string[] {
   const members = new Set(nodeIds)
   const adjacency = new Map<string, string[]>()
   for (const id of nodeIds) adjacency.set(id, [])
@@ -119,28 +264,89 @@ export function dependencyOrderedMembers(nodeIds: readonly string[], edges: Repo
   return order
 }
 
-// Slightly inside the unit circle so fitted views keep headroom for labels and
-// the on-canvas overlays (legend, contextual card, zoom controls).
-const GROUP_RADIUS = 1.18
+// ---------------------------------------------------------------------------
+// View-local compositions
+// ---------------------------------------------------------------------------
 
-/** Deterministic tiny hash to [0,1) — used only to de-overlap coincident points. */
-function hash01(id: string): number {
-  let h = 2166136261
-  for (let i = 0; i < id.length; i += 1) {
-    h ^= id.charCodeAt(i)
-    h = Math.imul(h, 16777619)
+/**
+ * Group view: members arranged around their hub, with boundary modules (the
+ * outside files that import or are imported by this area) on an outer ring,
+ * clustered by their home area. This replaces the old "use global positions and
+ * hope the camera catches everything" approach, which produced long crossing
+ * edges and dead space.
+ */
+export function groupLocalLayout(
+  anchor: Position,
+  memberIds: readonly string[],
+  boundaryIds: readonly string[],
+  edges: ReadonlyArray<{ source: string; target: string }>,
+  index: GraphIndex,
+  groupAnchors: PositionMap,
+): { members: PositionMap; boundary: PositionMap } {
+  const members = new Map<string, Position>()
+  const boundary = new Map<string, Position>()
+  const ordered = dependencyOrderedMembers(memberIds, edges)
+  const n = ordered.length
+  const centerAngle = Math.atan2(-anchor.y, anchor.x)
+
+  if (n === 1) {
+    members.set(ordered[0], { x: anchor.x, y: anchor.y - 0.26 })
+  } else if (n > 0) {
+    const radius = Math.min(0.72, 0.34 + 0.055 * Math.sqrt(n) * 1.6)
+    // Two rings once a single ring would crowd labels.
+    const ringOne = n <= 10 ? n : Math.ceil(n * 0.62)
+    const ringTwo = n - ringOne
+    ordered.forEach((id, i) => {
+      const onInner = i < ringOne
+      const count = onInner ? ringOne : ringTwo
+      const slot = onInner ? i : i - ringOne
+      const ringRadius = onInner ? radius : radius + 0.3
+      const angle = centerAngle + Math.PI / 7 + (2 * Math.PI * slot) / Math.max(1, count) + (onInner ? 0 : Math.PI / count)
+      members.set(id, { x: anchor.x + ringRadius * Math.cos(angle), y: anchor.y + ringRadius * Math.sin(angle) })
+    })
   }
-  return ((h >>> 0) % 10000) / 10000
+
+  // Boundary modules: one arc per neighbouring area, oriented toward that area.
+  const byGroup = new Map<string, string[]>()
+  for (const id of boundaryIds) {
+    const groupKey = index.nodeById.get(id)?.groupId ?? ''
+    const list = byGroup.get(groupKey) ?? []
+    list.push(id)
+    byGroup.set(groupKey, list)
+  }
+  const total = boundaryIds.length || 1
+  // Boundary files sit just outside the area plate, on a thin compass ring.
+  // A wider ring pushed half of them off the frame, so the map promised six
+  // neighbours and showed three.
+  const outerMemberRadius = n === 1 ? 0.26 : Math.min(0.72, 0.34 + 0.055 * Math.sqrt(n) * 1.6) + (n > 10 ? 0.3 : 0)
+  const boundaryRadius = outerMemberRadius + 0.18
+  let cursor = 0
+  for (const [groupKey, ids] of [...byGroup.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const home = groupAnchors.get(groupKey)
+    const angle = home ? Math.atan2(home.y - anchor.y, home.x - anchor.x) : centerAngle
+    const span = Math.min(Math.PI * 0.9, (Math.PI * 2 * ids.length) / total * 0.9)
+    const start = angle - span / 2
+    ids
+      .slice()
+      .sort()
+      .forEach((id, i) => {
+        const t = ids.length === 1 ? 0.5 : i / (ids.length - 1)
+        const theta = start + span * t + cursor * 0.0001
+        boundary.set(id, { x: anchor.x + boundaryRadius * Math.cos(theta), y: anchor.y + boundaryRadius * Math.sin(theta) })
+      })
+    cursor += 1
+  }
+
+  return { members, boundary }
 }
 
 /**
  * Focus neighborhood layout: focus at the center; hop-1 nodes on an inner ring,
- * hop-2 nodes on an outer ring. Semantic geography matches the legend's edge
- * colors: dependents (impact side) on the left arc, dependencies (usage side)
- * on the right arc, dual-role cycle peers at the top pole.
+ * hop-2 nodes on an outer ring. Dependents (impact side) on the left arc,
+ * dependencies (usage side) on the right arc, dual-role cycle peers at the top.
  */
-export function focusLayout(neighborhood: Neighborhood): PositionMap {
-  const positions = new Map<string, Position>([[neighborhood.focus, { x: 0, y: 0 }]])
+export function focusLayout(neighborhood: Neighborhood, scale = 1): PositionMap {
+  const positions: PositionMap = new Map([[neighborhood.focus, { x: 0, y: 0 }]])
   for (const distance of [1, 2] as const) {
     const byRole: Record<'dependent' | 'dependency' | 'both', string[]> = {
       dependent: [],
@@ -150,12 +356,11 @@ export function focusLayout(neighborhood: Neighborhood): PositionMap {
     for (const node of neighborhood.nodes.values()) if (node.distance === distance) byRole[node.role].push(node.id)
     for (const role of Object.keys(byRole) as Array<keyof typeof byRole>) byRole[role].sort()
 
-    const radius = distance === 1 ? 0.75 : 1.35
+    const radius = (distance === 1 ? 0.78 : 1.42) * scale
     const arcs: Array<{ role: keyof typeof byRole; from: number; to: number }> = [
-      // Top pole for cycle peers, left half for impact, right half for usage.
-      { role: 'both', from: Math.PI * 0.38, to: Math.PI * 0.62 },
-      { role: 'dependent', from: Math.PI * 0.72, to: Math.PI * 1.28 },
-      { role: 'dependency', from: Math.PI * 1.72, to: Math.PI * 2.28 },
+      { role: 'both', from: Math.PI * 0.36, to: Math.PI * 0.64 },
+      { role: 'dependent', from: Math.PI * 0.7, to: Math.PI * 1.3 },
+      { role: 'dependency', from: Math.PI * 1.7, to: Math.PI * 2.3 },
     ]
     for (const arc of arcs) {
       const ids = byRole[arc.role]
@@ -167,4 +372,14 @@ export function focusLayout(neighborhood: Neighborhood): PositionMap {
     }
   }
   return positions
+}
+
+/** Deterministic tiny hash to [0,1) — used only to de-overlap coincident points. */
+function hash01(id: string): number {
+  let h = 2166136261
+  for (let i = 0; i < id.length; i += 1) {
+    h ^= id.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return ((h >>> 0) % 10000) / 10000
 }

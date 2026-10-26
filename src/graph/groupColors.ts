@@ -6,6 +6,8 @@
  * order. The same group keeps the same color in every view and at every zoom
  * level because the map is derived once per graph.
  *
+ * The values are "atlas inks": moderately saturated, mid-dark hues that sit on
+ * warm paper without glowing, and stay distinguishable in print-like palettes.
  * Colors are emitted as hex — Sigma's WebGL color parser does not accept hsl().
  */
 
@@ -31,17 +33,18 @@ function hslToHex(h: number, s: number, l: number): string {
 }
 
 /** Build a stable groupId -> hex color map from the graph's group list.
- *  Saturation/lightness tuned "Mission Control Atlas": clearly differentiated,
- *  vivid enough to feel alive on the deep-ink canvas, never neon. */
+ *  Hues are separated by the golden angle, with a slight lightness cadence so
+ *  adjacent groups never read as the same ink. */
 export function buildGroupColorMap(groupIds: string[]): Map<string, string> {
   const map = new Map<string, string>()
   groupIds.forEach((id, index) => {
-    map.set(id, hslToHex(hueForIndex(index), 58, 63))
+    const lightness = 38 + (index % 3) * 3
+    map.set(id, hslToHex(hueForIndex(index), 46, lightness))
   })
   return map
 }
 
-export const FALLBACK_GROUP_COLOR = '#7d93a9'
+export const FALLBACK_GROUP_COLOR = '#7A7162'
 
 export function colorOf(map: Map<string, string>, groupId: string): string {
   return map.get(groupId) ?? FALLBACK_GROUP_COLOR

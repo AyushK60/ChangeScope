@@ -2,21 +2,31 @@
  * The architectural universe: ONE persistent node/edge space shared by every
  * semantic level.
  *
- * - Group nodes sit on the overview circle; module nodes sit in their group's
- *   sector (same anchors, so overview group positions and their modules'
- *   positions are spatially consistent).
- * - Navigation (overview -> group -> focus -> back) never rebuilds this space:
- *   `presentUniverse` derives, per level, which nodes/edges are visible,
- *   emphasized or dimmed, and where the camera should travel. Hidden elements
- *   are rendered invisible (background color, ~zero size) rather than removed,
- *   keeping the normalization — and therefore every position — stable.
- * - Pure data only: no React, no Sigma. Unit-tested.
+ * - Overview: a packed archipelago — group hubs with their modules arranged
+ *   around them, aggregate imports as trunks and real imports as hairlines.
+ * - Group: the entered area is re-composed locally (members close, boundary
+ *   modules on an outer ring) instead of reusing far-away global positions,
+ *   so the view fills the canvas and cross-area edges stay short.
+ * - Focus: the neighborhood is re-composed around the focused module by role
+ *   and hop distance.
+ *
+ * `presentUniverse` derives positions, visibility, emphasis, sizes and camera
+ * targets per level. The renderer animates between those positions, so drilling
+ * in feels like a constellation re-forming rather than a page swap.
+ *
+ * Pure data only: no React, no Sigma. Unit-tested.
  */
 
 import type { RepositoryGraph } from './types'
 import type { GraphIndex } from './graphUtils'
 import type { View } from '../state/navigation'
-import { groupOverviewLayout, moduleLayout } from './layout'
+import {
+  focusLayout,
+  groupClusterRadius,
+  groupLocalLayout,
+  groupOverviewLayout,
+  moduleLayout,
+} from './layout'
 import type { Position } from './layout'
 import { moduleLabel } from './graphUtils'
 import { degreeCounts } from './metrics'
@@ -46,9 +56,34 @@ export interface UniverseEdge {
   count: number
 }
 
+export interface UniverseFrame {
+  centerX: number
+  centerY: number
+  maxSpan: number
+  /** Raw coordinate bounds of the whole universe (Sigma's custom bbox). */
+  minX: number
+  maxX: number
+  minY: number
+  maxY: number
+}
+
 export interface UniverseBuild {
   nodes: UniverseNode[]
   edges: UniverseEdge[]
+  /** Fixed normalization used for every view's presentation coordinates. */
+  frame: UniverseFrame
+  /** Group anchors in raw coordinates (shared by all views). */
+  anchors: Map<string, Position>
+  /** Territory radius per group (raw units) — drives cartographic rings. */
+  territory: Map<string, number>
+}
+
+/** Map raw layout coordinates into Sigma's framing space (same math as Sigma). */
+export function toFramed(frame: UniverseFrame, point: Position): { x: number; y: number } {
+  return {
+    x: 0.5 + (point.x - frame.centerX) / frame.maxSpan,
+    y: 0.5 + (point.y - frame.centerY) / frame.maxSpan,
+  }
 }
 
 export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): UniverseBuild {
@@ -56,10 +91,6 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
   const modulePositions = moduleLayout(graph, index)
 
   // Universe extent for normalization (all positions, visible or not — stable).
-  // Sigma's own normalization (createNormalizationFunction) maps the graph
-  // bbox into [0,1]² aspect-preserving around the center with scale
-  // maxSpan = max(spanX, spanY); we replicate it exactly so camera fitting,
-  // semantic zoom and hull drawing share Sigma's coordinate space.
   const xs: number[] = []
   const ys: number[] = []
   for (const p of [...groupPositions.values(), ...modulePositions.values()]) {
@@ -73,17 +104,20 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
   const spanX = maxX - minX || 1
   const spanY = maxY - minY || 1
   const maxSpan = Math.max(spanX, spanY)
-  const centerX = (maxX + minX) / 2
-  const centerY = (maxY + minY) / 2
-  const toFramed = (p: Position) => ({
-    x: 0.5 + (p.x - centerX) / maxSpan,
-    y: 0.5 + (p.y - centerY) / maxSpan,
-  })
+  const frame: UniverseFrame = {
+    centerX: (maxX + minX) / 2,
+    centerY: (maxY + minY) / 2,
+    maxSpan,
+    minX,
+    maxX,
+    minY,
+    maxY,
+  }
 
   const nodes: UniverseNode[] = []
   for (const group of graph.groups) {
-    const p = groupPositions.get(group.id) as { x: number; y: number }
-    const framed = toFramed(p)
+    const p = groupPositions.get(group.id) as Position
+    const framed = toFramed(frame, p)
     nodes.push({
       id: group.id,
       kind: 'group',
@@ -92,14 +126,14 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
       y: p.y,
       nx: framed.x,
       ny: framed.y,
-      baseSize: 6 + Math.min(10, group.nodeIds.length * 1.4),
+      baseSize: 9 + Math.min(9, Math.sqrt(group.nodeIds.length) * 3.4),
       groupKey: group.id,
     })
   }
   for (const module of graph.nodes) {
-    const p = modulePositions.get(module.id) as { x: number; y: number }
+    const p = modulePositions.get(module.id) as Position
     const degree = degreeCounts(index, module.id)
-    const framed = toFramed(p)
+    const framed = toFramed(frame, p)
     nodes.push({
       id: module.id,
       kind: 'module',
@@ -108,7 +142,7 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
       y: p.y,
       nx: framed.x,
       ny: framed.y,
-      baseSize: 5 + Math.min(9, degree.totalDegree * 1.1),
+      baseSize: 4.8 + Math.min(6.5, Math.sqrt(degree.totalDegree) * 2.8),
       groupKey: module.groupId,
     })
   }
@@ -144,7 +178,9 @@ export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): Univer
     })),
   ]
 
-  return { nodes, edges }
+  const territory = new Map(graph.groups.map((group) => [group.id, groupClusterRadius(group.nodeIds.length)]))
+
+  return { nodes, edges, frame, anchors: groupPositions, territory }
 }
 
 // ---------- Presentation ----------
@@ -154,8 +190,14 @@ export interface NodePresent {
   dimmed: boolean
   size: number
   label: string
-  /** Module edges get a view-dependent role; group aggregates are cross-group. */
-  role?: EdgeRole
+  /** Target raw position for this view (the renderer animates toward it). */
+  x: number
+  y: number
+  /** Framed position of the target, used by the bounds-aware camera fit. */
+  nx: number
+  ny: number
+  /** Whether the camera should include this node in the composed frame. */
+  fit: boolean
 }
 
 export interface EdgePresent {
@@ -177,9 +219,12 @@ const CAMERA = {
   focus: 0.5,
 }
 
+/** Above this many imports the overview stops drawing individual hairlines. */
+const OVERVIEW_MODULE_EDGE_LIMIT = 1500
+
 /**
  * Derive the target presentation for a semantic view. Stateless: the renderer
- * diffs with its previous presentation to create emergence animations.
+ * diffs with its previous presentation to animate positions and emergence.
  */
 export function presentUniverse(
   view: View,
@@ -189,52 +234,73 @@ export function presentUniverse(
 ): UniversePresentation {
   const nodes = new Map<string, NodePresent>()
   const edges = new Map<string, EdgePresent>()
-
-  const groupIds = new Set(universe.nodes.filter((n) => n.kind === 'group').map((n) => n.id))
-  const moduleIds = new Set(universe.nodes.filter((n) => n.kind === 'module').map((n) => n.id))
+  const frame = universe.frame
   const byId = new Map(universe.nodes.map((n) => [n.id, n]))
 
-  const showGroup = (id: string, opts: { dimmed?: boolean; sizeFactor?: number } = {}) => {
+  const put = (
+    id: string,
+    opts: {
+      visible: boolean
+      dimmed?: boolean
+      size?: number
+      label?: string
+      pos?: Position
+      fit?: boolean
+    },
+  ) => {
     const node = byId.get(id)
     if (!node) return
+    const pos = opts.pos ?? { x: node.x, y: node.y }
+    const framed = toFramed(frame, pos)
     nodes.set(id, {
-      visible: true,
-      dimmed: opts.dimmed ?? false,
-      size: node.baseSize * (opts.sizeFactor ?? 1),
-      label: node.label,
+      visible: opts.visible,
+      dimmed: opts.dimmed ?? !opts.visible,
+      size: opts.visible ? (opts.size ?? node.baseSize) : 0.001,
+      label: opts.visible ? (opts.label ?? node.label) : '',
+      x: pos.x,
+      y: pos.y,
+      nx: framed.x,
+      ny: framed.y,
+      fit: opts.visible && (opts.fit ?? true),
     })
-  }
-  const showModule = (id: string, opts: { dimmed?: boolean; sizeFactor?: number } = {}) => {
-    const node = byId.get(id)
-    if (!node) return
-    nodes.set(id, {
-      visible: true,
-      dimmed: opts.dimmed ?? false,
-      size: node.baseSize * (opts.sizeFactor ?? 1),
-      label: opts.dimmed ? '' : node.label,
-    })
-  }
-  const hide = (id: string) => {
-    const node = byId.get(id)
-    if (!node) return
-    nodes.set(id, { visible: false, dimmed: true, size: 0.001, label: '' })
   }
 
-  for (const id of [...groupIds, ...moduleIds]) hide(id)
+  for (const node of universe.nodes) put(node.id, { visible: false, fit: false })
   for (const edge of universe.edges) {
     edges.set(edge.id, { visible: false, dimmed: true, size: 0.05, role: 'cross-group' })
   }
+  const setEdge = (id: string, opts: EdgePresent) => edges.set(id, opts)
 
-  const setEdge = (id: string, opts: { visible: boolean; dimmed?: boolean; size: number; role: EdgeRole }) => {
-    edges.set(id, { visible: opts.visible, dimmed: opts.dimmed ?? false, size: opts.size, role: opts.role })
-  }
+  const groupIds = universe.nodes.filter((n) => n.kind === 'group').map((n) => n.id)
+  const moduleIds = universe.nodes.filter((n) => n.kind === 'module').map((n) => n.id)
 
   if (view.kind === 'overview') {
-    for (const id of groupIds) showGroup(id)
-    // Hidden modules would otherwise leave stray zero-size anchors for hover.
+    // The archipelago: hubs + member constellations. Group labels are drawn by
+    // the renderer's cartographic layer, so Sigma labels stay empty here.
+    for (const id of groupIds) {
+      put(id, { visible: true, size: (byId.get(id)?.baseSize ?? 12) * 1.08, label: '', fit: true })
+    }
+    for (const id of moduleIds) {
+      put(id, { visible: true, dimmed: false, size: (byId.get(id)?.baseSize ?? 6) * 0.92, label: '', fit: true })
+    }
+
     for (const edge of universe.edges) {
       if (edge.kind === 'aggregate') {
-        setEdge(edge.id, { visible: true, size: 1 + Math.min(1.8, edge.count * 0.26), role: 'cross-group' })
+        setEdge(edge.id, {
+          visible: true,
+          size: 1.2 + Math.min(1.9, edge.count * 0.3),
+          role: 'cross-group',
+          dimmed: false,
+        })
+      } else if (index.edgeById.size <= OVERVIEW_MODULE_EDGE_LIMIT) {
+        // Individual imports as faint hairlines when the graph is readable.
+        const sameGroup = index.nodeById.get(edge.source)?.groupId === index.nodeById.get(edge.target)?.groupId
+        setEdge(edge.id, {
+          visible: true,
+          size: 0.55,
+          role: sameGroup ? 'default' : 'cross-group',
+          dimmed: false,
+        })
       }
     }
     return { camera: CAMERA.overview, nodes, edges }
@@ -244,12 +310,9 @@ export function presentUniverse(
     const groupId = view.groupId
     const group = index.groupById.get(groupId)
     const members = new Set(group?.nodeIds ?? [])
+    const anchor = universe.anchors.get(groupId) ?? { x: 0, y: 0 }
 
-    showGroup(groupId, { sizeFactor: 1.6 })
-    for (const id of groupIds) if (id !== groupId) showGroup(id, { dimmed: true, sizeFactor: 0.6 })
-    for (const id of members) showModule(id)
-
-    // Boundary modules: other-group modules connected to members — visible but dim.
+    // Boundary modules: outside files that touch this area.
     const boundary = new Set<string>()
     for (const edge of universe.edges) {
       if (edge.kind !== 'module') continue
@@ -257,71 +320,96 @@ export function presentUniverse(
       const targetInside = members.has(edge.target)
       if (sourceInside !== targetInside) boundary.add(sourceInside ? edge.target : edge.source)
     }
-    for (const id of boundary) showModule(id, { dimmed: true, sizeFactor: 0.75 })
+    const local = groupLocalLayout(anchor, [...members], [...boundary], universe.edges, index, universe.anchors)
 
-    for (const edge of universe.edges) {
-      if (edge.kind === 'aggregate') {
-        const touches = edge.source === groupId || edge.target === groupId
-        setEdge(edge.id, { visible: true, dimmed: !touches, size: touches ? 1 + Math.min(1.8, edge.count * 0.26) : 0.6, role: 'cross-group' })
-      } else {
-        const inside = members.has(edge.source) && members.has(edge.target)
-        const touches = members.has(edge.source) || members.has(edge.target)
-        if (inside) setEdge(edge.id, { visible: true, size: 1.7, role: 'internal' })
-        else if (touches) setEdge(edge.id, { visible: true, dimmed: true, size: 1.1, role: 'cross-group' })
-      }
+    put(groupId, { visible: true, size: (byId.get(groupId)?.baseSize ?? 12) * 0.78, label: '', pos: anchor, fit: true })
+    // Other areas are not on this plate: their hubs would read as stray
+    // targets floating in the margin. The breadcrumb and legend carry them.
+    for (const id of groupIds) {
+      if (id === groupId) continue
+      put(id, { visible: false, dimmed: true, fit: false })
+    }
+    for (const id of members) {
+      put(id, {
+        visible: true,
+        size: (byId.get(id)?.baseSize ?? 6) * 1.2,
+        pos: local.members.get(id),
+        fit: true,
+      })
+    }
+    for (const id of boundary) {
+      put(id, {
+        visible: true,
+        dimmed: true,
+        size: (byId.get(id)?.baseSize ?? 6) * 0.8,
+        pos: local.boundary.get(id),
+        // Boundary files are context, but they must be VISIBLE context: keep
+        // them inside the fitted frame, on the compass ring just outside the
+        // plate. They stay dim and small, so the entered area still leads.
+        fit: true,
+      })
     }
 
-    const node = byId.get(groupId)
+    for (const edge of universe.edges) {
+      if (edge.kind === 'aggregate') continue
+      const inside = members.has(edge.source) && members.has(edge.target)
+      const touches = members.has(edge.source) || members.has(edge.target)
+      if (inside) setEdge(edge.id, { visible: true, size: 1.6, role: 'internal', dimmed: false })
+      else if (touches) setEdge(edge.id, { visible: true, size: 0.95, role: 'cross-group', dimmed: true })
+    }
+
     return {
-      camera: node ? { x: node.nx, y: node.ny, ratio: CAMERA.group } : CAMERA.overview,
+      camera: { x: toFramed(frame, anchor).x, y: toFramed(frame, anchor).y, ratio: CAMERA.group },
       nodes,
       edges,
     }
   }
 
-  // Focus view.
+  // Focus view: re-compose the neighborhood around the focused module.
   const moduleId = view.moduleId
   const nb = neighborhood(index, moduleId, hops)
+  const offsets = focusLayout(nb)
+  const focusNode = byId.get(moduleId)
+  const focusPos = focusNode ? { x: focusNode.x, y: focusNode.y } : { x: 0, y: 0 }
   const impact = affectedByChanging(index, moduleId)
   const downstream = reachableFrom(index, moduleId)
-
   const visibleModules = new Set<string>([moduleId, ...nb.nodes.keys()])
-  const focusGroup = index.nodeById.get(moduleId)?.groupId
 
   for (const id of groupIds) {
-    showGroup(id, { dimmed: true, sizeFactor: id === focusGroup ? 0.85 : 0.6 })
+    put(id, { visible: true, dimmed: true, size: (byId.get(id)?.baseSize ?? 12) * 0.4, label: '', fit: false })
   }
   for (const id of moduleIds) {
-    if (id === moduleId) showModule(id, { sizeFactor: 1.5 })
-    else if (visibleModules.has(id)) showModule(id)
-    else showModule(id, { dimmed: true, sizeFactor: 0.5 })
+    if (id === moduleId) {
+      put(id, { visible: true, size: (byId.get(id)?.baseSize ?? 6) * 1.55, pos: focusPos, fit: true })
+    } else if (visibleModules.has(id)) {
+      const offset = offsets.get(id) ?? { x: 0, y: 0 }
+      put(id, {
+        visible: true,
+        size: (byId.get(id)?.baseSize ?? 6) * 1.05,
+        pos: { x: focusPos.x + offset.x, y: focusPos.y + offset.y },
+        fit: true,
+      })
+    } else {
+      // Context files stay faintly on the sheet so the focus plate reads as a
+      // zoomed detail of the same map, not a separate page.
+      put(id, { visible: true, dimmed: true, size: (byId.get(id)?.baseSize ?? 6) * 0.46, label: '', fit: false })
+    }
   }
 
   const canReachFocus = (id: string) => impact.affected.has(id)
   const reachedFromFocus = (id: string) => downstream.has(id)
-    for (const edge of universe.edges) {
-      if (edge.kind === 'aggregate') {
-        const sourceGroup = edge.source
-        const targetGroup = edge.target
-        const touchesFocusGroup = sourceGroup === focusGroup || targetGroup === focusGroup
-        setEdge(edge.id, {
-          visible: true,
-          dimmed: !touchesFocusGroup,
-          size: touchesFocusGroup ? 1.2 : 0.6,
-          role: 'cross-group',
-        })
-        continue
-      }
+  for (const edge of universe.edges) {
+    if (edge.kind === 'aggregate') continue
     const bothVisible = visibleModules.has(edge.source) && visibleModules.has(edge.target)
     if (!bothVisible) continue
     const role = classifyUniverseEdgeRole(edge, moduleId, canReachFocus, reachedFromFocus, index)
     const emphasized = role === 'incoming' || role === 'outgoing'
-    setEdge(edge.id, { visible: true, size: emphasized ? 2.4 : 1, role })
+    setEdge(edge.id, { visible: true, size: emphasized ? 2.1 : 0.9, role, dimmed: false })
   }
 
-  const node = byId.get(moduleId)
+  const focusFramed = toFramed(frame, focusPos)
   return {
-    camera: node ? { x: node.nx, y: node.ny, ratio: CAMERA.focus } : CAMERA.overview,
+    camera: { x: focusFramed.x, y: focusFramed.y, ratio: CAMERA.focus },
     nodes,
     edges,
   }
@@ -342,3 +430,8 @@ export function classifyUniverseEdgeRole(
   if (index.nodeById.get(edge.source)?.groupId !== index.nodeById.get(edge.target)?.groupId) return 'cross-group'
   return 'default'
 }
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+

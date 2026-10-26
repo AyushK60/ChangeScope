@@ -26,6 +26,19 @@ export interface CameraLike {
 
 const activeTweens = new WeakMap<object, number>()
 
+/**
+ * Stop a running tween. Teardown must call this before killing the renderer:
+ * a pending tween would otherwise draw into a disposed WebGL context.
+ */
+export function cancelCameraTween(camera: CameraLike): void {
+  const key = camera as unknown as object
+  const timer = activeTweens.get(key)
+  if (timer !== undefined) {
+    window.clearTimeout(timer)
+    activeTweens.delete(key)
+  }
+}
+
 const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3)
 /** Approach easing: accelerates, then settles — reads as moving INTO a region. */
 const easeInOutCubic = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
