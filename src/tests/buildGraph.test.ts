@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateRepositoryGraph, buildGraphIndex } from '../graph/graphUtils'
 import { dependents, dependencies, affectedByChanging } from '../graph/traversal'
-import { buildRepositoryGraphFromFiles, moduleKindOf } from '../ingest/buildGraph'
+import { buildRepositoryGraphFromFiles, deriveRingGrouping, MAX_RING_GROUPS, moduleKindOf } from '../ingest/buildGraph'
 import type { RepositoryGraph } from '../graph/types'
 
 const FIXTURE_FILES: ReadonlyMap<string, string> = new Map<string, string>([
@@ -132,12 +132,15 @@ describe('buildRepositoryGraphFromFiles — structure', () => {
     )
   })
 
-  it('groups match the directory tree; root files are in the root group', () => {
+  it('groups use the derived ring depth; root files are in the root group', () => {
+    // Fixture: 8 of 9 code files live under src/ — depth 1 keeps cluster sizes
+    // small, so groups are '(root)' and 'src' only.
     const rootGroup = graph.groups.find((g) => g.id === '(root)')
     expect(rootGroup?.nodeIds).toEqual(expect.arrayContaining(['cli.ts']))
-    const pluginsGroup = graph.groups.find((g) => g.id === 'src/plugins')
-    expect(pluginsGroup?.parentId).toBe('src')
-    expect(pluginsGroup?.nodeIds.sort()).toEqual(['src/plugins/LazyPanel.tsx', 'src/plugins/api.ts'])
+    const srcGroup = graph.groups.find((g) => g.id === 'src')
+    expect(srcGroup?.parentId).toBeNull()
+    expect(srcGroup?.nodeIds).toHaveLength(9)
+    expect(graph.coverage.notes.join(' ')).toContain('first 1 directory level')
   })
 
   it('marks entry, test, config kinds deterministically', () => {
@@ -148,6 +151,49 @@ describe('buildRepositoryGraphFromFiles — structure', () => {
     const notes = graph.coverage.notes.join(' | ')
     expect(notes).toContain('dynamic import()')
     expect(notes).toContain('did not resolve')
+  })
+})
+
+describe('deriveRingGrouping — deterministic depth selection', () => {
+  it('sticks to depth 1 for scattered top-level layouts', () => {
+    const paths = ['a/one.ts', 'b/two.ts', 'c/three.ts', 'four.ts']
+    const grouping = deriveRingGrouping(paths)
+    expect(grouping.depth).toBe(1)
+    expect(grouping.ringKeys).toEqual(['a', 'b', 'c'])
+    expect(grouping.prefixOf('a/one.ts')).toBe('a')
+    expect(grouping.prefixOf('four.ts')).toBe('(root)')
+  })
+
+  it('deepens when one segment funnels the code (large src monolith)', () => {
+    const paths = [
+      'src/index.ts',
+      ...Array.from({ length: 130 }, (_, i) => `src/sub${i % 3}/m${i}.ts`),
+      'docs/guide.ts',
+    ]
+    const grouping = deriveRingGrouping(paths)
+    expect(grouping.depth).toBeGreaterThan(1)
+    expect(Math.max(grouping.ringKeys.length, 0)).toBeLessThanOrEqual(MAX_RING_GROUPS)
+  })
+
+  it('keeps both caps on funnel-heavy trees with split leaves', () => {
+    // 120 funneled files across two third-level dirs → depth 2 must satisfy both
+    // the cluster-size cap and the ring count cap.
+    const paths = [
+      ...Array.from({ length: 60 }, (_, i) => `src/alpha/leafA/m${i}.ts`),
+      ...Array.from({ length: 60 }, (_, i) => `src/alpha/leafB/m${i}.ts`),
+      'LICENSE.ts',
+    ]
+    const grouping = deriveRingGrouping(paths)
+    expect(grouping.ringKeys.length).toBeLessThanOrEqual(MAX_RING_GROUPS)
+    const counts = new Map<string, number>()
+    for (const path of paths) counts.set(grouping.prefixOf(path), (counts.get(grouping.prefixOf(path)) ?? 0) + 1)
+    expect(Math.max(...counts.values())).toBeLessThanOrEqual(96)
+  })
+
+  it('handles a single path without crashing', () => {
+    const grouping = deriveRingGrouping(['only.ts'])
+    expect(grouping.ringKeys).toEqual([])
+    expect(grouping.prefixOf('only.ts')).toBe('(root)')
   })
 })
 

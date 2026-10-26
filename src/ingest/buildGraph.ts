@@ -77,6 +77,63 @@ export function directoryOfFile(path: string): string {
 
 const ROOT_GROUP_ID = '(root)'
 
+// ---- overview ring grouping ----------------------------------------------------------
+// The explorer's overview places every group as a cluster on one ring. For real
+// repositories the grouping depth must therefore be bounded: enough clusters to
+// be informative, never so many that the ring dissolves, and clusters small
+// enough to lay out legibly. The rule is deterministic:
+//   pick the smallest depth (1..4) with max cluster ≤ MAX_CLUSTER and ring
+//   groups ≤ MAX_RING; if no depth qualifies, minimize max cluster size.
+export const MAX_RING_GROUPS = 24
+export const MAX_CLUSTER_SIZE = 96
+
+export interface RingGrouping {
+  depth: number
+  ringKeys: string[]
+  prefixOf: (path: string) => string
+  note: string
+}
+
+function directorySegments(path: string): string[] {
+  const dir = directoryOfFile(path)
+  return dir === '' ? [] : dir.split('/')
+}
+
+/** Cluster key for a file at a given grouping depth (root files → ROOT_GROUP_ID). */
+function clusterKey(path: string, depth: number): string {
+  const dirs = directorySegments(path)
+  if (dirs.length === 0) return ROOT_GROUP_ID
+  return dirs.slice(0, Math.min(depth, dirs.length)).join('/')
+}
+
+export function deriveRingGrouping(nodePaths: readonly string[]): RingGrouping {
+  const candidates = [1, 2, 3, 4].map((depth) => {
+    const counts = new Map<string, number>()
+    for (const path of nodePaths) {
+      const key = clusterKey(path, depth)
+      counts.set(key, (counts.get(key) ?? 0) + 1)
+    }
+    const ringCount = counts.size
+    const maxCluster = Math.max(0, ...counts.values())
+    return { depth, ringCount, maxCluster }
+  })
+  const qualified = candidates.find((c) => c.maxCluster <= MAX_CLUSTER_SIZE && c.ringCount <= MAX_RING_GROUPS)
+  const chosen =
+    qualified ??
+    [...candidates].sort((a, b) => a.maxCluster - b.maxCluster || a.ringCount - b.ringCount)[0]!
+  const depth = chosen.depth
+  const ringKeys = [...new Set(nodePaths.map((path) => clusterKey(path, depth)))].filter((k) => k !== ROOT_GROUP_ID).sort()
+  const note = ringKeys.length > 0
+    ? `overview groups use the first ${depth} directory level${depth > 1 ? 's' : ''} (${ringKeys.length} code clusters)`
+    : 'overview groups use the first directory level'
+  return {
+    depth,
+    ringKeys,
+    prefixOf: (path) => clusterKey(path, depth),
+    note,
+  }
+}
+
 interface PendingEvidence {
   line?: number
   note?: string
@@ -118,11 +175,13 @@ export function buildRepositoryGraphFromFiles(
   }
 
   // ---- nodes -------------------------------------------------------------------
+  const grouping = deriveRingGrouping(nodePaths)
+  const ringPrefix = (path: string): string => grouping.prefixOf(path)
   const nodes: ModuleNode[] = nodePaths.map((path) => ({
     id: path,
     path,
     language: languageOf(path) ?? 'javascript',
-    groupId: directoryOfFile(path) || ROOT_GROUP_ID,
+    groupId: ringPrefix(path),
     kind: moduleKindOf(path, mainFiles),
   }))
 
@@ -169,43 +228,32 @@ export function buildRepositoryGraphFromFiles(
 
   const edgeList = [...edges.values()].sort(byEdgeSortKey)
 
-  // ---- groups (directory semantics, explicit provenance) --------------------------
-  const dirSet = new Set<string>()
-  for (const node of nodePaths) {
-    let dir = directoryOfFile(node)
-    dirSet.add(dir)
-    while (dir.includes('/')) {
-      dir = directoryOfFile(dir)
-      dirSet.add(dir)
+  // ---- groups (directory semantics at the derived ring depth; explicit provenance)
+  const keySet = new Set<string>(grouping.ringKeys)
+  const groups: ModuleGroup[] = [ROOT_GROUP_ID, ...grouping.ringKeys].sort().map((key) => {
+    const nodeIds = nodePaths.filter((p) => grouping.prefixOf(p) === key)
+    // Parent = the nearest ancestor directory that also forms a ring group.
+    let parent: string | null = null
+    if (key !== ROOT_GROUP_ID) {
+      let probe = directoryOfFile(key)
+      while (probe !== '') {
+        if (keySet.has(probe)) { parent = probe; probe = '' } else { probe = directoryOfFile(probe) }
+      }
     }
-  }
-  const groups: ModuleGroup[] = []
-  for (const dir of [...dirSet].sort()) {
-    if (dir === '') {
-      groups.push({
-        id: ROOT_GROUP_ID,
-        label: 'repository root',
-        parentId: null,
-        nodeIds: nodePaths.filter((p) => directoryOfFile(p) === ''),
-        method: 'directory',
-        note: 'directory grouping (structural containers, not runtime architecture)',
-      })
-      continue
-    }
-    groups.push({
-      id: dir,
-      label: dir.split('/').pop() ?? dir,
-      parentId: dir.includes('/') ? directoryOfFile(dir) : null,
-      nodeIds: nodePaths.filter((p) => directoryOfFile(p) === dir),
-      method: 'directory',
+    return {
+      id: key,
+      label: key === ROOT_GROUP_ID ? 'repository root' : key.split('/').pop() ?? key,
+      parentId: parent,
+      nodeIds,
+      method: 'directory' as const,
       note: 'directory grouping (structural containers, not runtime architecture)',
-    })
-  }
+    }
+  })
 
   const coverage: CoverageInfo = {
     supportedFiles: nodes.length,
     skippedFiles,
-    notes: buildCoverageNotes(notes, stats, externalReasons),
+    notes: buildCoverageNotes([grouping.note, ...notes], stats, externalReasons),
   }
 
   const graph: RepositoryGraph = {
