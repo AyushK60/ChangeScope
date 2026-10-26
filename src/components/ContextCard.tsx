@@ -102,7 +102,7 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
       </p>
       {metrics.onCycle && (
         <p className="card-cycle">
-          This part is one of the {TERMS.cycle.friendly}. Review the loop together before changing it.
+          This part sits in an import loop. Review the loop together before changing it.
         </p>
       )}
       <button type="button" className="card-action" onClick={onOpenDetails} data-testid="open-details">
