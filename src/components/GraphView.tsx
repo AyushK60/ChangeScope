@@ -334,7 +334,10 @@ export function GraphView({
     })
     sigmaRef.current = sigma
 
-    sigma.on('clickNode', ({ node }: { node: string }) => clickRef.current(node))
+    sigma.on('clickNode', ({ node }: { node: string }) => {
+      spawnPulse(node)
+      clickRef.current(node)
+    })
     sigma.on('clickStage', () => setHoveredId(null))
     sigma.on('enterNode', ({ node }: { node: string }) => setHoveredId(node))
     sigma.on('leaveNode', () => setHoveredId(null))
@@ -500,6 +503,81 @@ export function GraphView({
         }
         ctx.globalAlpha = 1
       }
+      drawPulses()
+    }
+
+    // --- Click feedback: an expanding ripple radiates from the committed
+    // node — instant, legible confirmation that the selection landed. ---
+    const PULSE_MS = 520
+    const pulses: Array<{ x: number; y: number; size: number; color: string; born: number }> = []
+    const drawPulses = () => {
+      const ctx = hull.getContext('2d')
+      if (!ctx || pulses.length === 0) return
+      const now = performance.now()
+      for (const pulse of pulses) {
+        const p = Math.min(1, (now - pulse.born) / PULSE_MS)
+        const eased = 1 - Math.pow(1 - p, 3)
+        // Outer wave + trailing wave + a one-shot flare.
+        ctx.beginPath()
+        ctx.arc(pulse.x, pulse.y, pulse.size + eased * 42, 0, Math.PI * 2)
+        ctx.globalAlpha = Math.pow(1 - p, 1.5) * 0.5
+        ctx.strokeStyle = pulse.color
+        ctx.lineWidth = 1.6
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(pulse.x, pulse.y, pulse.size + eased * 24, 0, Math.PI * 2)
+        ctx.globalAlpha = Math.pow(1 - p, 1.5) * 0.28
+        ctx.lineWidth = 1
+        ctx.stroke()
+        if (p < 0.5) {
+          const flare = ctx.createRadialGradient(
+            pulse.x,
+            pulse.y,
+            pulse.size * 0.5,
+            pulse.x,
+            pulse.y,
+            pulse.size * 2.1,
+          )
+          flare.addColorStop(0, pulse.color)
+          flare.addColorStop(1, 'rgba(0, 0, 0, 0)')
+          ctx.globalAlpha = (1 - p * 2) * 0.3
+          ctx.fillStyle = flare
+          ctx.beginPath()
+          ctx.arc(pulse.x, pulse.y, pulse.size * 2.1, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      ctx.globalAlpha = 1
+    }
+    let pulseRaf: number | null = null
+    const animatePulses = () => {
+      if (pulseRaf !== null) return
+      const tick = () => {
+        pulseRaf = null
+        const now = performance.now()
+        for (let i = pulses.length - 1; i >= 0; i -= 1) {
+          if (now - pulses[i].born >= PULSE_MS) pulses.splice(i, 1)
+        }
+        drawEnclosures()
+        if (pulses.length > 0) pulseRaf = requestAnimationFrame(tick)
+      }
+      pulseRaf = requestAnimationFrame(tick)
+    }
+    const spawnPulse = (nodeId: string) => {
+      const display = sigma.getNodeDisplayData(nodeId)
+      if (!display) return
+      const color =
+        (sigma.getGraph().getNodeAttribute(nodeId, 'baseColor') as string | undefined) ??
+        PALETTE.accent
+      pulses.push({
+        x: display.x,
+        y: display.y,
+        size: Math.max(6, Math.min(24, display.size ?? 10)),
+        color,
+        born: performance.now(),
+      })
+      if (pulses.length > 6) pulses.splice(0, pulses.length - 6)
+      animatePulses()
     }
 
     const renderNow = () => {
@@ -619,7 +697,10 @@ export function GraphView({
       const onClick = (event: MouseEvent) => {
         const liveRect = container.getBoundingClientRect()
         const id = nodeAtPx(event.clientX - liveRect.left, event.clientY - liveRect.top)
-        if (id) clickRef.current(id)
+        if (id) {
+          spawnPulse(id)
+          clickRef.current(id)
+        }
       }
       container.addEventListener('pointermove', onMove)
       container.addEventListener('click', onClick)
@@ -675,6 +756,7 @@ export function GraphView({
     return () => {
       resizeObserver.disconnect()
       if (wheelCheckRef.current !== null) window.clearTimeout(wheelCheckRef.current)
+      if (pulseRaf !== null) cancelAnimationFrame(pulseRaf)
       window.clearTimeout(probeTimer)
       cleanupPickingFallback?.()
       container.removeEventListener('wheel', onWheelRecord)
@@ -726,7 +808,10 @@ export function GraphView({
     })
   }, [view, hops, index, computeFittedCamera, setEnclosureAlphas])
 
-  // Legend emphasis: dims visible elements without touching visibility itself.
+  // Presentation emphasis: legend highlight and hover focus share ONE renderer,
+  // so both never fight over the same node colors. Hovering adds a soft
+  // neighborhood spotlight — the hovered part and its direct connections keep
+  // full color, everything else recedes. Visibility itself is never touched.
   useEffect(() => {
     const sigma = sigmaRef.current
     const universe = universeRef.current
@@ -734,7 +819,16 @@ export function GraphView({
     if (!sigma || !universe || !presentation) return
     const g = sigma.getGraph()
 
-    const edgeMatches = (edgeId: string): boolean => {
+    const hovered = hoveredId && g.hasNode(hoveredId) ? hoveredId : null
+    g.forEachNode((node) => {
+      if (g.getNodeAttribute(node, 'highlighted')) g.setNodeAttribute(node, 'highlighted', false)
+    })
+    if (hovered) g.setNodeAttribute(hovered, 'highlighted', true)
+
+    // One-hop spotlight in the semantic graph (includes group anchors).
+    const spotlight = hovered ? new Set<string>([hovered, ...g.neighbors(hovered)]) : null
+
+    const legendMatches = (edgeId: string): boolean => {
       if (highlight == null) return true
       if (!visibleEdgesRef.current.has(edgeId)) return false
       const attrs = g.getEdgeAttributes(edgeId) as { role: ViewModelEdgeRole }
@@ -749,19 +843,25 @@ export function GraphView({
       )
     }
 
+    const nodeTouchesLegend = (nodeId: string, baseColor: string): boolean => {
+      if (highlight?.kind === 'relationship') return g.edges(nodeId).some((e) => legendMatches(e))
+      if (highlight?.kind === 'group')
+        return (
+          baseColor !== undefined &&
+          (g.getNodeAttribute(nodeId, 'groupKey') === highlight.groupId ||
+            g.edges(nodeId).some((e) => legendMatches(e)))
+        )
+      return true
+    }
+
     for (const node of universe.nodes) {
       const present = presentation.nodes.get(node.id)
       if (!present) continue
       const attrs = g.getNodeAttributes(node.id) as { baseColor: string; labelFull: string }
-      const touches =
-        highlight?.kind === 'relationship'
-          ? g.edges(node.id).some((e) => edgeMatches(e))
-          : highlight?.kind === 'group'
-            ? attrs.baseColor !== undefined &&
-              (node.groupKey === highlight.groupId || g.edges(node.id).some((e) => edgeMatches(e)))
-            : true
       if (!present.visible) continue
-      if (highlight == null || touches) {
+      const legendTouch = highlight == null || nodeTouchesLegend(node.id, attrs.baseColor)
+      const spotlightTouch = spotlight == null || spotlight.has(node.id)
+      if (legendTouch && spotlightTouch) {
         g.setNodeAttribute(node.id, 'color', present.dimmed ? PALETTE.dimNode : attrs.baseColor)
         g.setNodeAttribute(node.id, 'label', present.label)
       } else {
@@ -773,7 +873,9 @@ export function GraphView({
     for (const edge of universe.edges) {
       const present = presentation.edges.get(edge.id)
       if (!present || !present.visible) continue
-      if (highlight == null || edgeMatches(edge.id)) {
+      const [source, target] = g.extremities(edge.id)
+      const spotlightTouch = spotlight == null || source === hovered || target === hovered
+      if (legendMatches(edge.id) && spotlightTouch) {
         g.setEdgeAttribute(edge.id, 'color', present.dimmed ? PALETTE.dimEdge : edgeColor(present.role))
         g.setEdgeAttribute(edge.id, 'size', present.size)
       } else {
@@ -784,20 +886,7 @@ export function GraphView({
 
     sigma.refresh()
     ;(sigma as unknown as { render: () => void }).render()
-  }, [highlight, view, hops])
-
-  // Hover emphasis via sigma's `highlighted` node attribute.
-  useEffect(() => {
-    const sigma = sigmaRef.current
-    if (!sigma) return
-    const g = sigma.getGraph()
-    g.forEachNode((node) => {
-      if (g.getNodeAttribute(node, 'highlighted')) g.setNodeAttribute(node, 'highlighted', false)
-    })
-    if (hoveredId && g.hasNode(hoveredId)) g.setNodeAttribute(hoveredId, 'highlighted', true)
-    sigma.refresh()
-    ;(sigma as unknown as { render: () => void }).render()
-  }, [hoveredId, view, hops])
+  }, [highlight, hoveredId, view, hops])
 
   const trackMouse = (event: React.MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -880,7 +969,7 @@ export function GraphView({
       </div>
 
       <div
-        className="graph-watermark"
+        className={`graph-watermark${graph.repository.source === 'synthetic' ? '' : ' real'}`}
         data-testid="synthetic-watermark"
       >
         {graph.repository.source === 'synthetic'

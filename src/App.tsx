@@ -221,6 +221,9 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   )
 
   function handleNodeClick(id: string) {
+    // Single validation choke point: renderer events and tests may feed
+    // arbitrary ids; unknown nodes must never enter the navigation state.
+    if (!index.nodeById.has(id) && !index.groupById.has(id)) return
     if (view.kind === 'overview') {
       openGroup(id)
       return
