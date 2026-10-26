@@ -1,0 +1,174 @@
+/**
+ * Local graph snapshot cache (localStorage-backed, injectable for tests).
+ * Purpose: revisits of the SAME pinned revision cost zero GitHub API calls
+ * and stay available offline. Cached graphs are validated on load; anything
+ * that fails validation is dropped rather than rendered.
+ */
+
+import type { RepositoryGraph } from '../graph/types'
+import { validateRepositoryGraph } from '../graph/graphUtils'
+
+export const INDEX_KEY = 'changescope:index:v1'
+export const ENTRY_PREFIX = 'changescope:graph:v1:'
+
+export interface StorageLike {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+  removeItem(key: string): void
+  key(index: number): string | null
+  readonly length: number
+}
+
+export interface CacheEntryMeta {
+  key: string
+  source: string
+  identity: string
+  revision: string
+  savedAt: string
+  nodeCount: number
+  edgeCount: number
+}
+
+export interface Snapshot extends CacheEntryMeta {
+  graph: RepositoryGraph
+  notes: string[]
+}
+
+export function cacheKeyFor(meta: { source: string; identity: string; revision: string }): string {
+  return `${ENTRY_PREFIX}${meta.source}:${meta.identity}@${meta.revision}`
+}
+
+export interface SnapshotSaver {
+  graph: RepositoryGraph
+  notes: string[]
+}
+
+function storageSupportsQuota(): boolean {
+  return true
+}
+void storageSupportsQuota
+
+/** Serialize a snapshot fully; executable content is never stored — graph+notes only. */
+function serialize(graph: RepositoryGraph, notes: string[], meta: { key: string; savedAt: string }): string {
+  return JSON.stringify({
+    key: meta.key,
+    savedAt: meta.savedAt,
+    source: graph.repository.source,
+    identity: graph.repository.identity,
+    revision: graph.repository.revision ?? '',
+    graph,
+    notes,
+  })
+}
+
+export function saveGraphSnapshot(
+  graph: RepositoryGraph,
+  notes: string[],
+  storage: StorageLike,
+  now: () => Date = () => new Date(),
+): { saved: boolean; reason?: string } {
+  const errors = validateRepositoryGraph(graph)
+  if (errors.length > 0) {
+    return { saved: false, reason: `snapshot rejected by graph validation: ${errors[0]}` }
+  }
+  const key = cacheKeyFor({ source: graph.repository.source, identity: graph.repository.identity, revision: graph.repository.revision ?? 'unpinned' })
+  const savedAt = now().toISOString()
+  let payload: string
+  try {
+    payload = serialize(graph, notes, { key, savedAt })
+  } catch {
+    return { saved: false, reason: 'snapshot serialization failed' }
+  }
+  try {
+    storage.setItem(key, payload)
+  } catch {
+    return { saved: false, reason: 'local storage refused the snapshot (quota or private mode); analysis still usable in-session' }
+  }
+  updateIndex(storage, graph, savedAt, key)
+  return { saved: true }
+}
+
+function updateIndex(storage: StorageLike, graph: RepositoryGraph, savedAt: string, key: string): void {
+  let previous: CacheEntryMeta[] = []
+  try {
+    previous = readIndex(storage).filter((entry) => entry.key !== key)
+  } catch {
+    previous = []
+  }
+  const entry: CacheEntryMeta = {
+    key,
+    source: graph.repository.source,
+    identity: graph.repository.identity,
+    revision: graph.repository.revision ?? 'unpinned',
+    savedAt,
+    nodeCount: graph.nodes.length,
+    edgeCount: graph.edges.length,
+  }
+  const next = [entry, ...previous].slice(0, 8) // keep the recent eight analyses
+  try {
+    storage.setItem(INDEX_KEY, JSON.stringify(next))
+  } catch {
+    // index write failing should not fail the save; legacy entries fall out naturally
+  }
+}
+
+export function listSnapshotMeta(storage: StorageLike): CacheEntryMeta[] {
+  return readIndex(storage)
+}
+
+function readIndex(storage: StorageLike): CacheEntryMeta[] {
+  const raw = storage.getItem(INDEX_KEY)
+  if (!raw) return []
+  const parsed: unknown = JSON.parse(raw)
+  if (!Array.isArray(parsed)) return []
+  return parsed.filter((item): item is CacheEntryMeta =>
+    typeof item === 'object' && item !== null &&
+    typeof (item as CacheEntryMeta).key === 'string' &&
+    typeof (item as CacheEntryMeta).identity === 'string')
+}
+
+/** Load + full re-validation; a damaged snapshot is removed instead of trusted. */
+export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot | null {
+  const raw = storage.getItem(key)
+  if (!raw) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    storage.removeItem(key)
+    return null
+  }
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const record = parsed as Record<string, unknown>
+  const graph = record.graph as RepositoryGraph | undefined
+  if (!graph || typeof graph !== 'object' || !Array.isArray(record.notes)) {
+    storage.removeItem(key)
+    return null
+  }
+  const errors = validateRepositoryGraph(graph)
+  if (errors.length > 0) {
+    storage.removeItem(key)
+    return null
+  }
+  return {
+    key,
+    source: typeof record.source === 'string' ? record.source : graph.repository.source,
+    identity: typeof record.identity === 'string' ? record.identity : graph.repository.identity,
+    revision: typeof record.revision === 'string' ? record.revision : graph.repository.revision ?? 'unpinned',
+    savedAt: typeof record.savedAt === 'string' ? record.savedAt : graph.repository.analyzedAt,
+    nodeCount: graph.nodes.length,
+    edgeCount: graph.edges.length,
+    graph,
+    notes: record.notes as string[],
+  }
+}
+
+export function clearGraphSnapshot(key: string, storage: StorageLike): void {
+  storage.removeItem(key)
+  try {
+    const remaining = readIndex(storage).filter((entry) => entry.key !== key)
+    storage.setItem(INDEX_KEY, JSON.stringify(remaining))
+  } catch {
+    // non-critical listing cleanup
+  }
+}
