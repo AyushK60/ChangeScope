@@ -31,12 +31,12 @@ function hslToHex(h: number, s: number, l: number): string {
 }
 
 /** Build a stable groupId -> hex color map from the graph's group list.
- *  Saturation/lightness tuned for the observatory direction: clearly
- *  differentiated hues, refined rather than neon. */
+ *  Saturation/lightness tuned "Mission Control Atlas": clearly differentiated,
+ *  vivid enough to feel alive on the deep-ink canvas, never neon. */
 export function buildGroupColorMap(groupIds: string[]): Map<string, string> {
   const map = new Map<string, string>()
   groupIds.forEach((id, index) => {
-    map.set(id, hslToHex(hueForIndex(index), 52, 61))
+    map.set(id, hslToHex(hueForIndex(index), 58, 63))
   })
   return map
 }

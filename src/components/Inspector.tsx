@@ -85,7 +85,14 @@ function OverviewInspector({
   return (
     <section className="inspector-section" data-testid="inspector-overview">
       <h2>
-        Repository <SyntheticChip />
+        Repository{' '}
+        {graph.repository.source === 'synthetic' ? (
+          <SyntheticChip />
+        ) : graph.repository.source === 'github' ? (
+          <span className="chip chip-repo">GitHub</span>
+        ) : (
+          <span className="chip chip-repo">local</span>
+        )}
       </h2>
       <dl className="meta-list">
         <div>
