@@ -1,6 +1,39 @@
 # M1 UX acceptance: premium semantic graph
 
-## Visual Excellence Pass additions (Scientific Observatory) — v0.5
+## Drafting Table art-direction amendment — v0.6 (current)
+
+This amendment **supersedes the palette, surface and typography rules below**. Earlier sections
+remain as history of how the interaction contracts were reached; their *behavioural* clauses
+(navigation, containment semantics, honesty of counts, reduced motion, responsive reachability)
+still apply. Only the visual language changed.
+
+- **Direction**: a technical survey sheet on warm paper — cartography, not a dark instrument
+  panel. Dark navy/cyan glass, glow accents and neon gradients are explicitly rejected.
+- **Palette** (`src/theme.ts`, CSS variables in `src/styles.css`): vellum `#F4EFE4`, raised
+  sheet `#FBF7EE`, ink `#1D1A15` with `#5C5345` / `#8C8270` secondaries; **vermilion `#C8451D`
+  is reserved for impact and selection**, **blueprint `#1F4E79` marks usage/outgoing imports**.
+  Group hues still derive from graph data (golden-angle, muted for ink on paper).
+- **Typography**: editorial serif display for headings, monospace only for instrumentation
+  (paths, revisions, counts, plate labels, micro-headers). Body copy is sans.
+- **Landing**: a survey sheet — masthead and issue line, large serif hero, drafted SVG plate
+  with registration marks, "field instrument" GitHub console, ticker of method claims,
+  numbered trust notes, four method plates, and a closing plate with a marginal *Reading the
+  plate* key plus colophon. No SaaS hero, no abstract particle field.
+- **Explorer**: map is framed by a right marginalia rail (hairline at `right: 292px`) carrying
+  the legend (top-right) and the contextual card (bottom-right). Sigma canvas background must
+  equal `#f4efe4` exactly; the canvas has no vignette or glass.
+- **Graph language**: group hubs with drafted rings + tick marks, member modules as ink dots,
+  hairline import rules with arrowheads. Hover spotlights the group's members and touching
+  edges and reveals labels only inside the spotlight. Area plate stack sits under each hub.
+- **Camera**: custom Sigma bbox is set to the universe frame so fits are identical across
+  visits; wide `{26,300,22,92}`, narrow `{14,14,14,140}`, phone `{14,56,14,140}` reserves.
+- **Semantic zoom**: wheel/pinch only (capture-phase listeners), gated to gestures within the
+  last 1.2 s; zoom buttons change camera ratio without changing semantic level.
+- **Verification baseline at this amendment**: typecheck PASS, lint PASS, 221/221 tests PASS
+  (19 files), build PASS; browser-verified at 1440 and 390 including a real `lukeed/clsx`
+  GitHub ingest.
+
+## Visual Excellence Pass additions (Scientific Observatory) — v0.5 (historical palette)
 
 - **Locked direction**: 75% scientific observatory / 20% precision engineering / 5% spatial
   constellation. Visual system documented in `docs/VISUAL_DESIGN_SYSTEM.md`.

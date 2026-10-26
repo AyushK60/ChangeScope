@@ -1,4 +1,29 @@
-# ChangeScope visual design system — Scientific Observatory
+# ChangeScope visual design system — Drafting Table
+
+> **Current direction (v0.6): "Drafting Table".** The palette, surface and typography rules in
+> this document's *Scientific Observatory* section are historical and superseded. Behavioural
+> contracts (composition, containment semantics, motion discipline, accessibility, honesty)
+> still hold. See `docs/UX_ACCEPTANCE.md` § "Drafting Table art-direction amendment — v0.6" for
+> the acceptance summary.
+
+## Drafting Table foundations (v0.6)
+
+- **Surface**: warm vellum paper `#F4EFE4`; raised sheets `#FBF7EE` / `#FFFDF8`. No vignette,
+  no glass, no translucency stack. The graph canvas is exactly `#f4efe4`.
+- **Inks**: primary `#1D1A15`, secondary `#5C5345`, tertiary `#8C8270`; hairlines are
+  `rgba(29,26,21,0.14)` (rule) and `rgba(29,26,21,0.32)` (strong rule).
+- **Reserved accents**: vermilion `#C8451D` = impact + selection only; blueprint `#1F4E79` =
+  usage / outgoing imports; amber `#9A6A12` = synthetic-provenance marker; green `#3F6B46` =
+  affirmative state. Nothing decorative uses the reserved hues.
+- **Group hues**: golden-angle from graph data (`src/graph/groupColors.ts`, `S46 L38–44`), tuned
+  so they read as drafting inks on paper, not neon. Never hardcoded per group.
+- **Typography**: editorial serif display (headings, hero), monospace for instrumentation
+  (paths, revisions, counts, plate labels, uppercase micro-headers with letter-spacing),
+  sans for body copy.
+- **Sheet furniture**: registration L-marks, plate numbers (`FIG. 1`), scale ticks, ruled
+  hairlines and a colophon. Motion is drafting-like (emerge, sweep, glow) and never idle.
+
+## Scientific Observatory (historical, v0.4–v0.5)
 
 Locked direction: **75% Scientific Observatory + 20% Precision Engineering + 5% Spatial
 Constellation.** This document is the single source of truth for the visual language introduced
