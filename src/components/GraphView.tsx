@@ -789,7 +789,10 @@ export function GraphView({
             // boundary files it was describing.
             const labelY = hub.y + Math.max(disc + 32, 64)
             inkLabel(ctx, label, hub.x, labelY, PALETTE.ink, 10)
-            if (countText) inkLabel(ctx, countText, hub.x, labelY + 13, PALETTE.text3, 8.5)
+            // Phone plates keep only the name: the count line landed on the
+            // label of the boundary file sitting just below it, and the readout
+            // at the top-left already states the counts.
+            if (countText && width >= 520) inkLabel(ctx, countText, hub.x, labelY + 13, PALETTE.text3, 8.5)
             let outsideCount = 0
             for (const node of universeNow.nodes) {
               if (node.kind !== 'module' || node.groupKey === viewNow.groupId) continue

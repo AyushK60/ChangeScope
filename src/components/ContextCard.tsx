@@ -33,12 +33,12 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
     const revisionLabel = revision && /^[0-9a-f]{16,}$/i.test(revision) ? revision.slice(0, 10) : revision
     return (
       <div className="context-card" data-testid="context-card">
-        <div className="card-title-row">
-          <span className="card-title">{graph.repository.identity}</span>
-          <span className="card-revision" title={revision ?? undefined}>
-            {revisionLabel ?? 'unpinned'}
-          </span>
-        </div>
+        {/* The revision is its own stamp line: inline it squeezed the title and
+            an ellipsised hash reads as a broken name. */}
+        <p className="card-stamp" title={revision ?? undefined}>
+          rev · {revisionLabel ?? 'unpinned'}
+        </p>
+        <h3 className="card-title card-title--solo">{graph.repository.identity}</h3>
         <p className="card-summary">
           {moduleCount(graph.nodes.length)} · {graph.edges.length}{' '}
           {graph.edges.length === 1 ? 'connection' : 'connections'} · {graph.groups.length}{' '}
