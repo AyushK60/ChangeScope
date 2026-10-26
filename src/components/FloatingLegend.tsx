@@ -66,16 +66,17 @@ export function FloatingLegend({ legend, highlight, onHighlightChange, defaultOp
     <aside className="floating-legend" data-testid="floating-legend" aria-label="Graph legend">
       <div className="legend-header">
         <span className="legend-title">Legend</span>
-        <button type="button" className="legend-close" onClick={() => setOpen(false)} aria-label="Collapse legend">
-          −
-        </button>
+        <div className="legend-header-actions">
+          {pinned && (
+            <button type="button" className="legend-unpin" onClick={() => pin(pinned, null)} data-testid="legend-unpin">
+              Unpin
+            </button>
+          )}
+          <button type="button" className="legend-close" onClick={() => setOpen(false)} aria-label="Collapse legend">
+            −
+          </button>
+        </div>
       </div>
-
-      {pinned && (
-        <button type="button" className="legend-unpin" onClick={() => pin(pinned, null)} data-testid="legend-unpin">
-          Pinned — click to release
-        </button>
-      )}
 
       <div className="legend-section">
         <div className="legend-section-title">Areas {active?.kind === 'group' ? '· emphasizing' : ''}</div>

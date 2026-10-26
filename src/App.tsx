@@ -115,7 +115,10 @@ export default function App({ session, isDemo, onExit }: AppProps) {
             <span className="brand-mark" aria-hidden>
               ◈
             </span>
-            <span className="brand-name">ChangeScope</span>
+            <span className="brand-lock">
+              <span className="brand-name">ChangeScope</span>
+              <span className="brand-sub">Source cartography</span>
+            </span>
           </button>
           <span
             className={`chip ${isDemo ? 'chip-synthetic' : 'chip-repo'}`}
@@ -213,8 +216,8 @@ export default function App({ session, isDemo, onExit }: AppProps) {
 
       <footer className="status-strip">
         <span className="fineprint">
-          Click a colored area to explore · click a part to focus · Esc goes back · “/” searches · Sizes encode
-          connection counts only — larger never means better or riskier.
+          Click an area to enter it · click a file to focus · Esc goes back · “/” searches · Node size encodes
+          connection count only — larger never means better or riskier.
         </span>
       </footer>
     </div>
@@ -225,7 +228,10 @@ export default function App({ session, isDemo, onExit }: AppProps) {
     // arbitrary ids; unknown nodes must never enter the navigation state.
     if (!index.nodeById.has(id) && !index.groupById.has(id)) return
     if (view.kind === 'overview') {
-      openGroup(id)
+      // Overview now shows member files as well as area hubs: an area drills
+      // into its group view, a file opens its focus directly.
+      if (index.groupById.has(id)) openGroup(id)
+      else openModule(id)
       return
     }
     if (view.kind === 'group' && index.groupById.has(id)) {

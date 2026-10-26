@@ -26,18 +26,26 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
       const m = moduleMetrics(index, n.id)
       return m.onCycle
     }).length
+    // A full 40-character SHA in a 264px card leaves the repository name one
+    // character wide. The commit is still available in the top chip and on
+    // hover here; the card only needs a legible short revision.
+    const revision = graph.repository.revision
+    const revisionLabel = revision && /^[0-9a-f]{16,}$/i.test(revision) ? revision.slice(0, 10) : revision
     return (
       <div className="context-card" data-testid="context-card">
         <div className="card-title-row">
           <span className="card-title">{graph.repository.identity}</span>
-          <span className="card-revision">{graph.repository.revision}</span>
+          <span className="card-revision" title={revision ?? undefined}>
+            {revisionLabel ?? 'unpinned'}
+          </span>
         </div>
         <p className="card-summary">
-          {moduleCount(graph.nodes.length)} · {graph.edges.length} {TERMS.connection.friendly}s ·{' '}
-          {graph.groups.length} areas
+          {moduleCount(graph.nodes.length)} · {graph.edges.length}{' '}
+          {graph.edges.length === 1 ? 'connection' : 'connections'} · {graph.groups.length}{' '}
+          {graph.groups.length === 1 ? 'area' : 'areas'}
           {cycles > 0 && (
             <>
-              {' '}· {cycles} {TERMS.cycle.friendly}
+              {' '}· {cycles} {cycles === 1 ? 'part' : 'parts'} in an import loop
             </>
           )}
         </p>
@@ -58,7 +66,8 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
           <span className="card-revision">{TERMS.group.technical}</span>
         </div>
         <p className="card-summary">
-          {group.nodeIds.length} {TERMS.module.friendly}s · {stats?.internalImports ?? 0} connections inside ·{' '}
+          {group.nodeIds.length} {group.nodeIds.length === 1 ? 'part' : 'parts'} of the application ·{' '}
+          {stats?.internalImports ?? 0} connections inside ·{' '}
           {stats ? stats.outgoingImports + stats.incomingDependents : 0} to other areas
         </p>
         <button type="button" className="card-action" onClick={onOpenDetails} data-testid="open-details">
@@ -82,8 +91,14 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
         Uses {degree.outDegree} · relied on by {degree.inDegree}
       </p>
       <p className="card-impact">
-        If this changes, <strong>up to {metrics.transitiveDependents}</strong> parts may need checking —{' '}
-        {TERMS.impact.friendly} (potential, not certain).
+        {metrics.transitiveDependents > 0 ? (
+          <>
+            If this changes, <strong>up to {metrics.transitiveDependents}</strong>{' '}
+            {metrics.transitiveDependents === 1 ? 'other part may' : 'other parts may'} need checking.
+          </>
+        ) : (
+          <>No other part reaches this one through imports. Changing it is still your call.</>
+        )}
       </p>
       {metrics.onCycle && (
         <p className="card-cycle">

@@ -1,16 +1,13 @@
 /**
- * Landing page — "Mission Control Atlas": one continuous scene from aurora
- * sky to the import console.
- * - URL form triggers bounded GitHub ingestion with visible progress.
- * - Errors surface exactly what went wrong (rate limits, private repos,
- *   oversized trees) — no silent downgrades.
- * - Recent analyses (cached graphs) can be reopened offline and cost no
- *   rate limits.
- * - The synthetic demo stays available and clearly labeled.
+ * Landing page — "Drafting Table": a survey plate for a codebase.
+ *
+ * The page is laid out like a technical drawing sheet: masthead, issue line,
+ * editorial display type, a drafted figure, a field-instrument import console,
+ * and numbered notes. Every functional affordance (URL ingest, progress,
+ * failures, cached recents, synthetic demo) is preserved and labelled.
  */
 
 import { useEffect, useRef, useState } from 'react'
-import { TERMS } from '../graph/plainLanguage'
 import type { AnalysisApi, AnalysisState } from '../state/analysis'
 
 interface LandingProps {
@@ -20,43 +17,53 @@ interface LandingProps {
 
 const STEPS = [
   {
-    title: 'Import a repository',
-    friendly: 'Paste a public GitHub URL — the exact revision is pinned before anything else happens.',
-    technical: 'Bounded fetch: tree + source blobs only, vendored code skipped.',
+    title: 'Fix the revision',
+    friendly: 'Paste a public GitHub URL. The exact commit is pinned before a single file is read.',
+    technical: 'Bounded fetch: tree + source blobs only; vendored code skipped and counted.',
   },
   {
-    title: 'Explore the architecture',
-    friendly: 'See the major areas of the codebase and travel into the parts that interest you.',
-    technical: 'Directory-clustered module graph with semantic zoom.',
+    title: 'Survey the ground',
+    friendly: 'The repository resolves into areas you can recognise, then into the files inside them.',
+    technical: 'Directory-clustered modules; semantic zoom from area to file.',
   },
   {
-    title: 'Follow dependency paths',
-    friendly: 'Trace what uses what — direction is always explicit and inspectable.',
-    technical: 'Directed import edges with per-edge file/line evidence.',
+    title: 'Read the arrows',
+    friendly: 'Every drawn line means one thing: the file at its tail imports the file at its head.',
+    technical: 'Directed import edges with per-edge file and line evidence.',
   },
   {
-    title: 'Rehearse a change',
-    friendly: 'Select a file and see which parts may need checking before you change it.',
-    technical: 'Reverse-reachable dependents (candidates, not certainty).',
+    title: 'Rehearse the change',
+    friendly: 'Choose a file and see which parts may need checking before you touch it.',
+    technical: 'Reverse-reachable dependents — candidates, never a guarantee.',
   },
 ]
 
 const TRUST = [
   {
-    glyph: '◈',
-    title: 'Local-first by construction',
-    body: 'Analysis runs in this browser. Source is parsed, never executed, and never uploaded.',
+    index: 'I',
+    title: 'Drawn locally',
+    body: 'Parsing happens in this browser. Source is read, never executed, never uploaded.',
   },
   {
-    glyph: '⌁',
-    title: 'Honest about limits',
-    body: 'Rate limits, skipped vendored code and size caps are reported exactly as they happened.',
+    index: 'II',
+    title: 'Honest limits',
+    body: 'Rate limits, skipped vendored code and size caps are reported as they actually happened.',
   },
   {
-    glyph: '⌘',
-    title: 'Cached for revisits',
-    body: 'Parsed graphs are stored locally — reopening them costs nothing and works offline.',
+    index: 'III',
+    title: 'Kept on the desk',
+    body: 'Parsed graphs are cached locally, so reopening a survey costs no requests and works offline.',
   },
+]
+
+const TICKER = [
+  'PARSE-ONLY',
+  'NO REPOSITORY CODE EXECUTED',
+  'A → B MEANS A IMPORTS B',
+  '60 REQUESTS/HOUR · 5,000 WITH YOUR TOKEN',
+  'GRAPHS CACHED LOCALLY',
+  'SYNTHETIC DEMO LABELLED AS SUCH',
+  'SIZE = CONNECTION COUNT, NOT RISK',
 ]
 
 function progressLabel(state: Extract<AnalysisState, { kind: 'loading' }>): string {
@@ -73,15 +80,15 @@ export function Landing({ onExplore, analysis }: LandingProps) {
   const loading = analysis.analysis.kind === 'loading'
   const error = analysis.analysis.kind === 'error' ? analysis.analysis : null
 
-  // Subtle scroll-driven parallax on the illustration (skipped for reduced motion).
+  // Scroll-driven settle of the plate (skipped for reduced motion).
   useEffect(() => {
     if (reducedMotion.current) return
     const onScroll = () => {
       const el = parallaxRef.current
       if (!el) return
       const y = Math.min(240, window.scrollY)
-      el.style.transform = `translateY(${y * -0.08}px)`
-      el.style.opacity = String(Math.max(0.25, 1 - y / 700))
+      el.style.transform = `translateY(${y * -0.05}px)`
+      el.style.opacity = String(Math.max(0.3, 1 - y / 900))
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -108,7 +115,8 @@ export function Landing({ onExplore, analysis }: LandingProps) {
     }
   }, [analysis.analysis])
 
-  const RATE_LIMIT_HINT = 'Optional: your own GitHub token raises the public rate limit from 60 to 5,000 requests/hour. It stays in your browser only.'
+  const RATE_LIMIT_HINT =
+    'Optional. Your own GitHub token raises the public limit from 60 to 5,000 requests/hour. It is held in memory for this session only.'
 
   return (
     <div className="landing" data-testid="landing">
@@ -117,58 +125,74 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           <span className="brand-mark" aria-hidden>
             ◈
           </span>
-          <span className="brand-name">ChangeScope</span>
+          <span className="brand-lock">
+            <span className="brand-name">ChangeScope</span>
+            <span className="brand-sub">Source cartography</span>
+          </span>
         </div>
-        <button type="button" className="landing-nav-action" onClick={onExplore} data-testid="landing-nav-demo">
-          Open demo
-        </button>
+        <div className="landing-nav-meta">
+          <span className="landing-nav-note">Plate 00 · the synthetic survey</span>
+          <button type="button" className="landing-nav-action" onClick={onExplore} data-testid="landing-nav-demo">
+            Open the demo <span aria-hidden>→</span>
+          </button>
+        </div>
       </header>
 
       <section className="landing-hero">
         <div className="landing-hero-copy">
           <span className="landing-eyebrow" role="status">
-            Local-first · nothing leaves your machine
+            <i aria-hidden />
+            Survey No. 01 — local-first, parse-only
           </span>
           <h1>
-            Understand the architecture
+            Architecture,
             <br />
-            <em>before you change the code.</em>
+            <em>
+              drawn before you <span className="hero-mark">break it.</span>
+            </em>
           </h1>
           <p className="landing-sub">
-            Explore real dependency graphs, navigate interconnected modules, and preview{' '}
-            {TERMS.impact.friendly} — clearly labeled as potential, never certainty.
+            ChangeScope surveys a public repository into a directed map of areas, files and imports — then shows the
+            parts that may need checking if you change one of them. It works backwards through the arrows, so impact is
+            always a candidate, never a promise.
           </p>
 
           <div className="hero-console">
             <div className="hero-console-bar" aria-hidden>
-              <span className="console-dots">
-                <i />
-                <i />
-                <i />
-              </span>
-              Import console
+              <span>Field instrument — GitHub ingest</span>
+              <span className="console-scale">60 req/hr · 5,000 with token</span>
             </div>
             <div className="hero-console-body">
               <form className="landing-url" onSubmit={submitUrl} data-testid="landing-url-form">
-                <input
-                  type="url"
-                  placeholder="github.com/owner/repository"
-                  aria-label="Public GitHub repository URL"
-                  value={url}
-                  onChange={(event) => setUrl(event.target.value)}
-                  disabled={loading}
-                  data-testid="landing-url-input"
-                />
-                <button type="submit" disabled={loading || url.trim().length === 0} data-testid="landing-url-submit">
-                  {loading ? 'Analyzing…' : 'Analyze'}
-                </button>
+                <label className="field-label" htmlFor="repo-url">
+                  Repository
+                </label>
+                <div className="landing-url-row">
+                  <input
+                    id="repo-url"
+                    type="url"
+                    placeholder="github.com/owner/repository"
+                    aria-label="Public GitHub repository URL"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    disabled={loading}
+                    data-testid="landing-url-input"
+                  />
+                  <button type="submit" disabled={loading || url.trim().length === 0} data-testid="landing-url-submit">
+                    {loading ? 'Surveying…' : 'Survey'}
+                  </button>
+                </div>
               </form>
               {loading && analysis.analysis.kind === 'loading' && (
                 <div className="landing-progress" role="status" data-testid="landing-progress">
                   <span>{progressLabel(analysis.analysis)}</span>
                   {analysis.analysis.total != null && (
                     <div className="landing-progress-bar" aria-hidden>
-                      <span style={{ width: `${Math.min(100, (analysis.analysis.done / Math.max(1, analysis.analysis.total)) * 100)}%` }} />
+                      <span
+                        style={{
+                          width: `${Math.min(100, (analysis.analysis.done / Math.max(1, analysis.analysis.total)) * 100)}%`,
+                        }}
+                      />
                     </div>
                   )}
                 </div>
@@ -187,10 +211,10 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                   aria-expanded={advancedOpen}
                   data-testid="landing-advanced-toggle"
                 >
-                  {advancedOpen ? '▾' : '▸'} Advanced — GitHub token
+                  <span aria-hidden>{advancedOpen ? '−' : '+'}</span> Advanced — supply a GitHub token
                 </button>
                 {advancedOpen && (
-                  <div>
+                  <div className="landing-advanced-body">
                     <input
                       type="password"
                       placeholder="ghp_… (optional)"
@@ -206,11 +230,16 @@ export function Landing({ onExplore, analysis }: LandingProps) {
               </div>
               {analysis.recents.length > 0 && (
                 <div className="landing-recents" data-testid="landing-recents">
-                  <span className="landing-recents-label">Recent analyses (cached locally):</span>
+                  <span className="landing-recents-label">On the desk — cached locally, no requests</span>
                   <ul>
                     {analysis.recents.map((recent) => (
                       <li key={recent.key}>
-                        <button type="button" className="landing-recent" onClick={() => analysis.loadCached(recent.key)} data-testid={`landing-recent-${recent.identity}`}>
+                        <button
+                          type="button"
+                          className="landing-recent"
+                          onClick={() => analysis.loadCached(recent.key)}
+                          data-testid={`landing-recent-${recent.identity}`}
+                        >
                           <strong>{recent.identity}</strong>
                           <span className="recent-meta">
                             {recent.nodeCount} modules · {recent.revision.slice(0, 8)}
@@ -235,47 +264,83 @@ export function Landing({ onExplore, analysis }: LandingProps) {
 
           <div className="landing-actions-row">
             <button type="button" className="landing-cta ghost" onClick={onExplore} data-testid="explore-demo">
-              Explore the demo (no account needed)
+              Explore the demo <span aria-hidden>→</span>
             </button>
             <p className="landing-url-hint">
-              Against the public GitHub API. Parsed graphs are cached for offline revisits.
+              Parsed from the public GitHub API. Analysis is bounded and your repository is never executed.
             </p>
           </div>
         </div>
 
-        <div className="landing-hero-visual" ref={parallaxRef} data-testid="landing-visual">
-          <svg viewBox="0 0 320 260" role="img" aria-label="Illustrative module architecture graph">
+        <figure className="landing-hero-visual" ref={parallaxRef} data-testid="landing-visual">
+          <svg viewBox="0 0 440 360" role="img" aria-label="Drafted survey plate of an illustrative module architecture">
             <defs>
-              <radialGradient id="illu-region" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#4fd4ff" stopOpacity="0.14" />
-                <stop offset="78%" stopColor="#4fd4ff" stopOpacity="0.05" />
-                <stop offset="100%" stopColor="#4fd4ff" stopOpacity="0" />
-              </radialGradient>
+              <marker id="plate-arrow" viewBox="0 0 8 8" refX="6.4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L8 4 L0 8 Z" fill="#1D1A15" />
+              </marker>
+              <marker id="plate-arrow-signal" viewBox="0 0 8 8" refX="6.4" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0 0 L8 4 L0 8 Z" fill="#C8451D" />
+              </marker>
             </defs>
-            <ellipse
-              cx={148}
-              cy={122}
-              rx={74}
-              ry={62}
-              fill="url(#illu-region)"
-              stroke="#4fd4ff"
-              strokeOpacity="0.42"
+
+            {/* Sheet registration marks (stroked only — an open path with the
+                default black fill would render as a solid corner triangle). */}
+            <g fill="none" stroke="#1D1A15" strokeOpacity="0.34" strokeWidth="1">
+              <path d="M18 34 V18 H34" />
+              <path d="M422 34 V18 H406" />
+              <path d="M18 326 V342 H34" />
+              <path d="M422 326 V342 H406" />
+            </g>
+
+            {/* Survey rings + ticks */}
+            <circle cx="220" cy="178" r="138" fill="none" stroke="#1D1A15" strokeOpacity="0.24" strokeWidth="1" strokeDasharray="2 6" />
+            <circle cx="220" cy="178" r="112" fill="#1F4E79" fillOpacity="0.035" stroke="#1F4E79" strokeOpacity="0.16" strokeWidth="1" />
+            <circle cx="220" cy="178" r="74" fill="#C8451D" fillOpacity="0.028" stroke="#C8451D" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="1 5" />
+            <g stroke="#1D1A15" strokeOpacity="0.3" strokeWidth="1">
+              {Array.from({ length: 48 }, (_, i) => {
+                const angle = (i / 48) * Math.PI * 2
+                const long = i % 4 === 0
+                const inner = 138
+                const outer = 138 + (long ? 9 : 5)
+                return (
+                  <line
+                    key={i}
+                    x1={220 + Math.cos(angle) * inner}
+                    y1={178 + Math.sin(angle) * inner}
+                    x2={220 + Math.cos(angle) * outer}
+                    y2={178 + Math.sin(angle) * outer}
+                  />
+                )
+              })}
+            </g>
+            <circle
+              className="illu-sweep"
+              cx="220"
+              cy="178"
+              r="138"
+              fill="none"
+              stroke="#C8451D"
+              strokeOpacity="0.5"
               strokeWidth="1"
-              className="illu-region"
+              strokeDasharray="30 838"
+              strokeLinecap="round"
             />
-            <ellipse cx={148} cy={122} rx={81} ry={69} fill="none" stroke="#4fd4ff" strokeOpacity="0.25" strokeWidth="1" strokeDasharray="2 6" className="illu-region" />
-            {[
-              ['web', 'core'],
-              ['web', 'shared'],
-              ['api', 'shared'],
-              ['core', 'shared'],
-              ['data', 'core'],
-              ['api', 'data'],
-              ['tools', 'data'],
-            ].map(([from, to]) => {
+
+            {/* Dimension line */}
+            <g stroke="#1D1A15" strokeOpacity="0.4" strokeWidth="1">
+              <line x1="52" y1="78" x2="52" y2="282" />
+              <line x1="46" y1="78" x2="58" y2="78" />
+              <line x1="46" y1="282" x2="58" y2="282" />
+            </g>
+            <text transform="rotate(-90 40 180)" x="40" y="180" textAnchor="middle" className="illu-dim">
+              28 MODULES · 41 IMPORTS
+            </text>
+
+            {/* Imports. Arrowheads make direction explicit, as in the product. */}
+            {EDGES.map(([from, to]) => {
               const a = NODES.find((n) => n.id === from)!
               const b = NODES.find((n) => n.id === to)!
-              const highlighted = a.id === 'core' || b.id === 'core'
+              const signal = from === 'core' || to === 'core'
               return (
                 <line
                   key={`${from}-${to}`}
@@ -283,38 +348,94 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                   y1={a.y}
                   x2={b.x}
                   y2={b.y}
-                  className={highlighted ? 'illu-edge illu-edge-strong' : 'illu-edge'}
-                  stroke={highlighted ? '#4fd4ff' : '#33465f'}
-                  strokeWidth={highlighted ? 1.6 : 1.1}
+                  className={signal ? 'illu-edge illu-edge-strong' : 'illu-edge'}
+                  stroke={signal ? '#C8451D' : '#1D1A15'}
+                  strokeOpacity={signal ? 0.65 : 0.32}
+                  strokeWidth={signal ? 1.5 : 1}
+                  markerEnd={`url(#${signal ? 'plate-arrow-signal' : 'plate-arrow'})`}
                 />
               )
             })}
+
             {NODES.map((node, i) => (
-              <g key={node.id} className="illu-node" style={{ animationDelay: `${i * 0.28}s` }}>
+              <g key={node.id} className="illu-node" style={{ animationDelay: `${i * 0.18}s` }}>
                 {node.selected && (
                   <>
-                    <circle cx={node.x} cy={node.y} r={node.r + 5} fill="none" stroke={node.color} strokeOpacity="0.85" strokeWidth="1.4" />
-                    <circle cx={node.x} cy={node.y} r={node.r + 10} fill="none" stroke={node.color} strokeOpacity="0.25" strokeWidth="1" />
+                    <circle cx={node.x} cy={node.y} r={node.r + 7} fill="none" stroke="#C8451D" strokeOpacity="0.85" strokeWidth="1.3" />
+                    <circle
+                      cx={node.x}
+                      cy={node.y}
+                      r={node.r + 15}
+                      fill="none"
+                      stroke="#C8451D"
+                      strokeOpacity="0.3"
+                      strokeWidth="1"
+                      strokeDasharray="2 5"
+                    />
+                    <g stroke="#C8451D" strokeOpacity="0.55" strokeWidth="1">
+                      <line x1={node.x - node.r - 22} y1={node.y} x2={node.x - node.r - 7} y2={node.y} />
+                      <line x1={node.x + node.r + 7} y1={node.y} x2={node.x + node.r + 22} y2={node.y} />
+                    </g>
                   </>
                 )}
-                <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} opacity={0.92} />
-                <text x={node.x} y={node.y - node.r - 8} textAnchor="middle" className="illu-label">
+                <circle cx={node.x} cy={node.y} r={node.r} fill={node.color} stroke="#F4EFE4" strokeWidth="2" />
+                <text
+                  x={node.x}
+                  y={node.y - node.r - 10}
+                  textAnchor="middle"
+                  className={node.selected ? 'illu-label illu-label-signal' : 'illu-label'}
+                >
                   {node.label}
                 </text>
               </g>
             ))}
+
+            <path d="M212 232 V302" stroke="#C8451D" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="2 3" />
+            <text x="212" y="322" textAnchor="middle" className="illu-callout">
+              CHANGE CANDIDATE
+            </text>
+
+            <text x="24" y="30" className="illu-plate-id">
+              FIG. 1
+            </text>
+            <text x="416" y="30" textAnchor="end" className="illu-plate-id">
+              SURVEY PLATE
+            </text>
+            <text x="24" y="354" className="illu-plate-meta">
+              ILLUSTRATIVE ARCHITECTURE — NOT A REAL REPOSITORY
+            </text>
+            <text x="416" y="354" textAnchor="end" className="illu-plate-meta">
+              SCALE — NOT TO SCALE
+            </text>
           </svg>
-          <p className="illu-caption">Illustrative view — real graphs are fully interactive.</p>
-        </div>
+          <figcaption className="illu-caption">
+            Fig. 1 — a repository as ground. Areas hold files; arrows run from importer to imported.
+          </figcaption>
+        </figure>
       </section>
+
+      <div className="landing-ticker" aria-hidden>
+        <div className="ticker-track">
+          {[0, 1].map((pass) => (
+            <span key={pass} className="ticker-run">
+              {TICKER.map((item) => (
+                <span key={item} className="ticker-item">
+                  {item}
+                  <i>✳</i>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
 
       <section className="landing-trust" aria-label="Why ChangeScope is trustworthy">
         {TRUST.map((item) => (
           <article className="trust-item" key={item.title}>
             <span className="trust-glyph" aria-hidden>
-              {item.glyph}
+              {item.index}
             </span>
-            <span>
+            <span className="trust-copy">
               <strong>{item.title}</strong>
               {item.body}
             </span>
@@ -323,10 +444,16 @@ export function Landing({ onExplore, analysis }: LandingProps) {
       </section>
 
       <section className="landing-steps" aria-label="How ChangeScope works">
+        <header className="landing-section-head">
+          <span className="landing-section-kicker">Method</span>
+          <h2>Four passes over the same map.</h2>
+        </header>
         {STEPS.map((step, i) => (
           <article className="landing-step" key={step.title}>
-            <span className="step-index">{i + 1}</span>
-            <h2>{step.title}</h2>
+            <span className="step-index" aria-hidden>
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <h3>{step.title}</h3>
             <p>{step.friendly}</p>
             <p className="step-technical">{step.technical}</p>
           </article>
@@ -335,14 +462,57 @@ export function Landing({ onExplore, analysis }: LandingProps) {
 
       <section className="landing-final">
         <div className="landing-final-card">
-          <h2>See your architecture as a place, not a list of files.</h2>
-          <p>
-            Prefer to look first? The demo runs on a clearly-labeled synthetic repository — 28 modules, 41 imports,
-            one deliberate cycle — with the complete navigation and impact experience, no GitHub needed.
-          </p>
-          <button type="button" className="landing-cta" onClick={onExplore} data-testid="explore-demo-final">
-            Explore Demo
-          </button>
+          <div className="landing-final-copy">
+            <span className="landing-section-kicker">Plate 00 — ready to read</span>
+            <h2>See your architecture as ground, not a list of files.</h2>
+            <p>
+              Prefer to look first? The demo is a clearly-labelled synthetic repository — 28 modules, 41 imports, one
+              deliberate cycle — carrying the complete navigation and impact experience. No GitHub account, no requests.
+            </p>
+            <div className="landing-final-actions">
+              <button type="button" className="landing-cta" onClick={onExplore} data-testid="explore-demo-final">
+                Explore the demo <span aria-hidden>→</span>
+              </button>
+              <span className="landing-url-hint">Synthetic fixture · not a real repository</span>
+            </div>
+          </div>
+
+          <aside className="landing-final-key" aria-label="How to read the map">
+            <span className="final-key-title">Reading the plate</span>
+            <ul className="final-key-list">
+              <li className="final-key-row">
+                <span className="final-key-glyph key-file" aria-hidden />
+                <span>
+                  <span className="final-key-term">File</span>
+                  <span className="final-key-desc">One parsed module.</span>
+                </span>
+              </li>
+              <li className="final-key-row">
+                <span className="final-key-glyph key-area" aria-hidden />
+                <span>
+                  <span className="final-key-term">Area</span>
+                  <span className="final-key-desc">A folder, drawn as a hub.</span>
+                </span>
+              </li>
+              <li className="final-key-row">
+                <span className="final-key-glyph key-import" aria-hidden />
+                <span>
+                  <span className="final-key-term">Import</span>
+                  <span className="final-key-desc">A → B means A imports B.</span>
+                </span>
+              </li>
+              <li className="final-key-row">
+                <span className="final-key-glyph key-impact" aria-hidden />
+                <span>
+                  <span className="final-key-term">Candidate</span>
+                  <span className="final-key-desc">May need checking — never a guarantee.</span>
+                </span>
+              </li>
+            </ul>
+            <p className="final-key-note">
+              Dot size encodes connection count only. It is not a score for quality, importance or risk.
+            </p>
+          </aside>
         </div>
       </section>
 
@@ -351,19 +521,36 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           <span className="brand-mark" aria-hidden>
             ◈
           </span>
-          <span className="brand-name">ChangeScope</span>
+          <span className="brand-lock">
+            <span className="brand-name">ChangeScope</span>
+            <span className="brand-sub">Source cartography</span>
+          </span>
         </div>
-        <span>Static analysis of JS/TS import graphs · parse-only, intentionally bounded · your data stays local</span>
+        <span className="landing-footer-note">
+          Static analysis of JS/TS import graphs · parse-only and intentionally bounded · your source stays in your
+          browser
+        </span>
+        <span className="landing-footer-meta">PLATE 00 · REV. 0.1</span>
       </footer>
     </div>
   )
 }
 
 const NODES = [
-  { id: 'web', label: 'web', x: 74, y: 92, r: 11, color: '#5fd0f5' },
-  { id: 'api', label: 'api', x: 200, y: 48, r: 9, color: '#4ade9d' },
-  { id: 'core', label: 'core', x: 150, y: 130, r: 13, color: '#9c92ff', selected: true },
-  { id: 'shared', label: 'shared', x: 262, y: 124, r: 10, color: '#e6bd72' },
-  { id: 'data', label: 'data', x: 90, y: 192, r: 10, color: '#54c9e8' },
-  { id: 'tools', label: 'tools', x: 228, y: 204, r: 7, color: '#8fa7bd' },
+  { id: 'web', label: 'apps/web', x: 138, y: 116, r: 12, color: '#2F5F86' },
+  { id: 'api', label: 'services/api', x: 300, y: 128, r: 10, color: '#3F6B46' },
+  { id: 'core', label: 'packages/core', x: 212, y: 196, r: 15, color: '#C8451D', selected: true },
+  { id: 'shared', label: 'packages/shared', x: 338, y: 218, r: 11, color: '#9A6A12' },
+  { id: 'data', label: 'packages/data', x: 144, y: 262, r: 11, color: '#2F5F86' },
+  { id: 'tools', label: 'tools', x: 296, y: 286, r: 8, color: '#7A7162' },
+]
+
+const EDGES: Array<[string, string]> = [
+  ['web', 'core'],
+  ['web', 'shared'],
+  ['api', 'shared'],
+  ['core', 'shared'],
+  ['data', 'core'],
+  ['api', 'data'],
+  ['tools', 'data'],
 ]

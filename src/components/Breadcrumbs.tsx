@@ -41,7 +41,7 @@ export function Breadcrumbs({ repoIdentity, view, index, canGoBack, onNavigate, 
         aria-label="Go back to previous view"
         data-testid="back-button"
       >
-        <span aria-hidden>←</span> Back
+        <span aria-hidden>←</span> <span className="back-label">Back</span>
       </button>
       <ol className="crumb-list">
         {items.map((item, i) => (

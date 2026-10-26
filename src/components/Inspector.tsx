@@ -21,6 +21,17 @@ import { degreeCounts, groupStats, moduleMetrics, repositoryMetrics } from '../g
 import type { View } from '../state/navigation'
 import { IMPACT_DISCLAIMER, SIZE_DISCLAIMER, TERMS } from '../graph/plainLanguage'
 
+/** Count-aware wording. Naive `${term}s` produced "part of the applications". */
+function plural(count: number, one: string, many: string): string {
+  return count === 1 ? one : many
+}
+
+function joinNames(ids: string[]): string {
+  const names = ids.map((id) => moduleLabel(id))
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 interface InspectorProps {
   graph: RepositoryGraph
   index: GraphIndex
@@ -117,11 +128,31 @@ function OverviewInspector({
         The architecture at a glance <span className="tech-term">(graph metrics)</span>
       </h3>
       <div className="stat-grid" data-testid="inspector-metrics">
-        <Stat friendly={`${graph.nodes.length} parts of the application`} label={TERMS.module.technical + 's'} value={metrics.modules} />
-        <Stat friendly={`${graph.edges.length} connections between parts`} label={TERMS.connection.technical + 's'} value={metrics.imports} />
-        <Stat friendly={`${graph.groups.length} areas of the application`} label={TERMS.group.technical + 's'} value={metrics.groups} />
-        <Stat friendly={`${metrics.cyclicModules} parts in a loop`} label={`in ${TERMS.cycle.technical.split('(')[0].trim()}s`} value={metrics.cyclicModules} />
-        <Stat friendly={`${metrics.unresolved} connections we could not trace`} label={TERMS.unresolved.technical} value={metrics.unresolved} />
+        <Stat
+          friendly={`${graph.nodes.length} ${plural(graph.nodes.length, 'part', 'parts')} of the application`}
+          label="modules (source files)"
+          value={metrics.modules}
+        />
+        <Stat
+          friendly={`${graph.edges.length} ${plural(graph.edges.length, 'connection', 'connections')} between parts`}
+          label="import edges"
+          value={metrics.imports}
+        />
+        <Stat
+          friendly={`${graph.groups.length} ${plural(graph.groups.length, 'area', 'areas')} of the application`}
+          label="module groups"
+          value={metrics.groups}
+        />
+        <Stat
+          friendly={`${metrics.cyclicModules} ${plural(metrics.cyclicModules, 'part', 'parts')} in a loop`}
+          label="modules in dependency cycles"
+          value={metrics.cyclicModules}
+        />
+        <Stat
+          friendly={`${metrics.unresolved} ${plural(metrics.unresolved, 'connection', 'connections')} we could not trace`}
+          label={TERMS.unresolved.technical}
+          value={metrics.unresolved}
+        />
       </div>
 
       <h3>
@@ -253,7 +284,7 @@ function GroupInspector({
       </h2>
       <p className="fineprint">{group.note}</p>
       <div className="stat-grid">
-        <Stat friendly="parts in this area" label={TERMS.module.technical + 's'} value={group.nodeIds.length} />
+        <Stat friendly="parts in this area" label="modules (source files)" value={group.nodeIds.length} />
         <Stat friendly="connections inside the area" label="internal imports" value={stats?.internalImports ?? 0} />
         <Stat friendly="connections this area uses from others" label="imports out" value={stats?.outgoingImports ?? 0} />
         <Stat friendly="connections other areas rely on" label="imported by (edges in)" value={stats?.incomingDependents ?? 0} />
@@ -293,7 +324,7 @@ function GroupInspector({
         })}
       </ul>
       <p className="fineprint">
-        Pale dots in the graph are parts from other areas that connect here ({TERMS.group.friendly}s).
+        Pale dots in the graph are parts from other areas of the application that connect here.
       </p>
     </section>
   )
@@ -359,22 +390,35 @@ function ModuleInspector({
       <p className="fineprint tech-only">stable id: <span className="mono">{node.id}</span></p>
 
       <div className="stat-grid" data-testid="inspector-module-metrics">
-        <Stat friendly={`uses ${metrics.outDegree} other ${TERMS.module.friendly}s`} label={TERMS.dependencies.technical} value={metrics.outDegree} />
-        <Stat friendly={`relied on by ${metrics.inDegree} other ${TERMS.module.friendly}s`} label={TERMS.dependents.technical} value={metrics.inDegree} />
         <Stat
-          friendly={`up to ${metrics.transitiveDependents} parts may need checking (potential)`}
+          friendly={`uses ${metrics.outDegree} other ${plural(metrics.outDegree, 'part of the application', 'parts of the application')}`}
+          label={TERMS.dependencies.technical}
+          value={metrics.outDegree}
+        />
+        <Stat
+          friendly={`relied on by ${metrics.inDegree} other ${plural(metrics.inDegree, 'part of the application', 'parts of the application')}`}
+          label={TERMS.dependents.technical}
+          value={metrics.inDegree}
+        />
+        <Stat
+          friendly={`up to ${metrics.transitiveDependents} ${plural(metrics.transitiveDependents, 'part', 'parts')} may need checking`}
           label={TERMS.impact.technical}
           value={metrics.transitiveDependents}
           testId="stat-transitive-dependents"
         />
-        <Stat friendly={`pulls in ${metrics.transitiveDependencies} parts through its connections`} label="transitive dependencies" value={metrics.transitiveDependencies} />
+        <Stat
+          friendly={`pulls in ${metrics.transitiveDependencies} ${plural(metrics.transitiveDependencies, 'part', 'parts')} through its connections`}
+          label="transitive dependencies"
+          value={metrics.transitiveDependencies}
+        />
       </div>
       <p className="fineprint">{IMPACT_DISCLAIMER}</p>
 
       {metrics.onCycle && (
         <p className="cycle-warning" data-testid="cycle-warning">
-          This part and {cyclePeers.map((id) => moduleLabel(id)).join(', ')} are {TERMS.cycle.friendly} (
-          {TERMS.cycle.technical}). Impact can travel around the loop; review peers together.
+          {cyclePeers.length > 0
+            ? `This part sits in a loop with ${joinNames(cyclePeers)}: they depend on one another. A change can travel around the loop, so review them together.`
+            : 'This part imports itself in a loop. Review the import before changing it.'}
         </p>
       )}
 
