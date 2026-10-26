@@ -3,20 +3,22 @@ import { cacheKeyFor, clearGraphSnapshot, listSnapshotMeta, loadGraphSnapshot, s
 import { buildRepositoryGraphFromFiles } from '../ingest/buildGraph'
 import type { RepositoryGraph } from '../graph/types'
 
-function memoryStorage(): StorageLike & { items: Map<string, string> ; failBook?: boolean } {
+function memoryStorage(): StorageLike & { items: Map<string, string>; failNow: { value: boolean } } {
   const items = new Map<string, string>()
+  const failNow = { value: false }
   const storage = {
     getItem: (key: string) => items.get(key) ?? null,
     setItem: (key: string, value: string) => {
-      if (storage.failBook) throw new DOMException('quota', 'QuotaExceededError')
+      if (failNow.value) throw new DOMException('quota', 'QuotaExceededError')
       items.set(key, value)
     },
     removeItem: (key: string) => { items.delete(key) },
     get length() { return items.size },
     key: (index: number) => [...items.keys()][index] ?? null,
     items,
+    failNow,
   }
-  return storage as StorageLike & { items: Map<string, string>; failBook?: boolean }
+  return storage as StorageLike & { items: Map<string, string>; failNow: { value: boolean } }
 }
 
 const files = new Map<string, string>([
@@ -69,7 +71,7 @@ describe('graph snapshot cache', () => {
   })
 
   it('survives storage quota errors with an honest reason', () => {
-    storage.failBook = true
+    storage.failNow.value = true
     const result = saveGraphSnapshot(makeGraph(), [], storage)
     expect(result.saved).toBe(false)
     expect(result.reason).toContain('private mode')
