@@ -19,15 +19,34 @@ export const PALETTE = {
   accent: '#5cc8f0',
   focusNode: '#f2f6fa',
   external: '#5c6e82',
-  edgeDefault: '#2e4056',
-  edgeInternal: '#3a4f68',
-  edgeCrossGroup: '#46597c',
+  edgeDefault: '#334764',
+  edgeInternal: '#40577a',
+  edgeCrossGroup: '#53699b',
   edgeIncoming: '#e2a25c',
   edgeOutgoing: '#54b6e6',
   dimNode: '#182130',
   dimEdge: '#151d28',
   synthetic: '#e0b368',
 } as const
+
+/** Accent-tinted halo for hover emphasis (0.12 alpha glow, radius in px). */
+export function glowOf(color: string, alpha = 0.16): string {
+  const hex = colorOfable(color) ? color : PALETTE.accent
+  const [r, g, b] = parseHex(hex.slice(0, 7))
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function colorOfable(color: string): boolean {
+  return /^#[0-9a-fA-F]{6}$/.test(color)
+}
+
+function parseHex(hex: string): [number, number, number] {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ]
+}
 
 export { FALLBACK_GROUP_COLOR, colorOf }
 

@@ -36,7 +36,7 @@ import type { FitPoint } from '../graph/cameraFit'
 import { semanticZoomAction } from '../graph/semanticZoom'
 import type { ZoomLevelHints } from '../graph/semanticZoom'
 import { convexHull, expandHull } from '../graph/geometry'
-import { edgeColor, FONT_STACK, nodeColor, PALETTE } from '../theme'
+import { edgeColor, FONT_STACK, glowOf, nodeColor, PALETTE } from '../theme'
 import { tweenCamera } from '../lib/cameraTween'
 import { createTransitionPlayer, scalarTask } from '../lib/transitionPlayer'
 import type { View } from '../state/navigation'
@@ -311,18 +311,22 @@ export function GraphView({
       g.addEdgeWithKey(edge.id, edge.source, edge.target, {
         color: INVISIBLE,
         size: 0.05,
-        baseSize: edge.kind === 'aggregate' ? 1 + Math.min(1.8, edge.count * 0.26) : 1.2,
+        // Aggregate edges carry the "traffic" reading: width follows the
+        // compressed import count so trunk corridors visibly thicken.
+        baseSize: edge.kind === 'aggregate' ? 1.5 + Math.min(2.6, edge.count * 0.34) : 1.35,
         role: 'cross-group',
       })
     }
 
     const sigma = new Sigma(g, container, {
       renderEdgeLabels: false,
-      labelColor: { color: '#d9e3ec' },
+      labelColor: { color: '#dde7f0' },
       labelFont: FONT_STACK,
-      labelSize: 12,
+      labelSize: 12.5,
       labelWeight: '500',
-      labelRenderedSizeThreshold: 3,
+      // A notch earlier than 3: module labels appear while the directory is
+      // still readable — answers "what am I looking at" sooner.
+      labelRenderedSizeThreshold: 2.25,
       minCameraRatio: 0.06,
       maxCameraRatio: 6,
       defaultEdgeType: 'line',
@@ -432,10 +436,24 @@ export function GraphView({
       // Context regions first, the entered region last (visual priority).
       regions.sort((r1, r2) => Number(r1.entered) - Number(r2.entered))
       for (const region of regions) {
-        // Fill: barely-there shading that never obscures edges or labels.
-        ctx.globalAlpha = region.alpha * (region.entered ? 0.1 : 0.05)
-        ctx.fillStyle = region.color
-        ctx.fill(region.path)
+        // Fill: barely-there shading that never obscures edges or labels;
+        // the entered region gets a radial bloom from its own color.
+        ctx.globalAlpha = region.alpha
+        if (region.entered) {
+          const cx = region.screen.reduce((s, p) => s + p.x, 0) / region.screen.length
+          const cy = region.screen.reduce((s, p) => s + p.y, 0) / region.screen.length
+          const reach = Math.max(...region.screen.map((p) => Math.hypot(p.x - cx, p.y - cy))) || 1
+          const bloom = ctx.createRadialGradient(cx, cy, reach * 0.15, cx, cy, reach)
+          bloom.addColorStop(0, region.color)
+          bloom.addColorStop(1, 'rgba(0, 0, 0, 0)')
+          ctx.globalAlpha = region.alpha * 0.14
+          ctx.fillStyle = bloom
+          ctx.fill(region.path)
+        } else {
+          ctx.globalAlpha = region.alpha * 0.05
+          ctx.fillStyle = region.color
+          ctx.fill(region.path)
+        }
 
         if (region.entered) {
           // Solid boundary — the region you are inside.
@@ -894,6 +912,18 @@ function drawHoverInstrument(
   settings: { labelSize: number; labelFont: string; labelWeight: string },
 ) {
   const { x, y, size, label, color } = data
+  // Depth glow: a quiet radial bloom that ties the node to its rings.
+  const glowR = size + 16
+  const bloom = context.createRadialGradient(x, y, Math.max(2, size * 0.6), x, y, glowR)
+  bloom.addColorStop(0, glowOf(color, 0.18))
+  bloom.addColorStop(0.55, glowOf(color, 0.07))
+  bloom.addColorStop(1, glowOf(color, 0))
+  context.beginPath()
+  context.arc(x, y, glowR, 0, Math.PI * 2)
+  context.fillStyle = bloom
+  context.globalAlpha = 1
+  context.fill()
+
   // Emphasis rings — crisp, not glowing.
   context.beginPath()
   context.arc(x, y, size + 3.5, 0, Math.PI * 2)
@@ -918,11 +948,16 @@ function drawHoverInstrument(
   const chipH = fontSize + padY * 2
   const chipX = x + size + 9
   const chipY = y - chipH / 2
+  context.save()
+  context.shadowColor = 'rgba(4, 8, 12, 0.55)'
+  context.shadowBlur = 12
+  context.shadowOffsetY = 2
   context.beginPath()
   if (typeof context.roundRect === 'function') context.roundRect(chipX, chipY, chipW, chipH, 7)
   else context.rect(chipX, chipY, chipW, chipH)
   context.fillStyle = 'rgba(13, 19, 28, 0.94)'
   context.fill()
+  context.restore()
   context.strokeStyle = color
   context.globalAlpha = 0.55
   context.lineWidth = 1
