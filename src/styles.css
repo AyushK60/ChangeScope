@@ -14,7 +14,7 @@
 
   --ink: #1d1a15;
   --ink-2: #5c5345;
-  --ink-3: #8c8270;
+  --ink-3: #6e6555;
 
   --rule: rgba(29, 26, 21, 0.14);
   --rule-strong: rgba(29, 26, 21, 0.4);
@@ -253,7 +253,7 @@ button {
 
 .brand-sub {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -556,7 +556,7 @@ button {
   border-bottom: 1px solid var(--ink);
   background: var(--paper-deep);
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink-2);
@@ -575,7 +575,7 @@ button {
 .field-label {
   display: block;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -761,7 +761,7 @@ button {
 .landing-recents-label {
   display: block;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -937,6 +937,14 @@ button {
   animation: plate-sweep 22s linear infinite;
 }
 
+.illu-orbit {
+  animation: plate-sweep 32s linear infinite reverse;
+}
+
+.illu-bead {
+  pointer-events: none;
+}
+
 .illu-node {
   animation: plate-rise 0.8s var(--ease-out) both;
 }
@@ -951,7 +959,7 @@ button {
 
 .illu-label {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.1em;
   fill: var(--ink-2);
 }
@@ -963,28 +971,28 @@ button {
 
 .illu-callout {
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 7.5px;
   letter-spacing: 0.2em;
   fill: var(--vermilion-deep);
 }
 
 .illu-dim {
   font-family: var(--mono);
-  font-size: 6.5px;
+  font-size: 7.5px;
   letter-spacing: 0.22em;
   fill: var(--ink-3);
 }
 
 .illu-plate-id {
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 7.5px;
   letter-spacing: 0.2em;
   fill: var(--ink-3);
 }
 
 .illu-plate-meta {
   font-family: var(--mono);
-  font-size: 6px;
+  font-size: 7.5px;
   letter-spacing: 0.16em;
   fill: var(--ink-3);
 }
@@ -994,7 +1002,7 @@ button {
   border-top: 1px solid var(--rule);
   padding: 9px 2px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   line-height: 1.6;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1089,7 +1097,7 @@ button {
 
 .ticker-item i {
   font-style: normal;
-  font-size: 8px;
+  font-size: 8.5px;
   color: var(--vermilion);
 }
 
@@ -1452,7 +1460,7 @@ button {
 
 .landing-footer-meta {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.18em;
   color: var(--ink-3);
   white-space: nowrap;
@@ -1916,7 +1924,7 @@ button {
 
 .readout-kicker {
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--vermilion-deep);
@@ -1932,10 +1940,19 @@ button {
 
 .readout-meta {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-3);
+}
+
+.readout-scale {
+  margin-top: 2px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--vermilion-deep);
 }
 
 .canvas-direction {
@@ -1989,7 +2006,7 @@ button {
   border: 1px dashed var(--rule-strong);
   background: rgba(244, 239, 228, 0.9);
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   line-height: 1.55;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2085,7 +2102,7 @@ button {
   gap: 7px;
   margin-top: 5px;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2203,7 +2220,7 @@ button {
   padding: 0 6px;
   border: 1px dashed var(--vermilion);
   color: var(--vermilion-deep);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   background: rgba(200, 69, 29, 0.04);
@@ -2216,7 +2233,7 @@ button {
 .legend-section-title {
   margin-bottom: 5px;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2287,7 +2304,7 @@ button {
 
 .legend-technical {
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   line-height: 1.45;
   color: var(--ink-3);
   white-space: normal;
@@ -2298,7 +2315,7 @@ button {
   padding-top: 8px;
   border-top: 1px dashed var(--rule);
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   line-height: 1.65;
   color: var(--ink-3);
 }
@@ -2316,7 +2333,7 @@ button {
 }
 
 .legend-title {
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.2em;
 }
 
@@ -2349,7 +2366,7 @@ button {
   background: var(--ink);
   color: var(--paper-bright);
   font-family: var(--mono);
-  font-size: 7px;
+  font-size: 7.5px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
@@ -2380,7 +2397,7 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2392,7 +2409,7 @@ button {
 .card-stamp {
   margin: 2px 0 0;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2463,7 +2480,7 @@ button {
 .card-fineprint {
   margin: 7px 0 0;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   line-height: 1.6;
   color: var(--ink-3);
 }
@@ -2524,7 +2541,7 @@ button {
   flex-basis: 100%;
   padding-left: 21px;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2536,7 +2553,7 @@ button {
   gap: 8px;
   flex: none;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2616,7 +2633,7 @@ button {
 
 .meta-list dt {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -2678,7 +2695,7 @@ button {
   display: block;
   margin-top: 5px;
   font-family: var(--mono);
-  font-size: 7.5px;
+  font-size: 8.5px;
   line-height: 1.5;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -2751,7 +2768,7 @@ button {
 .list-count {
   flex: none;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -2804,7 +2821,7 @@ button {
   border: 1px solid var(--rule-strong);
   border-radius: 50%;
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   color: var(--ink-3);
 }
 
@@ -2835,7 +2852,7 @@ button {
 
 .cycle-sep {
   font-family: var(--mono);
-  font-size: 8px;
+  font-size: 8.5px;
   color: var(--ink-3);
 }
 
@@ -2969,7 +2986,7 @@ button {
 .status-strip .fineprint {
   margin: 0;
   min-width: 0;
-  font-size: 8px;
+  font-size: 8.5px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -3249,7 +3266,7 @@ button {
   }
 
   .landing-nav-action {
-    font-size: 8px;
+    font-size: 8.5px;
     letter-spacing: 0.12em;
   }
 
@@ -3292,7 +3309,7 @@ button {
   }
 
   .hero-console-bar {
-    font-size: 7px;
+    font-size: 7.5px;
   }
 
   .console-scale {
@@ -3368,7 +3385,7 @@ button {
 
   .nav-actions .ghost-button {
     padding: 7px 9px;
-    font-size: 8px;
+    font-size: 8.5px;
   }
 
   .graph-hero {
@@ -3382,7 +3399,7 @@ button {
 
   .graph-watermark {
     max-width: 76%;
-    font-size: 7px;
+    font-size: 7.5px;
   }
 
   .readout-title {
@@ -3390,7 +3407,7 @@ button {
   }
 
   .readout-meta {
-    font-size: 7px;
+    font-size: 7.5px;
   }
 
   .details-header {
@@ -3432,5 +3449,9 @@ button {
 
   .ticker-track {
     animation: none;
+  }
+
+  .illu-bead {
+    display: none;
   }
 }

@@ -357,12 +357,33 @@ export function Landing({ onExplore, analysis }: LandingProps) {
               )
             })}
 
+            {/* A bead travels each highlighted import, tail to head: the plate
+                is a live instrument, not a still diagram. Decorative only. */}
+            <g aria-hidden>
+              {EDGES.map(([from, to], i) => {
+                if (from !== 'core' && to !== 'core') return null
+                const a = NODES.find((n) => n.id === from)!
+                const b = NODES.find((n) => n.id === to)!
+                return (
+                  <circle key={`bead-${from}-${to}`} className="illu-bead" r="1.9" fill="#C8451D" fillOpacity="0.9">
+                    <animateMotion
+                      dur={`${3.8 + (i % 3) * 0.55}s`}
+                      begin={`${(i % 4) * 0.75}s`}
+                      repeatCount="indefinite"
+                      path={`M${a.x} ${a.y} L${b.x} ${b.y}`}
+                    />
+                  </circle>
+                )
+              })}
+            </g>
+
             {NODES.map((node, i) => (
               <g key={node.id} className="illu-node" style={{ animationDelay: `${i * 0.18}s` }}>
                 {node.selected && (
                   <>
                     <circle cx={node.x} cy={node.y} r={node.r + 7} fill="none" stroke="#C8451D" strokeOpacity="0.85" strokeWidth="1.3" />
                     <circle
+                      className="illu-orbit"
                       cx={node.x}
                       cy={node.y}
                       r={node.r + 15}
@@ -371,6 +392,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                       strokeOpacity="0.3"
                       strokeWidth="1"
                       strokeDasharray="2 5"
+                      style={{ transformOrigin: `${node.x}px ${node.y}px` }}
                     />
                     <g stroke="#C8451D" strokeOpacity="0.55" strokeWidth="1">
                       <line x1={node.x - node.r - 22} y1={node.y} x2={node.x - node.r - 7} y2={node.y} />
@@ -409,7 +431,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
             </text>
           </svg>
           <figcaption className="illu-caption">
-            Fig. 1 — a repository as ground. Areas hold files; arrows run from importer to imported.
+            A repository as ground. Areas hold files; arrows run from importer to imported.
           </figcaption>
         </figure>
       </section>

@@ -23,7 +23,7 @@ export const PALETTE = {
   borderStrong: 'rgba(29, 26, 21, 0.32)',
   text1: '#1D1A15',
   text2: '#5C5345',
-  text3: '#8C8270',
+  text3: '#6E6555',
   accent: '#C8451D', // vermilion — impact, selection, critical marks
   blueprint: '#1F4E79', // dependency / usage
   ink: '#1D1A15',
