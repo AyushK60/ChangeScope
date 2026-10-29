@@ -44,8 +44,9 @@ still apply. Only the visual language changed.
 - **Verification baseline at this amendment**: typecheck PASS, lint PASS, 225/225 tests PASS
   (19 files), build PASS; browser-verified 2026-10-29 at 1440/900/390 with cached
   `AXIOS/AXIOS @ 9D11464A75`, plus an earlier real `lukeed/clsx` GitHub ingest. The aggregate
-  density tier is unit-tested only: the unauth GitHub quota was exhausted before a real
-  >130-module ingest could run.
+  density *rendering* was exercised by temporarily lowering its threshold on cached axios
+  (change reverted, not committed); a real >130-module ingest remains unverified because the
+  unauth GitHub quota was exhausted.
 
 ## Visual Excellence Pass additions (Scientific Observatory) — v0.5 (historical palette)
 
