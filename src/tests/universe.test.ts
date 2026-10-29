@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildGraphIndex } from '../graph/graphUtils'
 import { SYNTHETIC_GRAPH } from '../fixtures/syntheticRepo'
-import { buildUniverse, presentUniverse, classifyUniverseEdgeRole } from '../graph/universe'
+import { buildUniverse, overviewDensity, overviewModuleScale, presentUniverse, classifyUniverseEdgeRole } from '../graph/universe'
 
 const index = buildGraphIndex(SYNTHETIC_GRAPH)
 const universe = buildUniverse(SYNTHETIC_GRAPH, index)
@@ -157,6 +157,33 @@ describe('presentUniverse — module focus', () => {
     const module = universe.nodes.find((n) => n.id === CACHE)
     expect(target.camera.x).toBeCloseTo((module as { nx: number }).nx, 5)
     expect(target.camera.ratio).toBe(0.5)
+  })
+})
+
+describe('overviewDensity', () => {
+  it('keeps the readable demo fully inked', () => {
+    const policy = overviewDensity(28, 41, 8)
+    expect(policy.mode).toBe('full')
+    expect(policy.crossGroupHairlines).toBe(true)
+    expect(policy.hairlineGroupLimit).toBe(Number.POSITIVE_INFINITY)
+  })
+
+  it('reduces a dense survey to small-area hairlines and aggregate trunks', () => {
+    const policy = overviewDensity(57, 86, 40)
+    expect(policy.mode).toBe('selective')
+    expect(policy.crossGroupHairlines).toBe(false)
+    expect(policy.hairlineGroupLimit).toBe(12)
+  })
+
+  it('falls back to trunks only when the plate is genuinely large', () => {
+    expect(overviewDensity(160, 240, 80).mode).toBe('aggregate')
+    expect(overviewDensity(160, 240, 80).crossGroupHairlines).toBe(false)
+  })
+
+  it('uses finer module ink as an area grows', () => {
+    expect(overviewModuleScale(6)).toBe(0.92)
+    expect(overviewModuleScale(40)).toBeLessThan(overviewModuleScale(12))
+    expect(overviewModuleScale(160)).toBe(0.6)
   })
 })
 

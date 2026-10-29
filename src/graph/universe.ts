@@ -219,8 +219,45 @@ const CAMERA = {
   focus: 0.5,
 }
 
-/** Above this many imports the overview stops drawing individual hairlines. */
-const OVERVIEW_MODULE_EDGE_LIMIT = 1500
+export type OverviewDensityMode = 'full' | 'selective' | 'aggregate'
+
+export interface OverviewDensityPolicy {
+  mode: OverviewDensityMode
+  /** Groups at or below this member count keep their internal hairlines. */
+  hairlineGroupLimit: number
+  /** Whether imports between two areas are drawn as individual hairlines. */
+  crossGroupHairlines: boolean
+}
+
+/**
+ * How much individual ink the overview can carry before it turns into a mat.
+ *
+ * A readable survey keeps every import. A larger one hides cross-area
+ * hairlines (the aggregate trunks already carry that direction and count) and
+ * keeps internal hairlines only in areas small enough to read. A very large one
+ * falls back to trunks and dots alone. The renderer states which scale is in
+ * use, so the missing lines are a declared reduction, never a silent one.
+ */
+export function overviewDensity(
+  moduleCount: number,
+  importCount: number,
+  largestGroup: number,
+): OverviewDensityPolicy {
+  const dense = moduleCount > 64 || importCount > 100 || largestGroup > 16
+  if (!dense) {
+    return { mode: 'full', hairlineGroupLimit: Number.POSITIVE_INFINITY, crossGroupHairlines: true }
+  }
+  const aggregateOnly = moduleCount > 130 || importCount > 260 || largestGroup > 56
+  if (aggregateOnly) {
+    return { mode: 'aggregate', hairlineGroupLimit: 0, crossGroupHairlines: false }
+  }
+  return { mode: 'selective', hairlineGroupLimit: 12, crossGroupHairlines: false }
+}
+
+/** Dense areas use finer ink so their files do not fuse into one blob. */
+export function overviewModuleScale(memberCount: number): number {
+  return Math.max(0.6, 0.92 - Math.max(0, memberCount - 10) * 0.006)
+}
 
 /**
  * Derive the target presentation for a semantic view. Stateless: the renderer
@@ -277,11 +314,23 @@ export function presentUniverse(
   if (view.kind === 'overview') {
     // The archipelago: hubs + member constellations. Group labels are drawn by
     // the renderer's cartographic layer, so Sigma labels stay empty here.
+    let largestGroup = 1
+    for (const group of index.groupById.values()) {
+      largestGroup = Math.max(largestGroup, group.nodeIds.length)
+    }
+    const density = overviewDensity(moduleIds.length, index.edgeById.size, largestGroup)
     for (const id of groupIds) {
       put(id, { visible: true, size: (byId.get(id)?.baseSize ?? 12) * 1.08, label: '', fit: true })
     }
     for (const id of moduleIds) {
-      put(id, { visible: true, dimmed: false, size: (byId.get(id)?.baseSize ?? 6) * 0.92, label: '', fit: true })
+      const memberCount = index.groupById.get(byId.get(id)?.groupKey ?? '')?.nodeIds.length ?? 0
+      put(id, {
+        visible: true,
+        dimmed: false,
+        size: (byId.get(id)?.baseSize ?? 6) * overviewModuleScale(memberCount),
+        label: '',
+        fit: true,
+      })
     }
 
     for (const edge of universe.edges) {
@@ -292,16 +341,23 @@ export function presentUniverse(
           role: 'cross-group',
           dimmed: false,
         })
-      } else if (index.edgeById.size <= OVERVIEW_MODULE_EDGE_LIMIT) {
-        // Individual imports as faint hairlines when the graph is readable.
-        const sameGroup = index.nodeById.get(edge.source)?.groupId === index.nodeById.get(edge.target)?.groupId
-        setEdge(edge.id, {
-          visible: true,
-          size: 0.55,
-          role: sameGroup ? 'default' : 'cross-group',
-          dimmed: false,
-        })
+        continue
       }
+      const sourceGroup = index.nodeById.get(edge.source)?.groupId
+      const targetGroup = index.nodeById.get(edge.target)?.groupId
+      const sameGroup = sourceGroup != null && sourceGroup === targetGroup
+      const memberCount = sourceGroup ? (index.groupById.get(sourceGroup)?.nodeIds.length ?? 0) : 0
+      const keep =
+        density.mode === 'full' ||
+        (sameGroup && memberCount <= density.hairlineGroupLimit) ||
+        (!sameGroup && density.crossGroupHairlines)
+      if (!keep) continue
+      setEdge(edge.id, {
+        visible: true,
+        size: 0.55,
+        role: sameGroup ? 'default' : 'cross-group',
+        dimmed: false,
+      })
     }
     return { camera: CAMERA.overview, nodes, edges }
   }

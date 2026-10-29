@@ -16,13 +16,13 @@
  * - vermilion is reserved for impact + selection, blueprint blue for usage.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Graph from 'graphology'
 import Sigma from 'sigma'
 import type { RepositoryGraph } from '../graph/types'
 import type { GraphIndex } from '../graph/graphUtils'
 import { hoverInfoFor } from '../graph/viewModel'
-import { buildUniverse, presentUniverse } from '../graph/universe'
+import { buildUniverse, overviewDensity, presentUniverse } from '../graph/universe'
 import type { UniverseBuild, UniversePresentation } from '../graph/universe'
 import type { LegendHighlight } from '../graph/legend'
 import { fitCamera } from '../graph/cameraFit'
@@ -110,11 +110,124 @@ export function GraphView({
   const hoveredIdRef = useRef<string | null>(null)
   const overlayTickRef = useRef<(() => void) | null>(null)
   const focusRingsRef = useRef<FocusRings | null>(null)
+  /** Screen radius of each visible area plate, filled by the cartography pass. */
+  const groupRadiusRef = useRef<Map<string, number>>(new Map())
 
   const mouseRef = useRef({ x: 0, y: 0 })
+  const tooltipRef = useRef<HTMLDivElement | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
+  /** Screen-space leader from a hovered hub to its annotation. Drawn on the
+   *  cartography layer so label plates cover it instead of being struck by it. */
+  const hoverLeaderRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
   const hoverInfo = useMemo(() => (hoveredId ? hoverInfoFor(index, hoveredId) : null), [index, hoveredId])
+  const density = useMemo(
+    () => overviewDensity(graph.nodes.length, graph.edges.length, Math.max(0, ...graph.groups.map((g) => g.nodeIds.length))),
+    [graph],
+  )
+
+  /**
+   * Place the hover annotation beside its node in the quadrant with the fewest
+   * neighbours under it, then clamp to the plate. The old fixed `+18/+16`
+   * offset always covered whatever happened to sit to the lower-right, which is
+   * exactly where most imported modules are drawn.
+   */
+  useLayoutEffect(() => {
+    const tooltip = tooltipRef.current
+    const sigma = sigmaRef.current
+    const container = containerRef.current
+    const presentation = presentationRef.current
+    const universe = universeRef.current
+    if (!hoveredId) {
+      hoverLeaderRef.current = null
+      return
+    }
+    if (!tooltip || !sigma || !container || !presentation || !universe) return
+    const display = sigma.getNodeDisplayData(hoveredId)
+    if (!display) return
+    const anchor = sigma.framedGraphToViewport({ x: display.x, y: display.y })
+    const width = container.clientWidth
+    const height = container.clientHeight
+    const w = tooltip.offsetWidth
+    const h = tooltip.offsetHeight
+    if (w === 0 || h === 0) return
+    const margin = 8
+    const gap = Math.max(6, display.size ?? 6) + 14
+    const isHub = universe.nodes.find((node) => node.id === hoveredId)?.kind === 'group'
+    const ring = isHub ? groupRadiusRef.current.get(hoveredId) : undefined
+    // A hub sits inside its own survey ring; place its annotation outside that
+    // territory, where there are no member files to cover. File nodes use a
+    // close offset and let the overlap score choose the quadrant.
+    const reach = isHub && ring ? ring + 14 : gap
+    // Wide plates reserve the right-hand marginalia rail for the legend and the
+    // selection card; an annotation under that rail would be unreadable.
+    const rightEdge = width >= NARROW_BREAKPOINT ? width - 296 : width - margin
+    const maxX = Math.max(margin, rightEdge - w)
+    const maxY = Math.max(margin, height - h - margin)
+    const clampX = (x: number) => Math.min(Math.max(margin, x), maxX)
+    const clampY = (y: number) => Math.min(Math.max(margin, y), maxY)
+    const candidates = [
+      { x: anchor.x + reach, y: anchor.y - h / 2 },
+      { x: anchor.x - reach - w, y: anchor.y - h / 2 },
+      { x: anchor.x - w / 2, y: anchor.y - reach - h },
+      { x: anchor.x - w / 2, y: anchor.y + reach },
+      { x: anchor.x + reach, y: anchor.y - reach - h },
+      { x: anchor.x - reach - w, y: anchor.y - reach - h },
+      { x: anchor.x + reach, y: anchor.y + reach },
+      { x: anchor.x - reach - w, y: anchor.y + reach },
+    ]
+    let best = { x: clampX(candidates[0].x), y: clampY(candidates[0].y), score: Number.POSITIVE_INFINITY }
+    // The plate readout is an opaque overlay; do not park the annotation on it.
+    const uiRects = [{ x: 14, y: 12, w: 286, h: 96 }]
+    for (const candidate of candidates) {
+      const x = clampX(candidate.x)
+      const y = clampY(candidate.y)
+      // Moving away from the chosen side costs a little; covering a neighbour
+      // costs a lot, so the annotation prefers empty paper over a tidy offset.
+      let score = (Math.abs(x - candidate.x) + Math.abs(y - candidate.y)) * 3
+      for (const rect of uiRects) {
+        const overlap =
+          Math.max(0, Math.min(x + w, rect.x + rect.w) - Math.max(x, rect.x)) *
+          Math.max(0, Math.min(y + h, rect.y + rect.h) - Math.max(y, rect.y))
+        score += overlap * 0.4
+      }
+      for (const node of universe.nodes) {
+        if (node.id === hoveredId) continue
+        if (!presentation.nodes.get(node.id)?.visible) continue
+        const other = sigma.getNodeDisplayData(node.id)
+        if (!other) continue
+        const p = sigma.framedGraphToViewport({ x: other.x, y: other.y })
+        const radius = Math.max(4, (other.size ?? 4) * 0.75) + 7
+        const dx = Math.max(x - p.x, 0, p.x - (x + w))
+        const dy = Math.max(y - p.y, 0, p.y - (y + h))
+        const clearance = Math.hypot(dx, dy)
+        if (clearance < radius) score += 120 + (radius - clearance) * 40
+      }
+      if (score < best.score) best = { x, y, score }
+    }
+    setTooltipPos((previous) =>
+      previous.x === best.x && previous.y === best.y ? previous : { x: best.x, y: best.y },
+    )
+    // A hub's annotation has to leave the survey ring, so it can land well away
+    // from the station it describes. Draftsmen solve that with a leader line:
+    // a thin rule from the node to the note, so the association is explicit.
+    const nearestX = Math.min(Math.max(anchor.x, best.x), best.x + w)
+    const nearestY = Math.min(Math.max(anchor.y, best.y), best.y + h)
+    const distance = Math.hypot(nearestX - anchor.x, nearestY - anchor.y)
+    const rim = Math.max(5, display.size ?? 5)
+    if (isHub && distance > rim + 22) {
+      const ux = (nearestX - anchor.x) / distance
+      const uy = (nearestY - anchor.y) / distance
+      hoverLeaderRef.current = {
+        x1: anchor.x + ux * (rim + 3),
+        y1: anchor.y + uy * (rim + 3),
+        x2: nearestX - ux * 3,
+        y2: nearestY - uy * 3,
+      }
+    } else {
+      hoverLeaderRef.current = null
+    }
+  }, [hoveredId])
 
   /** Viewport-space projector for normalized coordinates under a hypothetical camera. */
   const project = useCallback(
@@ -378,6 +491,7 @@ export function GraphView({
       maxCameraRatio: 6,
       defaultEdgeType: 'line',
       defaultDrawNodeHover: drawHoverInstrument as never,
+      defaultDrawNodeLabel: drawPlatedNodeLabel as never,
     })
     sigmaRef.current = sigma
 
@@ -435,11 +549,21 @@ export function GraphView({
       pointerEvents: 'none',
       width: '100%',
       height: '100%',
-      zIndex: '2',
     } satisfies Partial<CSSStyleDeclaration>)
 
     container.insertBefore(hull, container.firstChild)
-    container.appendChild(overlay)
+    // Sigma paints edges, nodes and labels on separate stacked canvases. The
+    // cartography layer must sit above the edges/nodes (rings, spokes and flow
+    // marks describe them) but BELOW the labels canvas, so no drawn line can
+    // ever strike through a file name. Hover rings move under the labels for
+    // the same reason; the mouse layer stays on top for picking.
+    const labelsLayer = container.querySelector('.sigma-labels')
+    const hoversLayer = container.querySelector('.sigma-hovers')
+    const hoverNodesLayer = container.querySelector('.sigma-hoverNodes')
+    if (labelsLayer) container.insertBefore(overlay, labelsLayer)
+    else container.appendChild(overlay)
+    if (labelsLayer && hoversLayer) container.insertBefore(hoversLayer, labelsLayer)
+    if (labelsLayer && hoverNodesLayer) container.insertBefore(hoverNodesLayer, labelsLayer)
     hullCanvasRef.current = hull
     overlayCanvasRef.current = overlay
 
@@ -649,7 +773,30 @@ export function GraphView({
       const width = container.clientWidth
       const height = container.clientHeight
       ctx.clearRect(0, 0, width, height)
+      groupRadiusRef.current.clear()
       const viewNow = viewRef.current
+
+      // Leader rule from a hovered hub to its DOM annotation. Drawn first, so
+      // survey rings, hub marks and every label plate sit on top of it: an
+      // annotation rule must never strike through type.
+      const leader = hoverLeaderRef.current
+      if (leader) {
+        ctx.save()
+        ctx.strokeStyle = PALETTE.text2
+        ctx.globalAlpha = 0.8
+        ctx.lineWidth = 1.1
+        ctx.setLineDash([2.5, 3.5])
+        ctx.beginPath()
+        ctx.moveTo(leader.x1, leader.y1)
+        ctx.lineTo(leader.x2, leader.y2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.fillStyle = PALETTE.text2
+        ctx.beginPath()
+        ctx.arc(leader.x2, leader.y2, 2.1, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.restore()
+      }
 
       const groupPositions = new Map<string, ScreenPoint & { color: string }>()
       for (const node of universeNow.nodes) {
@@ -723,6 +870,7 @@ export function GraphView({
         const radius = isGroupView
           ? Math.max(hub.size + 24, maxRadius(hub, members) + 26)
           : Math.max(hub.size + 16, meanRadius(hub, members) + 10)
+        groupRadiusRef.current.set(groupId, radius)
         dashedCircle(ctx, hub.x, hub.y, radius, hub.color, present.dimmed ? 0.18 : 0.42, [2, 6])
         // Survey ticks (alternating long/short) around the plate.
         ctx.strokeStyle = hub.color
@@ -738,8 +886,10 @@ export function GraphView({
           ctx.stroke()
         }
         ctx.globalAlpha = 1
-        // Spokes: the area physically contains its members.
-        if (members.length > 0 && !present.dimmed) {
+        // Spokes: the area physically contains its members. Beyond roughly
+        // thirty files the spokes become a grey mat rather than a containment
+        // cue, so dense overview territories rely on the survey ring alone.
+        if (members.length > 0 && !present.dimmed && (isGroupView || members.length <= 32)) {
           ctx.setLineDash([1, 4])
           ctx.strokeStyle = hub.color
           ctx.globalAlpha = 0.12
@@ -754,26 +904,50 @@ export function GraphView({
           ctx.globalAlpha = 1
         }
 
-        // The hub is a surveyed station, not another dot: paper disc, inked
-        // rim in the area's colour, a small solid centre, and a crosshair.
+        // The hub is a surveyed station, not another dot: a paper disc, an
+        // inked rim and inner survey ring in the area colour, a solid centre
+        // seated in a paper gap, and four cardinal station ticks outside the
+        // rim. The old full crosshair read as a stray plus through the disc.
         const disc = hub.size + (viewNow.kind === 'group' ? 6 : 2.5)
+        const dim = present.dimmed ? 0.4 : 1
         ctx.beginPath()
         ctx.arc(hub.x, hub.y, disc, 0, Math.PI * 2)
         ctx.fillStyle = PALETTE.paper
-        ctx.globalAlpha = 0.94
+        ctx.globalAlpha = 0.94 * dim
         ctx.fill()
-        ctx.globalAlpha = 0.95
+        ctx.globalAlpha = 0.95 * dim
         ctx.strokeStyle = hub.color
         ctx.lineWidth = 1.6
         ctx.stroke()
         ctx.beginPath()
-        ctx.arc(hub.x, hub.y, Math.max(3.2, hub.size * 0.3), 0, Math.PI * 2)
-        ctx.fillStyle = hub.color
+        ctx.arc(hub.x, hub.y, disc * 0.62, 0, Math.PI * 2)
+        ctx.globalAlpha = 0.34 * dim
+        ctx.lineWidth = 1
+        ctx.stroke()
+        const core = Math.max(3.1, hub.size * 0.26)
+        ctx.beginPath()
+        ctx.arc(hub.x, hub.y, core + 2.2, 0, Math.PI * 2)
+        ctx.fillStyle = PALETTE.paper
+        ctx.globalAlpha = 0.96 * dim
         ctx.fill()
+        ctx.beginPath()
+        ctx.arc(hub.x, hub.y, core, 0, Math.PI * 2)
+        ctx.fillStyle = hub.color
+        ctx.globalAlpha = dim
+        ctx.fill()
+        ctx.strokeStyle = hub.color
+        ctx.lineWidth = 1.3
+        ctx.globalAlpha = 0.82 * dim
+        for (let i = 0; i < 4; i += 1) {
+          const angle = (i / 4) * Math.PI * 2
+          ctx.beginPath()
+          ctx.moveTo(hub.x + Math.cos(angle) * (disc + 3), hub.y + Math.sin(angle) * (disc + 3))
+          ctx.lineTo(hub.x + Math.cos(angle) * (disc + 9), hub.y + Math.sin(angle) * (disc + 9))
+          ctx.stroke()
+        }
         ctx.globalAlpha = 1
-        crosshair(ctx, hub.x, hub.y, Math.max(8, hub.size + 3), PALETTE.ink)
 
-        if (present.label === '' && !present.dimmed) {
+        if (present.label === '' && !present.dimmed && groupId !== hoveredIdRef.current) {
           const rawLabel = group?.label ?? groupId
           const leafLabel = rawLabel.split('/').map((part) => part.trim()).filter(Boolean).pop() ?? rawLabel
           // On a phone the full path is wider than the space between areas;
@@ -1148,10 +1322,6 @@ export function GraphView({
         const px = event.clientX - liveRect.left
         const py = event.clientY - liveRect.top
         mouseRef.current = { x: px, y: py }
-        setTooltipPos({
-          x: Math.min(px + 18, Math.max(0, liveRect.width - 370)),
-          y: Math.min(py + 16, Math.max(0, liveRect.height - 170)),
-        })
         const id = nodeAtPx(px, py)
         if (id !== hoveredIdRef.current) {
           hoveredIdRef.current = id
@@ -1430,15 +1600,7 @@ export function GraphView({
 
   const trackMouse = (event: React.MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
-    const x = event.clientX - rect.left
-    const y = event.clientY - rect.top
-    mouseRef.current = { x, y }
-    // Keep the position current even before the renderer reports enterNode:
-    // the first hover must never paint the annotation at the pane's origin.
-    setTooltipPos({
-      x: Math.min(x + 18, Math.max(0, rect.width - 370)),
-      y: Math.min(y + 16, Math.max(0, rect.height - 170)),
-    })
+    mouseRef.current = { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
   const zoom = (direction: 1 | -1) => {
@@ -1528,7 +1690,12 @@ export function GraphView({
       </div>
 
       {hoveredId && hoverInfo && (
-        <div className="graph-tooltip" data-testid="graph-tooltip" style={{ left: tooltipPos.x, top: tooltipPos.y }}>
+        <div
+          ref={tooltipRef}
+          className="graph-tooltip"
+          data-testid="graph-tooltip"
+          style={{ left: tooltipPos.x, top: tooltipPos.y }}
+        >
           <div className="tooltip-title">{hoverInfo.label}</div>
           <div className="tooltip-path">{hoverInfo.path}</div>
           <div className="tooltip-detail">{hoverInfo.detail}</div>
@@ -1554,6 +1721,13 @@ export function GraphView({
         <span className="readout-meta">
           {plateMeta}
         </span>
+        {view.kind === 'overview' && density.mode !== 'full' && (
+          <span className="readout-scale" data-testid="overview-density">
+            {density.mode === 'aggregate'
+              ? 'FULL AGGREGATE · TRUNKS ONLY'
+              : 'DENSE SCALE · HAIRLINES AGGREGATED'}
+          </span>
+        )}
       </div>
 
       <div className="canvas-direction" aria-hidden>
@@ -1579,6 +1753,58 @@ export function GraphView({
 }
 
 type ViewModelEdgeRole = Parameters<typeof edgeColor>[0]
+
+interface LabelDrawData {
+  label?: string | null
+  x: number
+  y: number
+  size: number
+}
+
+interface LabelDrawSettings {
+  labelSize: number
+  labelFont: string
+  labelWeight: string | number
+  labelColor: { color?: string; attribute?: string }
+}
+
+/**
+ * Sigma's stock label paints straight onto the sheet, so an import hairline or
+ * a survey spoke running behind the name reads as a strikethrough. A draughtsman
+ * puts a paper patch under an annotation: fill a small vellum plate, then set
+ * the type. Positions and metrics deliberately mirror Sigma's default.
+ */
+function drawPlatedNodeLabel(
+  context: CanvasRenderingContext2D,
+  data: LabelDrawData,
+  settings: LabelDrawSettings,
+) {
+  const label = data.label
+  if (!label) return
+  const size = settings.labelSize
+  context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`
+  context.textAlign = 'left'
+  context.textBaseline = 'alphabetic'
+  const x = data.x + data.size + 3
+  const y = data.y + size / 3
+  const width = context.measureText(label).width
+  const padX = 3
+  const top = y - size * 0.82
+  fillLabelPlate(context, x - padX, top, width + padX * 2, size * 1.16)
+  const color = settings.labelColor.color ?? PALETTE.label
+  context.fillStyle = color
+  context.fillText(label, x, y)
+}
+
+function fillLabelPlate(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  context.globalAlpha = 0.92
+  context.fillStyle = PALETTE.paper
+  context.beginPath()
+  if (typeof context.roundRect === 'function') context.roundRect(x, y, w, h, 2)
+  else context.rect(x, y, w, h)
+  context.fill()
+  context.globalAlpha = 1
+}
 
 /**
  * Draughtsman's hover treatment: a survey ring around the node. Text lives in
