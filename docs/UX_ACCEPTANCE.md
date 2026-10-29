@@ -10,9 +10,10 @@ still apply. Only the visual language changed.
 - **Direction**: a technical survey sheet on warm paper — cartography, not a dark instrument
   panel. Dark navy/cyan glass, glow accents and neon gradients are explicitly rejected.
 - **Palette** (`src/theme.ts`, CSS variables in `src/styles.css`): vellum `#F4EFE4`, raised
-  sheet `#FBF7EE`, ink `#1D1A15` with `#5C5345` / `#8C8270` secondaries; **vermilion `#C8451D`
-  is reserved for impact and selection**, **blueprint `#1F4E79` marks usage/outgoing imports**.
-  Group hues still derive from graph data (golden-angle, muted for ink on paper).
+  sheet `#FBF7EE`, ink `#1D1A15` with `#5C5345` / `#6E6555` secondaries (tertiary ink ≥ 5:1 on
+  vellum); **vermilion `#C8451D` is reserved for impact and selection**, **blueprint `#1F4E79`
+  marks usage/outgoing imports**. Group hues still derive from graph data (golden-angle, muted
+  for ink on paper).
 - **Typography**: editorial serif display for headings, monospace only for instrumentation
   (paths, revisions, counts, plate labels, micro-headers). Body copy is sans.
 - **Landing**: a survey sheet — masthead and issue line, large serif hero, drafted SVG plate
@@ -25,13 +26,26 @@ still apply. Only the visual language changed.
 - **Graph language**: group hubs with drafted rings + tick marks, member modules as ink dots,
   hairline import rules with arrowheads. Hover spotlights the group's members and touching
   edges and reveals labels only inside the spotlight. Area plate stack sits under each hub.
+- **Legibility additions (2026-10-29 refinement)**: every node name sits on a vellum plate, and
+  the cartography/hover canvases are ordered beneath Sigma's label canvas, so no edge, ring or
+  spoke strikes through type. Hover annotation is placed by measured overlap in eight directions
+  rather than a fixed offset; a hovered hub is annotated outside its survey ring and tied to it
+  by a dashed leader drawn under labels. Dense overviews declare a tiered reduction
+  (`full` / `selective` / `aggregate`) in the readout: cross-area hairlines drop first, then
+  internal hairlines in areas above twelve files, with finer module ink. Hub glyph is a
+  surveyed station (paper disc, inner ring, seated core, four cardinal ticks), not a crosshair.
+- **Landing motion**: the survey plate is continuously alive — beads travel the three
+  core-related imports and the candidate ring orbits; both stop/hide under reduced motion. The
+  caption keeps its sentence without a figure number.
 - **Camera**: custom Sigma bbox is set to the universe frame so fits are identical across
   visits; wide `{26,300,22,92}`, narrow `{14,14,14,140}`, phone `{14,56,14,140}` reserves.
 - **Semantic zoom**: wheel/pinch only (capture-phase listeners), gated to gestures within the
   last 1.2 s; zoom buttons change camera ratio without changing semantic level.
-- **Verification baseline at this amendment**: typecheck PASS, lint PASS, 221/221 tests PASS
-  (19 files), build PASS; browser-verified at 1440 and 390 including a real `lukeed/clsx`
-  GitHub ingest.
+- **Verification baseline at this amendment**: typecheck PASS, lint PASS, 225/225 tests PASS
+  (19 files), build PASS; browser-verified 2026-10-29 at 1440/900/390 with cached
+  `AXIOS/AXIOS @ 9D11464A75`, plus an earlier real `lukeed/clsx` GitHub ingest. The aggregate
+  density tier is unit-tested only: the unauth GitHub quota was exhausted before a real
+  >130-module ingest could run.
 
 ## Visual Excellence Pass additions (Scientific Observatory) — v0.5 (historical palette)
 

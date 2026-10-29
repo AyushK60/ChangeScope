@@ -10,8 +10,8 @@
 
 - **Surface**: warm vellum paper `#F4EFE4`; raised sheets `#FBF7EE` / `#FFFDF8`. No vignette,
   no glass, no translucency stack. The graph canvas is exactly `#f4efe4`.
-- **Inks**: primary `#1D1A15`, secondary `#5C5345`, tertiary `#8C8270`; hairlines are
-  `rgba(29,26,21,0.14)` (rule) and `rgba(29,26,21,0.32)` (strong rule).
+- **Inks**: primary `#1D1A15`, secondary `#5C5345`, tertiary `#6E6555` (≥ 5:1 on vellum);
+  hairlines are `rgba(29,26,21,0.14)` (rule) and `rgba(29,26,21,0.32)` (strong rule).
 - **Reserved accents**: vermilion `#C8451D` = impact + selection only; blueprint `#1F4E79` =
   usage / outgoing imports; amber `#9A6A12` = synthetic-provenance marker; green `#3F6B46` =
   affirmative state. Nothing decorative uses the reserved hues.
