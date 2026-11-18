@@ -32,6 +32,38 @@ RepositoryGraph {
 
 `UnresolvedRelation`: importing file, import specifier, reason and optional evidence.
 
+## M4 — structured coverage record
+
+`CoverageInfo` gains an OPTIONAL `stats: CoverageStats` field (optional so
+pre-M4 cached snapshots stay valid; the UI renders "not recorded" for a
+missing record, never a fabricated zero):
+
+```
+CoverageStats {
+  filesAnalyzedByLanguage: Record<language, number>   // from node data
+  filesSkippedByReason: Record<reasonId, number>      // stable reason ids:
+      'vendored' | 'oversized (per-file cap)' | 'oversized after decode'
+      | 'beyond max-files cap' | 'download failed' | 'non-code'
+  repositoryCodeFiles: number      // every code file the tree listed, before caps
+  importsAnalyzed: number          // statements scanned, incl. unresolved
+  externalImports: number
+  externalImportsByReason: Record<reason, number>     // resolver's stated reason
+  unresolved: number
+  dynamicImports: number
+  requireSyntaxImports: number
+  pythonStarImports?: number       // present only when the graph contains Python
+  pythonDynamicNonLiteral?: number
+}
+```
+
+Every number is measured during ingest or graph build. `repositoryCodeFiles`
+is what makes the coverage panel able to say "160 of 412 code files analyzed"
+when a cap truncated the survey. `buildRepositoryGraphFromFiles` fills the
+build-side record; `ingestPublicRepo` extends it with the repository-level
+skip reasons only ingest can know (vendored policy, caps, failed downloads).
+Cache snapshots round-trip the record unchanged; a snapshot saved before M4
+has no `stats` field and remains loadable.
+
 ## Invariants
 - Unique IDs, no dangling edge targets, no duplicate identical edges unless types differ deliberately.
 - Graph data independent of node positions or visual layout.

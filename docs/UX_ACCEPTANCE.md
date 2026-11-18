@@ -1,6 +1,55 @@
 # M1 UX acceptance: premium semantic graph
 
-## Drafting Table art-direction amendment — v0.6 (current)
+## M4 additions — real data UI (coverage + evidence honesty) — v0.7 (current)
+
+Applies on top of the Drafting Table amendment; no visual redesign, only new
+panels built from the existing tokens/type system (`src/styles.css` M4 block).
+
+- **Coverage panel (real sessions)**: a "Coverage" toggle sits in the details
+  header, and the top-bar provenance chip is a real button that opens the same
+  panel. It shows, always from the graph's structured coverage record: files
+  analyzed (total + per language), files skipped by reason (vendored, per-file
+  cap, max-files cap, oversized after decode, download failed, non-code), code
+  files in the repository tree, import statements analyzed, external imports
+  grouped by the resolver's stated reason, unresolved count, dynamic and
+  require-syntax counts, the pinned 40-hex SHA and analysis time, and the
+  honest limits (DEFAULT_MAX_FILES=160, per-file and total byte budgets).
+- **Truncation is stated plainly**: when a cap applied, the panel opens with a
+  highlighted sentence "This graph covers only part of the repository: N of M
+  code files were analyzed".
+- **Not recorded, never zero**: a pre-M4 cached snapshot without the
+  structured record renders italic "not recorded" rows — the panel never
+  fabricates numbers for data that was not measured.
+- **Synthetic labelling**: for the demo, the same panel shows a labelled
+  SYNTHETIC DEMO notice instead of statistics. A real session's explorer
+  shows no "synthetic" wording anywhere except documentation/help copy.
+- **Evidence traceability**: in a module focus view, every "Uses"/"Relied on
+  by" row carries an expandable evidence block per relation: importing file
+  (repo-relative), real `@L` line number, relation type, parser origin
+  (`js-ts-importer@0.1` / `py-importer@0.1`) and the resolver note. Unresolved
+  relations show file, line, specifier and reason. No source snippets are
+  shown — only stored evidence.
+- **Session keys are honest**: unsaved real graphs key `live:<fullName>@<sha>`
+  (was the misleading `synthetic-fixture:ephemeral`); saved ones
+  `snapshot:<fullName>@<sha>`. `isDemo` derives from graph data, not the key.
+- **Failure honesty**: invalid text, non-GitHub URLs, 404s, simulated rate
+  limits, network failures and truncated trees all leave the landing in the
+  error state with NO session — the synthetic graph is never substituted. A
+  quota-blocked cache save still opens the graph, chip titled "not cached
+  locally".
+- **Language awareness**: languages shown in the coverage panel come from node
+  data; Python package markers read `pkg/__init__` (collision-free plated
+  labels at group and focus level); mixed repos never imply cross-language
+  edges (coverage states that languages resolve independently).
+- **Landing input fix (M4)**: the URL field is `type="text"` so the advertised
+  `owner/repo` shorthand and the placeholder format can actually be submitted;
+  `type="url"` silently blocked both with native constraint validation.
+- **M4 browser E2E**: `scripts/e2e-m4.mjs` (CDP over headless Edge, Node
+  built-ins only) drives real cold ingests, coverage/evidence/search/drill
+  checks, all negative flows and the demo-replacement flow at 1440×1000 and
+  390 widths; results + screenshots in `docs/screenshots/m4/`.
+
+## Drafting Table art-direction amendment — v0.6 (historical baseline for M4)
 
 This amendment **supersedes the palette, surface and typography rules below**. Earlier sections
 remain as history of how the interaction contracts were reached; their *behavioural* clauses

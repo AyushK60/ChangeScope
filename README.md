@@ -45,9 +45,12 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   (PEP 328, PEP 420). Packages that are not part of the repo are external,
   never phantom nodes. Python limits (non-literal dynamic imports, star-import
   names, `sys.path` tricks) are stated honestly in every analysis's coverage.
-- Bounded analysis: ≤160 source files per run, so very large repositories hit
-  rate limits before content limits. A repository bigger than the cap
-  reports what was analyzed rather than pretending.
+- Bounded analysis: ≤160 source files per run (per-file budget 256 KB, total
+  decoded budget 6 MB), so very large repositories hit rate limits before
+  content limits. A repository bigger than a cap states exactly what was
+  analyzed and what was skipped, by reason, in the Coverage panel
+  ("N of M code files analyzed") — the structured numbers come from ingest,
+  never estimation.
 - Impact highlighting is structural (who imports this), not a guarantee that
   a runtime bug propagates.
 
@@ -56,7 +59,8 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test       # vitest suite (311 tests)
+npm run test       # vitest suite (333 tests)
+node scripts/e2e-m4.mjs   # browser E2E over CDP (headless Edge, no extra deps)
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
 ```
