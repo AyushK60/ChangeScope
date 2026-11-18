@@ -76,10 +76,39 @@ export interface UnresolvedRelation {
   evidence?: RelationEvidence[]
 }
 
+/**
+ * Structured coverage statistics (M4). Every number is measured during ingest
+ * or graph build — never estimated. Optional so older cached snapshots (which
+ * predate M4) still validate and load; the UI renders "not recorded" for a
+ * missing record rather than pretending it was zero.
+ */
+export interface CoverageStats {
+  /** Code files actually analyzed, keyed by node language. */
+  filesAnalyzedByLanguage: Record<string, number>
+  /** Skipped code files keyed by a stable reason id (see skipReasons). */
+  filesSkippedByReason: Record<string, number>
+  /** All code files seen in the repository tree (before any cap or skip). */
+  repositoryCodeFiles: number
+  /** Import statements scanned across analyzed files (including unresolved). */
+  importsAnalyzed: number
+  externalImports: number
+  /** External references grouped by the resolver's stated reason. */
+  externalImportsByReason: Record<string, number>
+  unresolved: number
+  dynamicImports: number
+  requireSyntaxImports: number
+  /** Python star imports (their spread names are never tracked). */
+  pythonStarImports?: number
+  /** Python dynamic calls with non-literal arguments: counted, never resolved. */
+  pythonDynamicNonLiteral?: number
+}
+
 export interface CoverageInfo {
   supportedFiles: number
   skippedFiles: number
   notes: string[]
+  /** Present on M4+ graphs; absent on older cached snapshots. */
+  stats?: CoverageStats
 }
 
 export interface RepositoryGraph {

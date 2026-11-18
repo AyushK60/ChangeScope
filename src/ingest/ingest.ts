@@ -165,6 +165,20 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const notes = [...additionalNotes]
   build.graph.coverage.notes.push(...additionalNotes)
 
+  // M4 structured skip record: extend the build-side stats with the reasons
+  // only ingest can know (repository-level caps, vendored policy, downloads).
+  // repositoryCodeFiles counts EVERY code file the tree listed, so the panel
+  // can say plainly "160 of 412 code files analyzed" when a cap applied.
+  if (build.graph.coverage.stats) {
+    const stats = build.graph.coverage.stats
+    stats.repositoryCodeFiles = candidates.length + skippedVendored
+    if (skippedVendored > 0) stats.filesSkippedByReason.vendored = skippedVendored
+    if (oversized > 0) stats.filesSkippedByReason['oversized (per-file cap)'] = oversized
+    if (contentOversized > 0) stats.filesSkippedByReason['oversized after decode'] = contentOversized
+    if (skippedByLimit > 0) stats.filesSkippedByReason['beyond max-files cap'] = skippedByLimit
+    if (failures > 0) stats.filesSkippedByReason['download failed'] = failures
+  }
+
   onProgress({ stage: 'done', done: 4, total: 4, message: 'Analysis complete.' })
   return { graph: build.graph, notes, headSha: commit.sha, fullName: meta.fullName, defaultBranch: meta.defaultBranch }
 }

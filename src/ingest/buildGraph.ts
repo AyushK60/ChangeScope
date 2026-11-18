@@ -355,6 +355,21 @@ export function buildRepositoryGraphFromFiles(
     supportedFiles: nodes.length,
     skippedFiles,
     notes: buildCoverageNotes([grouping.note, ...notes], stats, externalReasons, pyPaths.length > 0),
+    // M4 structured record: same numbers the notes state, machine-readable so
+    // the coverage panel never has to parse prose. Ingest extends it with the
+    // repository-level skip reasons (vendored, caps, failed downloads).
+    stats: {
+      filesAnalyzedByLanguage: countByLanguage(nodes),
+      filesSkippedByReason: skippedFiles > 0 ? { 'non-code': skippedFiles } : {},
+      repositoryCodeFiles: nodes.length,
+      importsAnalyzed: stats.analyzedImports,
+      externalImports: stats.externalImports,
+      externalImportsByReason: Object.fromEntries([...externalReasons.entries()].sort(([a], [b]) => a.localeCompare(b))),
+      unresolved: stats.unresolved,
+      dynamicImports: stats.dynamicImports,
+      requireSyntaxImports: stats.requireSyntaxImports,
+      ...(pyPaths.length > 0 ? { pythonStarImports: stats.starImports, pythonDynamicNonLiteral: stats.dynamicNonLiteral } : {}),
+    },
   }
 
   // Languages are derived from the nodes actually present — never hardcoded.
@@ -369,6 +384,12 @@ export function buildRepositoryGraphFromFiles(
     coverage,
   }
   return { graph, notes }
+}
+
+function countByLanguage(nodes: readonly ModuleNode[]): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (const node of nodes) counts[node.language] = (counts[node.language] ?? 0) + 1
+  return counts
 }
 
 function nodeEvidenceNote(specifier: string, resolution: Resolution, requireSyntax: boolean): string {
