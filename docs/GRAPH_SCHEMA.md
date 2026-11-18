@@ -126,3 +126,75 @@ Known limits (stated in coverage notes on every Python graph): dynamic imports
 with non-literal arguments are counted but unresolved; star-import names are
 not tracked; conditional imports are treated as real; `sys.path` manipulation
 and namespace-package edge cases are not modelled.
+
+## M5 — Change Rehearsal result shape
+
+`planRehearsal(graph, index, changedIds, budget?)` (`src/graph/rehearsal.ts`)
+is the single rehearsal engine for UI and tests. **Direction reminder:** edge
+`A -> B` means **A imports B**; for changed module(s) B the candidates are the
+REVERSE-reachable set (importers of B, their importers, …). Every path is
+enumerated along `dependencies()` only, so a hop that is not a real stored
+edge in the stated direction can never be produced. Candidates are structural
+CANDIDATES — never predictions, scores or safety statements.
+
+```
+RehearsalPlan {
+  changed: RehearsalChangedModule[]       // {id, path, kind, language, onCycle, cyclePeers}
+  candidatesByHop: { hop1, hop2, hop3Plus }[]   // exact distance; '3+' = distance >= 3
+  candidates: RehearsalCandidate[]        // sorted by (hopDistance, id)
+  testsReachableThroughImports: RehearsalTestEntry[]  // evidence: import edges
+  testsMatchedByName: RehearsalTestEntry[]            // evidence: naming convention ONLY
+  coverageFacts: { unresolvedFromChanged, skippedByReason, analyzedFiles,
+                   repositoryCodeFiles, dynamicImports, facts[] }
+  budget: Required<PathBudget>            // DEFAULT_PATH_BUDGET {maxPaths:12, maxDepth:8}
+  anyPathsTruncated: boolean
+}
+
+RehearsalCandidate {
+  id, path, kind, language, groupId, hopDistance, inCycle,
+  paths: RehearsalPath[],                 // shortest paths only, bounded by budget
+  totalShortestPaths,                     // exact count of shortest paths (DAG count)
+  pathsTruncated, omittedShortestPaths    // exact omitted count, never estimated
+}
+
+RehearsalPath { nodes: [candidate, ..., changed]; hops: RehearsalHop[] }
+RehearsalHop  { from, to, edgeId, relationType, evidence }  // evidence verbatim from the stored edge
+```
+
+- **Hop semantics:** `hopDistance` = length (in edges) of the shortest import
+  chain from the candidate to the NEAREST changed module (multi-source BFS over
+  incoming edges). `hop3Plus` buckets every candidate with distance ≥ 3.
+- **Path semantics:** only SHORTEST paths are enumerated, over the shortest-path
+  DAG (each step strictly decreases the distance), so cycles cannot loop. The
+  budget bounds paths per candidate; `omittedShortestPaths` is computed exactly
+  by counting the DAG, not estimated. `maxDepth` shorter than a candidate's
+  distance yields zero shown paths and an honest `pathsTruncated` flag.
+- **Unknown ids** throw `UnknownModuleError` — never a silent empty result.
+- **Cycles:** changed modules on a cycle get `onCycle` + `cyclePeers` (their SCC
+  peers); candidates inside any SCC get `inCycle`.
+- **Zero dependents** is a plain empty result — the UI pairs it with the limits
+  note and never a safety statement.
+
+**Test mapping caveats (mandatory UI companions):** `testsReachableThroughImports`
+lists test-kind candidates whose import chains reach a change — evidence type
+"import edges stored in the graph". `testsMatchedByName` lists test-kind nodes
+matched purely by file naming — evidence type "naming convention only, no
+import edge backs this list" — and excludes tests already traced through
+imports. The naming rule (`testNamingMatches`): for changed `dir/base.ext`,
+matches `dir/base.test.ext`, `dir/base.spec.ext`, `dir/__tests__/base.ext`,
+`dir/test_base.ext`, `dir/base_test.ext`, and the same stems mirrored under a
+top-level `tests/` (or `test/`) directory. Both lists always render with the
+caveat: static only; no coverage data is read; fixtures, mocks, dynamic
+imports, conftest and snapshot tests are invisible; absence does not mean a
+change is untested; tests are never ranked and no run command is implied.
+
+**Session scoping:** rehearsal state lives in memory per loaded session and is
+reset whenever the session changes. Demo sessions deep-link it as
+`#/demo?rehearse=<url-encoded ids>`; real-repository sessions deliberately keep
+rehearsal state out of the URL (a hash that outlives the session would imply
+the graph is still loaded when it is not).
+
+**Guided tour:** `buildTour(graph, index)` derives at most six deterministic,
+templated steps (glance / most-imported / widest importer / one cycle cluster /
+rehearsal preview / where to look next) from real metrics; steps that do not
+apply are skipped, never faked, and every number comes from the graph.

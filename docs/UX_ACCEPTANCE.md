@@ -1,6 +1,61 @@
 # M1 UX acceptance: premium semantic graph
 
-## M4 additions — real data UI (coverage + evidence honesty) — v0.7 (current)
+## M5 additions — change rehearsal + guided tour — v0.8 (current)
+
+Applies on top of M4; Drafting Table art direction unchanged (vermilion stays
+reserved for impact + selection; no new hues; canvas `#f4efe4`).
+
+- **Entry points**: "Rehearse a change to this part" in the module inspector,
+  "Rehearse a change…" on the focus context card, and a "Rehearse" control in
+  the nav rail (enabled on a focused module). Search → select → the labelled
+  button is fully keyboard-reachable (Tab focus + Enter verified by E2E).
+- **Rehearsal behaviour**: the changed module renders in vermilion; candidate
+  dependents keep full ink (1-hop candidates keep labels); non-candidates dim;
+  impact chains use the incoming hue. A REHEARSAL readout is added to the
+  canvas plate. The floating selection card is replaced by the rehearsal card
+  (changed chips, candidate counts, add/open/clear actions); on ≤900px
+  viewports the rehearsal card stays visible (compact, full-width) even though
+  the passive selection card remains hidden.
+- **Rehearsal panel** (details section, replaces the level inspector while
+  active): grouped rows by hop distance (1 / 2 / 3+), each row expandable to
+  evidence paths — every hop shows the importing file, real `@L` line (when the
+  parser recorded one), relation type and parser origin from the stored edge;
+  nothing is shown that is not a stored edge. Rows focus the candidate on the
+  graph without losing the rehearsal. The panel always carries: the cycle note
+  when the change sits in a loop, the two test-mapping lists with their
+  evidence-type labels and the mandatory caveat, the limits note ("static
+  import structure only … can hide dependents") and a Coverage link, plus the
+  path-budget note when a list was truncated.
+- **Multi-change**: an inline search in the panel adds further changed modules;
+  each chip is removable; Escape clears the rehearsal (priority: tour →
+  rehearsal → navigation back; the rehearsal add-field consumes its own Escape
+  to clear the query first, then blurs).
+- **Honesty**: candidate counts match the pure engine on the same graph
+  (verified per session in E2E against `planRehearsal`); zero dependents shows
+  "No static dependents found" + limits note and never "safe"; the words
+  "will break", "breakage", "risk", "safe", "unsafe", "score" are absent from
+  all rehearsal/tour strings (unit-audited + DOM-checked per E2E run).
+- **Session isolation**: rehearsal/tour state resets on session change; demo
+  sessions deep-link `#/demo?rehearse=<ids>` (back/forward restore); real
+  sessions keep rehearsal state in memory only.
+- **Guided tour**: "Take the tour" in the nav rail plus a one-time dismissible
+  hint (localStorage, quota-safe try/catch). ≤6 graph-derived steps, each
+  focusing the real map (overview/focus), Back/Next/Skip/Close, arrow-key
+  navigation, step counter; the demo tour carries a SYNTHETIC DEMO note and
+  every step states the numbers come from the graph. Steps that do not apply
+  are skipped, not faked.
+- **Accessibility**: the rehearsal result summary is a live `role=status`
+  region; focus is visible (2px outline) through the keyboard walk to the
+  Rehearse control; new text on vellum measures ≥ 4.5:1 (E2E records computed
+  values with alpha-composited backgrounds: rehearsal summary 6.17:1, limits
+  note 5.01:1, tests caveat 4.73:1, tour hint 7.44:1); reduced-motion users
+  get the existing snap-camera path.
+- **M5 browser E2E** (`scripts/e2e-m5.mjs`): flows (i)–(x) incl. engine-vs-UI
+  comparisons on real repos, the SIMULATED large graph (labelled), a11y +
+  contrast + banned-copy checks, and the M4 regression rerun; screenshots +
+  `e2e-results.json` in `docs/screenshots/m5/`.
+
+## M4 additions — real data UI (coverage + evidence honesty) — v0.7
 
 Applies on top of the Drafting Table amendment; no visual redesign, only new
 panels built from the existing tokens/type system (`src/styles.css` M4 block).

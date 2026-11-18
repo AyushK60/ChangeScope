@@ -16,6 +16,17 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   inspector explains what a module imports, who imports it, and candidates
   that a change may affect (reverse-reachable dependents — potential, never
   proven).
+- **Change rehearsal** — mark any module (or several) as a hypothetical change:
+  its candidate dependents light up on the graph by hop distance, each with
+  expandable import paths back to the change showing the real importing file,
+  line, relation type and parser origin for every hop. Test files are mapped
+  two ways, each labelled: traced through import edges, or matched by file
+  naming only (no edge). Both lists carry the static-analysis caveat; a
+  module with no dependents says exactly that — never that it is safe.
+- **Guided tour** — a short, graph-derived tour (at most six steps) that
+  focuses the real map: repository at a glance, the most-imported module, the
+  widest importer, a cycle cluster when one exists, a rehearsal preview with
+  real counts, and where to look next. Steps that do not apply are skipped.
 - **Cycle detection** — strongly-connected import loops are listed as clusters
   with click-through navigation.
 - **Hub detection** — top fan-in modules surface in the overview inspector.
@@ -52,18 +63,27 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   ("N of M code files analyzed") — the structured numbers come from ingest,
   never estimation.
 - Impact highlighting is structural (who imports this), not a guarantee that
-  a runtime bug propagates.
+  a runtime bug propagates. Rehearsals read static import structure only —
+  dynamic imports, runtime wiring, framework conventions and capped files can
+  hide dependents; the rehearsal UI states this and links to Coverage.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test       # vitest suite (333 tests)
-node scripts/e2e-m4.mjs   # browser E2E over CDP (headless Edge, no extra deps)
+npm run test       # vitest suite (380 tests)
+node scripts/e2e-m4.mjs   # M4 browser E2E over CDP (headless Edge, no extra deps)
+node scripts/e2e-m5.mjs   # M5 browser E2E: rehearsal, tour, a11y, simulated large graph
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
 ```
+
+E2E notes: real-repository flows fall back to committed seed snapshots
+(`docs/screenshots/m5/seed-*.json`, captured from real cold ingests) and keep
+a hard guard on unauthenticated GitHub calls (~15/run); the large-graph flow
+serves a generated fixture through CDP Fetch interception and is labelled
+SIMULATED (not a real repo) in output and results.
 
 ## Deploy
 
