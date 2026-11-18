@@ -1,0 +1,76 @@
+/**
+ * Coverage panel (M4) — the honest accounting of what the analysis covered
+ * and what it skipped, for REAL sessions. Reachable two ways: the "Coverage"
+ * toggle in the details header and the provenance chip in the top bar.
+ * Every figure comes from the graph's coverage record or ingest stats; a
+ * pre-M4 cached snapshot without the structured record renders "not recorded"
+ * rather than zeros. The synthetic demo is labelled instead of measured.
+ */
+
+import type { RepositoryGraph } from '../graph/types'
+import { coverageModel } from '../graph/coverage'
+import { DEFAULT_MAX_FILES, DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_TOTAL_BYTES } from '../ingest/ingest'
+
+interface CoveragePanelProps {
+  graph: RepositoryGraph
+}
+
+function kb(bytes: number): string {
+  return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.round(bytes / 1024)} KB`
+}
+
+export function CoveragePanel({ graph }: CoveragePanelProps) {
+  const model = coverageModel(graph)
+
+  if (graph.repository.source === 'synthetic') {
+    return (
+      <section className="coverage-panel" data-testid="coverage-panel">
+        <h3>
+          Coverage <span className="tech-term">(what was analyzed)</span>
+        </h3>
+        <p className="coverage-demo-note" data-testid="coverage-synthetic-label">
+          SYNTHETIC DEMO — this panel describes a hand-built illustrative fixture, not a real repository.
+          Analyze a public GitHub repository to see real coverage numbers.
+        </p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="coverage-panel" data-testid="coverage-panel">
+      <h3>
+        Coverage <span className="tech-term">(what was analyzed)</span>
+      </h3>
+      <p className="fineprint coverage-pinned" data-testid="coverage-pinned">
+        Pinned revision <span className="mono">{graph.repository.revision ?? 'unpinned'}</span> · analyzed{' '}
+        {new Date(graph.repository.analyzedAt).toLocaleString()} · source{' '}
+        <span className="mono">{graph.repository.source}</span>
+      </p>
+
+      {model.truncation && (
+        <p className="coverage-truncation" data-testid="coverage-truncation" role="status">
+          {model.truncation}
+        </p>
+      )}
+
+      <dl className="coverage-list" data-testid="coverage-rows">
+        {model.rows.map((row) => (
+          <div key={row.label} className="coverage-row" data-recorded={row.recorded ? 'yes' : 'no'}>
+            <dt>{row.label}</dt>
+            <dd className={row.recorded ? '' : 'not-recorded'}>{row.recorded ? row.value : `${row.value}`}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <p className="fineprint" data-testid="coverage-limits">
+        Honest limits: at most {DEFAULT_MAX_FILES} code files per analysis (DEFAULT_MAX_FILES), {kb(DEFAULT_MAX_FILE_BYTES)}{' '}
+        per file, {kb(DEFAULT_MAX_TOTAL_BYTES)} total decoded source; vendored/built directories are skipped by policy;
+        the repository tree itself must fit GitHub's untruncated listing. Languages resolve independently — no edge
+        crosses between them.
+      </p>
+      <p className="fineprint tech-only">
+        Languages present (from node data): <span className="mono">{model.languages.join(', ') || '—'}</span>
+      </p>
+    </section>
+  )
+}

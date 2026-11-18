@@ -3455,3 +3455,165 @@ button {
     display: none;
   }
 }
+
+/* ---- M4 additions: coverage panel + edge evidence ---------------------- */
+
+.chip-as-button {
+  appearance: none;
+  cursor: pointer;
+  font-family: var(--mono);
+  transition: border-color 0.16s var(--ease-out), color 0.16s var(--ease-out), background 0.16s var(--ease-out);
+}
+
+.chip-as-button:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+.coverage-content {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+.coverage-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  padding: 5px 10px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  cursor: pointer;
+  flex: none;
+  transition: border-color 0.16s var(--ease-out), color 0.16s var(--ease-out), background 0.16s var(--ease-out);
+}
+
+.coverage-toggle:hover,
+.coverage-toggle.open {
+  color: var(--ink);
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+.coverage-panel {
+  padding: 6px 0 14px;
+}
+
+.coverage-panel h3 {
+  margin: 8px 0 10px;
+}
+
+.coverage-pinned {
+  margin: 0 0 10px;
+}
+
+.coverage-truncation {
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  border: 1px solid rgba(154, 106, 18, 0.55);
+  border-left-width: 3px;
+  background: rgba(154, 106, 18, 0.06);
+  font-size: 12.5px;
+  color: #7a530c;
+}
+
+.coverage-demo-note {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px dashed rgba(154, 106, 18, 0.55);
+  background: rgba(154, 106, 18, 0.05);
+  font-size: 12.5px;
+  color: #7a530c;
+}
+
+.coverage-list {
+  margin: 0 0 12px;
+  border-top: 1px solid var(--rule-faint);
+}
+
+.coverage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.coverage-row dt {
+  flex: 0 0 240px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.coverage-row dd {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.coverage-row dd.not-recorded {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.coverage-row[data-recorded='no'] dd::after {
+  content: "";
+}
+
+.edge-evidence {
+  margin: 4px 0 6px 26px;
+  font-size: 11.5px;
+}
+
+.edge-evidence summary {
+  cursor: pointer;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  list-style-position: inside;
+}
+
+.edge-evidence summary:hover {
+  color: var(--ink);
+}
+
+.edge-evidence-item {
+  margin: 6px 0 0 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--rule);
+}
+
+.edge-relation {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blueprint);
+}
+
+.edge-evidence-line {
+  margin: 3px 0 0;
+}
+
+@media (max-width: 760px) {
+  .coverage-row dt {
+    flex-basis: 100%;
+  }
+
+  .coverage-toggle {
+    order: 3;
+  }
+}

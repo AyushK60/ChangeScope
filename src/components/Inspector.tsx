@@ -230,9 +230,13 @@ function OverviewInspector({
           </h3>
           <ul className="unresolved-list">
             {graph.unresolved.map((relation) => (
-              <li key={`${relation.file}:${relation.specifier}`}>
+              <li key={`${relation.file}:${relation.specifier}`} data-testid="unresolved-relation">
                 <span className="mono">{relation.specifier}</span>
-                <span className="fineprint"> in {relation.file} — {relation.reason}</span>
+                <span className="fineprint">
+                  {' '}in <span className="mono">{relation.file}</span>
+                  {relation.evidence?.[0]?.line !== undefined ? ` @L${relation.evidence[0].line}` : ''} —{' '}
+                  {relation.reason}
+                </span>
               </li>
             ))}
           </ul>
@@ -430,7 +434,14 @@ function ModuleInspector({
       ) : (
         <ul className="module-list">
           {deps.map((id) => (
-            <NeighborRow key={id} id={id} index={index} onOpen={onOpenModule} direction="dependency" />
+            <NeighborRow
+              key={id}
+              id={id}
+              index={index}
+              moduleId={moduleId}
+              onOpen={onOpenModule}
+              direction="dependency"
+            />
           ))}
         </ul>
       )}
@@ -443,7 +454,14 @@ function ModuleInspector({
       ) : (
         <ul className="module-list">
           {dents.map((id) => (
-            <NeighborRow key={id} id={id} index={index} onOpen={onOpenModule} direction="dependent" />
+            <NeighborRow
+              key={id}
+              id={id}
+              index={index}
+              moduleId={moduleId}
+              onOpen={onOpenModule}
+              direction="dependent"
+            />
           ))}
         </ul>
       )}
@@ -459,7 +477,7 @@ function ModuleInspector({
             </p>
             <ul className="module-list compact">
               {[...impact.affected].sort().map((id) => (
-                <NeighborRow key={id} id={id} index={index} onOpen={onOpenModule} direction="dependent" />
+                <NeighborRow key={id} id={id} index={index} moduleId={moduleId} onOpen={onOpenModule} direction="dependent" />
               ))}
             </ul>
           </details>
@@ -506,17 +524,25 @@ function scannerLabel(graph: RepositoryGraph): string {
   return 'JS/TS'
 }
 
-function NeighborRow({  id,
+function NeighborRow({
+  id,
   index,
+  moduleId,
   onOpen,
   direction,
 }: {
   id: string
   index: GraphIndex
+  moduleId: string
   onOpen: (id: string) => void
   direction: 'dependent' | 'dependency'
 }) {
   const node = index.nodeById.get(id)
+  // Evidence traceability (M4): the actual edges between the focused module and
+  // this neighbour — importing file, real line, relation type, parser origin.
+  const edges = (
+    direction === 'dependency' ? index.edgesOut.get(moduleId) : index.edgesIn.get(moduleId)
+  )?.filter((edge) => (direction === 'dependency' ? edge.target === id : edge.source === id)) ?? []
   return (
     <li>
       <button type="button" className="list-link" onClick={() => onOpen(id)}>
@@ -526,6 +552,26 @@ function NeighborRow({  id,
         <span className="list-label">{moduleLabel(id)}</span>
         <span className="list-count">{index.groupById.get(node?.groupId ?? '')?.label ?? ''}</span>
       </button>
+      {edges.length > 0 && (
+        <details className="edge-evidence" data-testid="edge-evidence">
+          <summary>
+            evidence — {edges.length} {edges.length === 1 ? 'relation' : 'relations'}
+          </summary>
+          {edges.map((edge) => (
+            <div key={edge.id} className="edge-evidence-item" data-testid="edge-evidence-item">
+              <span className="mono edge-relation">{edge.relationType}</span>
+              {edge.evidence.map((item, i) => (
+                <p key={i} className="fineprint edge-evidence-line">
+                  <span className="mono">{item.file}</span>
+                  {item.line !== undefined ? ` @L${item.line}` : ''} · parser{' '}
+                  <span className="mono">{item.origin}</span>
+                  {item.note ? ` — ${item.note}` : ''}
+                </p>
+              ))}
+            </div>
+          ))}
+        </details>
+      )}
     </li>
   )
 }

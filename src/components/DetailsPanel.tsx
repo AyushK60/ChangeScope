@@ -8,6 +8,7 @@ import type { RepositoryGraph } from '../graph/types'
 import type { GraphIndex } from '../graph/graphUtils'
 import type { View } from '../state/navigation'
 import { Inspector } from './Inspector'
+import { CoveragePanel } from './CoveragePanel'
 import { TERMS } from '../graph/plainLanguage'
 
 interface DetailsPanelProps {
@@ -17,6 +18,8 @@ interface DetailsPanelProps {
   groupColorOf: (id: string) => string
   open: boolean
   onToggleOpen: () => void
+  coverageOpen: boolean
+  onToggleCoverage: () => void
   technical: boolean
   onToggleTechnical: () => void
   onOpenModule: (id: string) => void
@@ -36,6 +39,8 @@ export function DetailsPanel({
   groupColorOf,
   open,
   onToggleOpen,
+  coverageOpen,
+  onToggleCoverage,
   technical,
   onToggleTechnical,
   onOpenModule,
@@ -62,6 +67,19 @@ export function DetailsPanel({
           Details — {VIEW_TITLES[view.kind]}
           <span className="details-sub">statistics, lists and explanations ({TERMS.connection.technical}s and more)</span>
         </button>
+        <button
+          type="button"
+          className={`coverage-toggle${coverageOpen ? ' open' : ''}`}
+          onClick={onToggleCoverage}
+          aria-expanded={coverageOpen}
+          aria-controls="coverage-content"
+          data-testid="coverage-toggle"
+        >
+          <span className={`chevron${coverageOpen ? ' open' : ''}`} aria-hidden>
+            ▸
+          </span>
+          Coverage
+        </button>
         <label className="technical-switch">
           <input type="checkbox" checked={technical} onChange={onToggleTechnical} data-testid="technical-switch" />
           Technical terms
@@ -69,6 +87,11 @@ export function DetailsPanel({
       </div>
       {open && (
         <div className="details-content" id="details-content">
+          {coverageOpen && (
+            <div id="coverage-content" className="coverage-content" data-testid="coverage-content">
+              <CoveragePanel graph={graph} />
+            </div>
+          )}
           <Inspector
             graph={graph}
             index={index}

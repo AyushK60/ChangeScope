@@ -52,6 +52,7 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   )
   const [hops, setHops] = useState<1 | 2>(1)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const [coverageOpen, setCoverageOpen] = useState(false)
   const [technical, setTechnical] = useState(false)
   const [highlight, setHighlight] = useState<LegendHighlight>(null)
   const mainRef = useRef<HTMLElement | null>(null)
@@ -78,6 +79,16 @@ export default function App({ session, isDemo, onExit }: AppProps) {
 
   const openDetails = () => {
     setDetailsOpen(true)
+    window.setTimeout(() => {
+      detailsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+    }, 30)
+  }
+
+  // The provenance chip is the always-reachable entry to the coverage panel:
+  // clicking it opens the details section with Coverage expanded.
+  const openCoverage = () => {
+    setDetailsOpen(true)
+    setCoverageOpen((open) => !open)
     window.setTimeout(() => {
       detailsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
     }, 30)
@@ -120,17 +131,26 @@ export default function App({ session, isDemo, onExit }: AppProps) {
               <span className="brand-sub">Source cartography</span>
             </span>
           </button>
-          <span
-            className={`chip ${isDemo ? 'chip-synthetic' : 'chip-repo'}`}
-            data-testid="loaded-chip"
-            title={
-              isDemo
-                ? 'Synthetic demo fixture — clearly not real repository data'
-                : `${provenance.sourceLabel} · analyzed revision ${provenance.revisionShort ?? 'unpinned'}${provenance.cached ? '' : ' · snapshot cached locally'}`
-            }
-          >
-            {isDemo ? 'SYNTHETIC DEMO' : `${graph.repository.identity}${provenance.revisionShort ? ` @ ${provenance.revisionShort}` : ''}`}
-          </span>
+          {isDemo ? (
+            <span
+              className="chip chip-synthetic"
+              data-testid="loaded-chip"
+              title="Synthetic demo fixture — clearly not real repository data"
+            >
+              SYNTHETIC DEMO
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="chip chip-repo chip-button chip-as-button"
+              data-testid="loaded-chip"
+              onClick={openCoverage}
+              title={`${provenance.sourceLabel} · analyzed revision ${provenance.revisionShort ?? 'unpinned'} · ${provenance.cached ? 'snapshot cached locally' : 'not cached locally'} — click for coverage`}
+            >
+              {graph.repository.identity}
+              {provenance.revisionShort ? ` @ ${provenance.revisionShort}` : ''}
+            </button>
+          )}
         </div>
         <SearchBox graph={graph} onSelect={openModule} />
         {provenance.source !== 'synthetic' && <span className="chip chip-note">{provenance.sourceLabel}</span>}
@@ -206,6 +226,8 @@ export default function App({ session, isDemo, onExit }: AppProps) {
           groupColorOf={groupColorOf}
           open={detailsOpen}
           onToggleOpen={() => setDetailsOpen((open) => !open)}
+          coverageOpen={coverageOpen}
+          onToggleCoverage={openCoverage}
           technical={technical}
           onToggleTechnical={() => setTechnical((t) => !t)}
           onOpenModule={openModule}
