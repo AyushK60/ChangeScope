@@ -144,7 +144,17 @@ export function modulesOfGroup(graph: RepositoryGraph, groupId: string): ModuleN
 
 /** Short display label for a module: file base name without extension. */
 export function moduleLabel(modulePath: string): string {
-  const base = modulePath.split('/').pop() ?? modulePath
+  const normalized = modulePath.replace(/\\/g, '/')
+  const base = normalized.split('/').pop() ?? normalized
+  // Python package markers would all collapse to the same bare word ("every
+  // package's __init__ looks identical"), so qualify them with their package:
+  // `src/itsdangerous/__init__.py` reads "itsdangerous/__init__".
+  if (base === '__init__.py' || base === '__main__.py') {
+    const marker = base.slice(0, -3) // '__init__' | '__main__'
+    const parentDir = normalized.slice(0, normalized.length - base.length - 1)
+    const parent = normalized.length > base.length ? parentDir.split('/').pop() ?? '' : ''
+    return parent === '' ? marker : `${parent}/${marker}`
+  }
   const dot = base.lastIndexOf('.')
   return dot > 0 ? base.slice(0, dot) : base
 }

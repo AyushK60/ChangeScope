@@ -93,4 +93,17 @@ describe('moduleLabel', () => {
     expect(moduleLabel('apps/web/src/main.tsx')).toBe('main')
     expect(moduleLabel('tools/seed.ts')).toBe('seed')
   })
+
+  it('qualifies Python package markers with their package (M4, no collisions)', () => {
+    expect(moduleLabel('src/itsdangerous/__init__.py')).toBe('itsdangerous/__init__')
+    expect(moduleLabel('src/itsdangerous/signer/__init__.py')).toBe('signer/__init__')
+    expect(moduleLabel('pkg/__main__.py')).toBe('pkg/__main__')
+    // Root-level marker still reads sensibly.
+    expect(moduleLabel('__init__.py')).toBe('__init__')
+    // Distinct packages never collapse to the same bare word.
+    expect(moduleLabel('a/__init__.py')).not.toBe(moduleLabel('b/__init__.py'))
+    // Ordinary files are untouched.
+    expect(moduleLabel('src/app.py')).toBe('app')
+    expect(moduleLabel('tests/test_scanner.py')).toBe('test_scanner')
+  })
 })
