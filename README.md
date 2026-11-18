@@ -39,9 +39,12 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
 
 ## Limitations (by design, for now)
 
-- JS/TS only (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`), resolved with
-  tsconfig aliases, path mapping, and self-package awareness; packages that
-  are not part of the repo are external, never phantom nodes.
+- Languages: JS/TS (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`) and Python
+  (`.py`; `.pyi` stubs excluded), resolved with tsconfig aliases, path mapping,
+  self-package awareness and Python package / relative-import semantics
+  (PEP 328, PEP 420). Packages that are not part of the repo are external,
+  never phantom nodes. Python limits (non-literal dynamic imports, star-import
+  names, `sys.path` tricks) are stated honestly in every analysis's coverage.
 - Bounded analysis: ≤160 source files per run, so very large repositories hit
   rate limits before content limits. A repository bigger than the cap
   reports what was analyzed rather than pretending.
@@ -53,7 +56,7 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test       # vitest suite (221 tests)
+npm run test       # vitest suite (311 tests)
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
 ```
