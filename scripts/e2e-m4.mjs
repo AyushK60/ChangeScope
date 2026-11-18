@@ -604,7 +604,34 @@ try {
     // of the same repository already happened above in this profile).
     await click('[data-testid=back-to-landing]')
     await waitFor(`!!document.querySelector('[data-testid=landing]')`)
-    const hasRecent = await evaluate(`!!document.querySelector('[data-testid="landing-recent-lukeed/clsx"]')`)
+    let hasRecent = await evaluate(`!!document.querySelector('[data-testid="landing-recent-lukeed/clsx"]')`)
+    if (!hasRecent) {
+      // M5-era quota-safe fallback: no cached snapshot in this fresh profile
+      // (--skip-real skipped the cold ingests), so seed one from the committed
+      // M5 capture (a real cold ingest of lukeed/clsx; SHA recorded in the
+      // seed). The assertions below are unchanged — a real session must still
+      // fully replace the demo, with zero synthetic wording left.
+      try {
+        const { readFileSync } = await import('node:fs')
+        const seedPath = join(ROOT, 'docs', 'screenshots', 'm5', 'seed-clsx.json')
+        const seed = JSON.parse(readFileSync(seedPath, 'utf8'))
+        const identity = seed.graph.repository.identity
+        const revision = seed.graph.repository.revision
+        const key = `changescope:graph:v1:github:${identity}@${revision}`
+        const payload = JSON.stringify({ key, savedAt: seed.savedAt, source: 'github', identity, revision, graph: seed.graph, notes: seed.notes })
+        const indexEntry = JSON.stringify({ key, source: 'github', identity, revision, savedAt: seed.savedAt, nodeCount: seed.graph.nodes.length, edgeCount: seed.graph.edges.length })
+        await evaluate(`(() => {
+          localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(payload)})
+          const raw = localStorage.getItem('changescope:index:v1')
+          const next = [${indexEntry}, ...(raw ? JSON.parse(raw) : []).filter((entry) => entry.key !== ${JSON.stringify(key)})]
+          localStorage.setItem('changescope:index:v1', JSON.stringify(next))
+        })()`)
+        flowData.demoReplacement = 'seeded snapshot from docs/screenshots/m5/seed-clsx.json (captured from a real cold ingest; zero API calls)'
+        hasRecent = await evaluate(`!!document.querySelector('[data-testid="landing-recent-lukeed/clsx"]')`)
+      } catch (seedError) {
+        flowData.demoReplacement = 'seed unavailable: ' + String(seedError.message ?? seedError)
+      }
+    }
     if (hasRecent) {
       await click('[data-testid="landing-recent-lukeed/clsx"]')
     } else {
@@ -612,7 +639,7 @@ try {
       // real analysis of the same repository (spends GitHub quota honestly).
       await type('[data-testid=landing-url-input]', 'lukeed/clsx')
       await click('[data-testid=landing-url-submit]')
-      flowData.demoReplacement = 'fresh analysis (no cached snapshot available)'
+      flowData.demoReplacement = flowData.demoReplacement ?? 'fresh analysis (no cached snapshot available)'
     }
     await waitFor(`(() => { const c = document.querySelector('[data-testid=loaded-chip]'); return c && !c.textContent.includes('SYNTHETIC') })()`)
     const realChip = await textOf('[data-testid=loaded-chip]')
