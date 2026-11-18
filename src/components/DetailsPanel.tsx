@@ -6,9 +6,11 @@
 
 import type { RepositoryGraph } from '../graph/types'
 import type { GraphIndex } from '../graph/graphUtils'
+import type { RehearsalPlan } from '../graph/rehearsal'
 import type { View } from '../state/navigation'
 import { Inspector } from './Inspector'
 import { CoveragePanel } from './CoveragePanel'
+import { RehearsalPanel } from './RehearsalPanel'
 import { TERMS } from '../graph/plainLanguage'
 
 interface DetailsPanelProps {
@@ -16,14 +18,23 @@ interface DetailsPanelProps {
   index: GraphIndex
   view: View
   groupColorOf: (id: string) => string
+  /** Non-null while a change rehearsal is active: the panel shows it instead of the level inspector. */
+  rehearsalPlan: RehearsalPlan | null
   open: boolean
   onToggleOpen: () => void
   coverageOpen: boolean
+  /** Header toggle (open/close). */
   onToggleCoverage: () => void
+  /** Open-only entry used by rehearsal/tour links (chip, Coverage links). */
+  onOpenCoverage: () => void
   technical: boolean
   onToggleTechnical: () => void
   onOpenModule: (id: string) => void
   onOpenGroup: (id: string) => void
+  onRehearse: (id: string) => void
+  onAddChanged: (id: string) => void
+  onRemoveChanged: (id: string) => void
+  onClearRehearsal: () => void
 }
 
 const VIEW_TITLES: Record<View['kind'], string> = {
@@ -37,15 +48,22 @@ export function DetailsPanel({
   index,
   view,
   groupColorOf,
+  rehearsalPlan,
   open,
   onToggleOpen,
   coverageOpen,
   onToggleCoverage,
+  onOpenCoverage,
   technical,
   onToggleTechnical,
   onOpenModule,
   onOpenGroup,
+  onRehearse,
+  onAddChanged,
+  onRemoveChanged,
+  onClearRehearsal,
 }: DetailsPanelProps) {
+  const title = rehearsalPlan ? 'change rehearsal' : VIEW_TITLES[view.kind]
   return (
     <section
       className={`details-panel${open ? ' open' : ''}${technical ? ' technical-mode' : ''}`}
@@ -64,7 +82,7 @@ export function DetailsPanel({
           <span className={`chevron${open ? ' open' : ''}`} aria-hidden>
             ▸
           </span>
-          Details — {VIEW_TITLES[view.kind]}
+          Details — {title}
           <span className="details-sub">statistics, lists and explanations ({TERMS.connection.technical}s and more)</span>
         </button>
         <button
@@ -92,14 +110,30 @@ export function DetailsPanel({
               <CoveragePanel graph={graph} />
             </div>
           )}
-          <Inspector
-            graph={graph}
-            index={index}
-            view={view}
-            groupColorOf={groupColorOf}
-            onOpenModule={onOpenModule}
-            onOpenGroup={onOpenGroup}
-          />
+          {rehearsalPlan ? (
+            <RehearsalPanel
+              graph={graph}
+              index={index}
+              plan={rehearsalPlan}
+              groupColorOf={groupColorOf}
+              technical={technical}
+              onOpenModule={onOpenModule}
+              onRemoveChanged={onRemoveChanged}
+              onAddChanged={onAddChanged}
+              onClear={onClearRehearsal}
+              onOpenCoverage={onOpenCoverage}
+            />
+          ) : (
+            <Inspector
+              graph={graph}
+              index={index}
+              view={view}
+              groupColorOf={groupColorOf}
+              onOpenModule={onOpenModule}
+              onOpenGroup={onOpenGroup}
+              onRehearse={onRehearse}
+            />
+          )}
         </div>
       )}
     </section>

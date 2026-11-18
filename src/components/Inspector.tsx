@@ -20,6 +20,7 @@ import {
 import { degreeCounts, groupStats, moduleMetrics, repositoryMetrics } from '../graph/metrics'
 import type { View } from '../state/navigation'
 import { IMPACT_DISCLAIMER, SIZE_DISCLAIMER, TERMS } from '../graph/plainLanguage'
+import { REHEARSAL_START_BUTTON } from '../graph/rehearsalCopy'
 
 /** Count-aware wording. Naive `${term}s` produced "part of the applications". */
 function plural(count: number, one: string, many: string): string {
@@ -39,9 +40,11 @@ interface InspectorProps {
   groupColorOf: (id: string) => string
   onOpenModule: (id: string) => void
   onOpenGroup: (id: string) => void
+  /** M5: start a change rehearsal for the focused module. */
+  onRehearse?: (id: string) => void
 }
 
-export function Inspector({ graph, index, view, groupColorOf, onOpenModule, onOpenGroup }: InspectorProps) {
+export function Inspector({ graph, index, view, groupColorOf, onOpenModule, onOpenGroup, onRehearse }: InspectorProps) {
   if (view.kind === 'overview')
     return (
       <OverviewInspector
@@ -69,6 +72,7 @@ export function Inspector({ graph, index, view, groupColorOf, onOpenModule, onOp
       moduleId={view.moduleId}
       onOpenModule={onOpenModule}
       onOpenGroup={onOpenGroup}
+      onRehearse={onRehearse}
     />
   )
 }
@@ -340,12 +344,14 @@ function ModuleInspector({
   moduleId,
   onOpenModule,
   onOpenGroup,
+  onRehearse,
 }: {
   graph: RepositoryGraph
   index: GraphIndex
   moduleId: string
   onOpenModule: (id: string) => void
   onOpenGroup: (id: string) => void
+  onRehearse?: (id: string) => void
 }) {
   const node = index.nodeById.get(moduleId)
   const metrics = useMemo(() => (node ? moduleMetrics(index, moduleId) : null), [index, moduleId, node])
@@ -417,6 +423,12 @@ function ModuleInspector({
         />
       </div>
       <p className="fineprint">{IMPACT_DISCLAIMER}</p>
+
+      {onRehearse && (
+        <button type="button" className="card-action rehearse-button" data-testid="rehearse-start" onClick={() => onRehearse(moduleId)}>
+          {REHEARSAL_START_BUTTON}
+        </button>
+      )}
 
       {metrics.onCycle && (
         <p className="cycle-warning" data-testid="cycle-warning">

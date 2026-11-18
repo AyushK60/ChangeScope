@@ -11,6 +11,7 @@ import { moduleLabel } from '../graph/graphUtils'
 import { degreeCounts, moduleMetrics } from '../graph/metrics'
 import { groupStats } from '../graph/metrics'
 import { IMPACT_DISCLAIMER, NAVIGATION_HINT, SIZE_DISCLAIMER, TERMS, moduleCount } from '../graph/plainLanguage'
+import { REHEARSAL_CONTEXT_BUTTON } from '../graph/rehearsalCopy'
 import type { View } from '../state/navigation'
 
 interface ContextCardProps {
@@ -18,9 +19,11 @@ interface ContextCardProps {
   index: GraphIndex
   view: View
   onOpenDetails: () => void
+  /** M5: start a change rehearsal for the focused module. */
+  onRehearse?: (id: string) => void
 }
 
-export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardProps) {
+export function ContextCard({ graph, index, view, onOpenDetails, onRehearse }: ContextCardProps) {
   if (view.kind === 'overview') {
     const cycles = graph.nodes.filter((n) => {
       const m = moduleMetrics(index, n.id)
@@ -104,6 +107,11 @@ export function ContextCard({ graph, index, view, onOpenDetails }: ContextCardPr
         <p className="card-cycle">
           This part sits in an import loop. Review the loop together before changing it.
         </p>
+      )}
+      {onRehearse && (
+        <button type="button" className="card-action rehearse-button" data-testid="rehearse-context" onClick={() => onRehearse(view.moduleId)}>
+          {REHEARSAL_CONTEXT_BUTTON}
+        </button>
       )}
       <button type="button" className="card-action" onClick={onOpenDetails} data-testid="open-details">
         Open technical details

@@ -13,6 +13,13 @@ import { buildLegendModel } from './graph/legend'
 import type { LegendHighlight } from './graph/legend'
 import { goBack, navigate, resetNavigation } from './state/navigation'
 import type { NavigationState, View } from './state/navigation'
+import { planRehearsal } from './graph/rehearsal'
+import type { RehearsalPlan } from './graph/rehearsal'
+import { buildTour } from './graph/tour'
+import type { TourModel } from './graph/tour'
+import { REHEARSAL_CLEAR_HINT, REHEARSAL_CLEAR_LABEL, REHEARSAL_NAV_BUTTON, REHEARSAL_NAV_HINT } from './graph/rehearsalCopy'
+import { TOUR_HINT_STORAGE_KEY } from './graph/tourCopy'
+import { rehearseParamFromHash } from './routes'
 import { GraphView } from './components/GraphView'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Breadcrumbs } from './components/Breadcrumbs'
@@ -20,6 +27,8 @@ import { SearchBox } from './components/SearchBox'
 import { FloatingLegend } from './components/FloatingLegend'
 import { ContextCard } from './components/ContextCard'
 import { DetailsPanel } from './components/DetailsPanel'
+import { RehearsalCard } from './components/RehearsalPanel'
+import { TourHint, TourOverlay } from './components/TourOverlay'
 import type { LoadedSession } from './state/analysis'
 
 function useReducedMotion(): boolean {
@@ -55,6 +64,17 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   const [coverageOpen, setCoverageOpen] = useState(false)
   const [technical, setTechnical] = useState(false)
   const [highlight, setHighlight] = useState<LegendHighlight>(null)
+  /** M5 rehearsal: the hypothetical change (module ids); null = not rehearsing. */
+  const [rehearsal, setRehearsal] = useState<string[] | null>(null)
+  /** M5 guided tour: current step index; null = closed. */
+  const [tourStep, setTourStep] = useState<number | null>(null)
+  const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(TOUR_HINT_STORAGE_KEY) === 'dismissed'
+    } catch {
+      return false // quota-safe: the hint simply reappears next visit
+    }
+  })
   const mainRef = useRef<HTMLElement | null>(null)
   const detailsRef = useRef<HTMLDivElement | null>(null)
 
@@ -69,8 +89,95 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   )
   const validationErrors = useMemo(() => validateRepositoryGraph(graph), [graph])
 
+  // M5: rehearsal plan + tour model, both pure functions of the loaded graph.
+  const rehearsalPlan: RehearsalPlan | null = useMemo(() => {
+    if (rehearsal == null || rehearsal.length === 0) return null
+    try {
+      return planRehearsal(graph, index, rehearsal)
+    } catch {
+      return null // unknown id (e.g. from a stale hash): no silent partial state
+    }
+  }, [graph, index, rehearsal])
+  const tour = useMemo<TourModel>(() => buildTour(graph, index), [graph, index])
+
   const openModule = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'focus', moduleId: id } })
   const openGroup = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'group', groupId: id } })
+
+  // ---- rehearsal actions -----------------------------------------------------
+  const startRehearsal = (id: string) => {
+    if (!index.nodeById.has(id)) return
+    setRehearsal([id])
+    openModule(id)
+    setDetailsOpen(false)
+  }
+  const addToRehearsal = (id: string) => {
+    if (!index.nodeById.has(id)) return
+    setRehearsal((current) => (current == null || current.includes(id) ? current : [...current, id]))
+  }
+  const removeFromRehearsal = (id: string) => {
+    setRehearsal((current) => {
+      if (current == null) return current
+      const next = current.filter((existing) => existing !== id)
+      return next.length > 0 ? next : null
+    })
+  }
+  const clearRehearsal = () => setRehearsal(null)
+
+  // Deep-link the rehearsal in the demo only: #/demo?rehearse=<ids>. Real
+  // sessions keep rehearsal state in memory (a hash param would imply the
+  // graph is still loaded when it is not — documented in docs/GRAPH_SCHEMA.md).
+  useEffect(() => {
+    if (!isDemo) return
+    const desired = rehearsal != null && rehearsal.length > 0
+      ? `#/demo?rehearse=${rehearsal.map((id) => encodeURIComponent(id)).join(',')}`
+      : '#/demo'
+    if (window.location.hash !== desired) window.location.hash = desired
+  }, [rehearsal, isDemo])
+  useEffect(() => {
+    if (!isDemo) return
+    const onHashChange = () => {
+      const ids = rehearseParamFromHash(window.location.hash)
+      setRehearsal((current) => {
+        const next = ids == null ? null : ids
+        const same =
+          (current == null && next == null) ||
+          (current != null && next != null && current.length === next.length && current.every((id, i) => id === next[i]))
+        return same ? current : next
+      })
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [isDemo])
+
+  // ---- tour actions ----------------------------------------------------------
+  const dismissTourHint = () => {
+    setTourHintDismissed(true)
+    try {
+      window.localStorage.setItem(TOUR_HINT_STORAGE_KEY, 'dismissed')
+    } catch {
+      // Storage may be unavailable/quota-capped; the app is unaffected.
+    }
+  }
+  const startTour = () => {
+    dismissTourHint()
+    setTourStep(0)
+  }
+  const closeTour = () => setTourStep(null)
+  const tourStepIndex = tourStep != null ? Math.min(tourStep, tour.steps.length - 1) : null
+  const tourGoto = (index: number) => {
+    if (index < 0 || index >= tour.steps.length) {
+      setTourStep(null)
+      return
+    }
+    setTourStep(index)
+  }
+  // Each tour step focuses the real graph through the navigation machine.
+  useEffect(() => {
+    if (tourStepIndex == null) return
+    const target = tour.steps[tourStepIndex]?.target
+    if (!target) return
+    dispatchNav({ type: 'navigate', view: target })
+  }, [tourStepIndex, tour])
 
   // Navigating returns the viewer to the hero graph.
   useEffect(() => {
@@ -84,26 +191,58 @@ export default function App({ session, isDemo, onExit }: AppProps) {
     }, 30)
   }
 
+  /** The rehearsal card's add-field entry: open details and focus the add input. */
+  const openDetailsToRehearsal = () => {
+    setDetailsOpen(true)
+    window.setTimeout(() => {
+      detailsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
+      document.querySelector<HTMLInputElement>('[data-testid=rehearsal-add-input]')?.focus()
+    }, 30)
+  }
+
   // The provenance chip is the always-reachable entry to the coverage panel:
-  // clicking it opens the details section with Coverage expanded.
+  // clicking it opens the details section with Coverage expanded (the header
+  // toggle closes it again).
   const openCoverage = () => {
     setDetailsOpen(true)
-    setCoverageOpen((open) => !open)
+    setCoverageOpen(true)
     window.setTimeout(() => {
       detailsRef.current?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' })
     }, 30)
   }
 
-  // Escape navigates back unless focus is in an input (search handles its own Escape).
+  // Escape: close the tour first, then clear a rehearsal, then navigate back.
+  // Focus in an input is exempt (search and the rehearsal add-field handle
+  // their own Escape).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-      if (event.key === 'Escape') dispatchNav({ type: 'back' })
+      if (event.key !== 'Escape') return
+      if (tourStepIndex != null) {
+        closeTour()
+        return
+      }
+      if (rehearsal != null) {
+        clearRehearsal()
+        return
+      }
+      dispatchNav({ type: 'back' })
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  })
+
+  // Session isolation: rehearsal and tour state belong to ONE loaded graph and
+  // must never leak into another session (demo <-> real, repo A <-> repo B).
+  const sessionKey = session.key
+  useEffect(() => {
+    setRehearsal(null)
+    setTourStep(null)
+    if (isDemo) window.location.hash = '#/demo'
+    else if (window.location.hash.startsWith('#/demo')) window.location.hash = '#/'
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on session identity change only
+  }, [sessionKey])
 
   // Dev-only legend regression harness (?selftest=1 in a DEV build).
   useEffect(() => {
@@ -111,6 +250,15 @@ export default function App({ session, isDemo, onExit }: AppProps) {
       void import('./dev/legendSelfTest').then((m) => m.mountLegendSelfTest())
     }
   }, [])
+
+  // Dev-only instrumentation (M5 E2E): expose the SAME loaded graph object so
+  // the harness can compare displayed figures against the pure engine without
+  // re-analyzing anything. Never set in production builds.
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      ;(window as unknown as Record<string, unknown>).__changescope = { graph, index }
+    }
+  }, [graph, index])
 
   return (
     <div className="app-shell">
@@ -188,6 +336,33 @@ export default function App({ session, isDemo, onExit }: AppProps) {
               </button>
             </div>
           )}
+          {view.kind === 'focus' && rehearsal == null && (
+            <button
+              type="button"
+              className="ghost-button rehearse-nav"
+              onClick={() => startRehearsal(view.moduleId)}
+              title={REHEARSAL_NAV_HINT}
+              data-testid="rehearse-nav"
+            >
+              {REHEARSAL_NAV_BUTTON}
+            </button>
+          )}
+          {rehearsal != null && (
+            <button
+              type="button"
+              className="ghost-button rehearse-nav"
+              onClick={clearRehearsal}
+              title={REHEARSAL_CLEAR_HINT}
+              data-testid="rehearse-nav-clear"
+            >
+              {REHEARSAL_CLEAR_LABEL}
+            </button>
+          )}
+          {tourStepIndex == null && (
+            <button type="button" className="ghost-button" onClick={startTour} data-testid="tour-start">
+              Take the tour
+            </button>
+          )}
           <button type="button" className="ghost-button" onClick={() => dispatchNav({ type: 'reset' })} data-testid="reset-view">
             Overview
           </button>
@@ -211,12 +386,31 @@ export default function App({ session, isDemo, onExit }: AppProps) {
               hops={hops}
               highlight={highlight}
               reducedMotion={reducedMotion}
+              rehearsalView={rehearsalPlan ? { changed: rehearsalPlan.changed.map((m) => m.id), candidateHops: new Map(rehearsalPlan.candidates.map((c) => [c.id, c.hopDistance])) } : null}
               onNodeClick={handleNodeClick}
               onBack={() => dispatchNav({ type: 'back' })}
             />
           </ErrorBoundary>
           <FloatingLegend legend={legend} highlight={highlight} onHighlightChange={setHighlight} />
-          <ContextCard graph={graph} index={index} view={view} onOpenDetails={openDetails} />
+          {rehearsalPlan ? (
+            <RehearsalCard plan={rehearsalPlan} onOpenDetails={openDetailsToRehearsal} onClear={clearRehearsal} />
+          ) : (
+            <ContextCard graph={graph} index={index} view={view} onOpenDetails={openDetails} onRehearse={startRehearsal} />
+          )}
+          {tourStepIndex != null && tour.steps[tourStepIndex] && (
+            <TourOverlay
+              step={tour.steps[tourStepIndex]!}
+              stepIndex={tourStepIndex}
+              totalSteps={tour.steps.length}
+              isSynthetic={tour.isSynthetic}
+              onBack={() => tourGoto(tourStepIndex - 1)}
+              onNext={() => tourGoto(tourStepIndex + 1)}
+              onClose={closeTour}
+            />
+          )}
+          {tourStepIndex == null && !tourHintDismissed && (
+            <TourHint onStart={startTour} onDismiss={dismissTourHint} />
+          )}
         </section>
 
         <DetailsPanel
@@ -224,14 +418,20 @@ export default function App({ session, isDemo, onExit }: AppProps) {
           index={index}
           view={view}
           groupColorOf={groupColorOf}
+          rehearsalPlan={rehearsalPlan}
           open={detailsOpen}
           onToggleOpen={() => setDetailsOpen((open) => !open)}
           coverageOpen={coverageOpen}
-          onToggleCoverage={openCoverage}
+          onToggleCoverage={() => setCoverageOpen((value) => !value)}
+          onOpenCoverage={openCoverage}
           technical={technical}
           onToggleTechnical={() => setTechnical((t) => !t)}
           onOpenModule={openModule}
           onOpenGroup={openGroup}
+          onRehearse={startRehearsal}
+          onAddChanged={addToRehearsal}
+          onRemoveChanged={removeFromRehearsal}
+          onClearRehearsal={clearRehearsal}
         />
         <div ref={detailsRef} aria-hidden="true" />
       </main>

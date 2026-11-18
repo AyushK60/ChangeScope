@@ -3617,3 +3617,513 @@ button {
     order: 3;
   }
 }
+
+/* =============================================================================
+   M5 — Change Rehearsal + Guided Tour (Drafting Table additions)
+   Vermilion stays reserved for impact + selection; no new hues are introduced.
+   ========================================================================== */
+
+/* ---------- rehearsal floating card (replaces the selection card) ---------- */
+
+.rehearsal-card::before {
+  content: "Rehearsal";
+  background: var(--vermilion);
+}
+
+.rehearsal-card-title {
+  font-size: 17px;
+}
+
+.rehearsal-stamp {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--vermilion);
+  color: var(--vermilion-deep);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.rehearsal-card strong {
+  color: var(--vermilion-deep);
+  overflow-wrap: anywhere;
+}
+
+.rehearsal-card .card-action + .card-action {
+  margin-top: 8px;
+}
+
+.rehearsal-clear:hover:not(:disabled) {
+  background: var(--vermilion-deep);
+  border-color: var(--vermilion-deep);
+}
+
+/* ---------- rehearse buttons (inspector / context card / nav rail) --------- */
+
+.rehearse-button,
+.rehearse-nav {
+  border-color: var(--vermilion);
+  color: var(--vermilion-deep);
+}
+
+.rehearse-button:hover:not(:disabled),
+.rehearse-nav:hover:not(:disabled) {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+}
+
+/* ---------- rehearsal panel (details section) ------------------------------ */
+
+.rehearsal-panel h2 {
+  color: var(--vermilion-deep);
+}
+
+.rehearsal-changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+
+.rehearsal-changed-label {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.rehearsal-changed-chip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--vermilion);
+  background: var(--paper-bright);
+}
+
+.rehearsal-changed-name {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px 4px 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--vermilion-deep);
+  cursor: pointer;
+}
+
+.rehearsal-changed-name:hover {
+  text-decoration: underline;
+}
+
+.rehearsal-changed-remove {
+  appearance: none;
+  border: 0;
+  border-left: 1px solid var(--vermilion);
+  background: transparent;
+  padding: 4px 7px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--vermilion-deep);
+  cursor: pointer;
+}
+
+.rehearsal-changed-remove:hover {
+  background: var(--vermilion);
+  color: var(--paper-bright);
+}
+
+.rehearsal-add {
+  position: relative;
+  margin: 10px 0 0;
+  max-width: 420px;
+}
+
+.rehearsal-add input {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-bright);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.rehearsal-add input:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 1px;
+}
+
+.rehearsal-add-results {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow-close);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.rehearsal-summary {
+  margin: 12px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--vermilion);
+  background: rgba(200, 69, 29, 0.05);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.rehearsal-hopgroup h3 {
+  margin: 16px 0 4px;
+}
+
+.rehearsal-row {
+  border-bottom: 1px dashed var(--rule);
+}
+
+.rehearsal-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rehearsal-hop-chip {
+  display: inline-block;
+  min-width: 15px;
+  margin-right: 4px;
+  padding: 1px 4px;
+  border: 1px solid var(--vermilion);
+  color: var(--vermilion-deep);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  text-align: center;
+}
+
+.rehearsal-paths summary {
+  margin: 3px 0 4px 14px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.rehearsal-paths summary:hover {
+  color: var(--ink);
+}
+
+.rehearsal-paths summary::marker {
+  color: var(--vermilion-deep);
+}
+
+.rehearsal-path {
+  margin: 8px 0 10px 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--vermilion);
+}
+
+.rehearsal-hop {
+  margin: 5px 0 0 14px;
+  padding-left: 8px;
+  border-left: 2px solid var(--rule);
+}
+
+.rehearsal-hop-rule {
+  font-size: 9px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.rehearsal-hop-evidence {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rehearsal-omitted {
+  margin: 6px 0 0;
+  color: var(--vermilion-deep);
+}
+
+.rehearsal-budget {
+  margin: 12px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--vermilion);
+}
+
+.rehearsal-tests {
+  margin: 18px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.rehearsal-tests h4 {
+  margin: 10px 0 2px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.rehearsal-tests-caveat {
+  margin: 10px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--ochre);
+  background: rgba(154, 106, 18, 0.05);
+}
+
+.rehearsal-facts {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.rehearsal-facts li {
+  margin: 4px 0;
+}
+
+.rehearsal-limits {
+  margin: 6px 0 10px;
+}
+
+.rehearsal-coverage-link {
+  max-width: 260px;
+}
+
+/* ---------- guided tour overlay + hint ------------------------------------- */
+
+.tour-overlay {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 20;
+  width: min(420px, calc(100% - 40px));
+  padding: 18px 16px 14px;
+  border: 1px solid var(--ink);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow-sheet);
+}
+
+.tour-overlay::before {
+  content: "Tour";
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  padding: 3px 8px 4px;
+  background: var(--blueprint);
+  color: var(--paper-bright);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.tour-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tour-kicker {
+  flex: 1 1 auto;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+}
+
+.tour-counter {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  color: var(--blueprint);
+  text-transform: uppercase;
+}
+
+.tour-close {
+  appearance: none;
+  border: 1px solid var(--rule-strong);
+  background: transparent;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.tour-close:hover {
+  background: var(--ink);
+  color: var(--paper-bright);
+}
+
+.tour-title {
+  margin: 8px 0 4px;
+  font-family: var(--display);
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.tour-body p {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.tour-synthetic {
+  margin: 8px 0 0;
+  padding: 5px 8px;
+  border-left: 3px solid var(--ochre);
+  background: rgba(154, 106, 18, 0.07);
+  font-family: var(--mono);
+  font-size: 8.5px;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  color: #7a530c;
+}
+
+.tour-fineprint {
+  margin: 8px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+.tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tour-button {
+  width: auto;
+  margin-top: 0;
+  padding: 7px 12px;
+  flex: 0 0 auto;
+}
+
+.tour-next {
+  background: var(--blueprint);
+  border-color: var(--blueprint);
+  color: var(--paper-bright);
+}
+
+.tour-next:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.tour-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.tour-skip {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.tour-skip:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.tour-hint {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 18;
+  width: min(320px, calc(100% - 40px));
+  padding: 14px 14px 12px;
+  border: 1px dashed var(--rule-strong);
+  background: var(--paper-bright);
+  box-shadow: var(--shadow-close);
+}
+
+.tour-hint-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.tour-hint-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.tour-hint-start {
+  width: auto;
+  margin-top: 0;
+  padding: 6px 12px;
+}
+
+.tour-hint-dismiss {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.tour-hint-dismiss:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.rehearsal-readout {
+  border-color: var(--vermilion);
+  color: var(--vermilion-deep);
+}
+
+/* ---------- narrow viewports ----------------------------------------------- */
+
+@media (max-width: 900px) {
+  .tour-overlay {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: 12px;
+  }
+
+  .tour-hint {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .rehearsal-row-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}

@@ -55,6 +55,12 @@ interface GraphViewProps {
   hops: 1 | 2
   highlight: LegendHighlight
   reducedMotion: boolean
+  /**
+   * M5 rehearsal emphasis: changed modules (vermilion — the reserved impact +
+   * selection hue), candidates by hop distance (undimmed; 1-hop candidates
+   * keep labels), everything else dimmed. Derived from the pure engine plan.
+   */
+  rehearsalView: { changed: string[]; candidateHops: Map<string, number> } | null
   onNodeClick: (id: string) => void
   /** Semantic zoom-out: one level back (group -> overview, focus -> group). */
   onBack: () => void
@@ -73,6 +79,7 @@ export function GraphView({
   hops,
   highlight,
   reducedMotion,
+  rehearsalView,
   onNodeClick,
   onBack,
 }: GraphViewProps) {
@@ -1489,10 +1496,11 @@ export function GraphView({
     }
   }, [hoveredId, reducedMotion])
 
-  // Presentation emphasis: legend highlight and hover focus share ONE renderer,
-  // so both never fight over the same node colors. Hovering adds a soft
-  // neighbourhood spotlight — the hovered part and its direct connections keep
-  // full ink, everything else recedes. Visibility itself is never touched.
+  // Presentation emphasis: legend highlight, hover focus and the rehearsal
+  // share ONE renderer, so they never fight over the same node colors.
+  // Hovering adds a soft neighbourhood spotlight — the hovered part and its
+  // direct connections keep full ink, everything else recedes. Visibility
+  // itself is never touched.
   useEffect(() => {
     const sigma = sigmaRef.current
     const universe = universeRef.current
@@ -1505,6 +1513,45 @@ export function GraphView({
       if (g.getNodeAttribute(node, 'highlighted')) g.setNodeAttribute(node, 'highlighted', false)
     })
     if (hovered) g.setNodeAttribute(hovered, 'highlighted', true)
+
+    // Rehearsal emphasis takes precedence: changed modules in the reserved
+    // vermilion, candidates at full ink by hop distance, non-candidates dim.
+    if (rehearsalView != null) {
+      const changedSet = new Set(rehearsalView.changed)
+      const inRehearsal = (id: string) => changedSet.has(id) || rehearsalView.candidateHops.has(id)
+      for (const node of universe.nodes) {
+        const present = presentation.nodes.get(node.id)
+        if (!present || !present.visible) continue
+        const attrs = g.getNodeAttributes(node.id) as { baseColor: string; labelFull: string }
+        const hop = rehearsalView.candidateHops.get(node.id)
+        if (changedSet.has(node.id)) {
+          g.setNodeAttribute(node.id, 'color', PALETTE.accent)
+          g.setNodeAttribute(node.id, 'label', attrs.labelFull)
+        } else if (hop !== undefined) {
+          g.setNodeAttribute(node.id, 'color', attrs.baseColor)
+          g.setNodeAttribute(node.id, 'label', hop === 1 ? attrs.labelFull : present.label)
+        } else {
+          g.setNodeAttribute(node.id, 'color', PALETTE.dimNode)
+          g.setNodeAttribute(node.id, 'label', '')
+        }
+      }
+      for (const edge of universe.edges) {
+        const present = presentation.edges.get(edge.id)
+        if (!present || !present.visible) continue
+        const [source, target] = g.extremities(edge.id)
+        if (inRehearsal(source) && inRehearsal(target)) {
+          // Impact chains keep the incoming (vermilion) import hue.
+          g.setEdgeAttribute(edge.id, 'color', edgeColor('incoming'))
+          g.setEdgeAttribute(edge.id, 'size', 2.1)
+        } else {
+          g.setEdgeAttribute(edge.id, 'color', PALETTE.dimEdge)
+          g.setEdgeAttribute(edge.id, 'size', Math.max(0.4, present.size * 0.5))
+        }
+      }
+      sigma.refresh()
+      ;(sigma as unknown as { render: () => void }).render()
+      return
+    }
 
     // Hovering an area hub means the area, not a hub with no edges: spotlight
     // every member (and every edge that touches the area) instead of dimming
@@ -1596,7 +1643,7 @@ export function GraphView({
 
     sigma.refresh()
     ;(sigma as unknown as { render: () => void }).render()
-  }, [highlight, hoveredId, view, hops])
+  }, [highlight, hoveredId, view, hops, rehearsalView])
 
   const trackMouse = (event: React.MouseEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -1726,6 +1773,11 @@ export function GraphView({
             {density.mode === 'aggregate'
               ? 'FULL AGGREGATE · TRUNKS ONLY'
               : 'DENSE SCALE · HAIRLINES AGGREGATED'}
+          </span>
+        )}
+        {rehearsalView != null && (
+          <span className="readout-scale rehearsal-readout" data-testid="rehearsal-readout">
+            REHEARSAL · {rehearsalView.changed.length} CHANGED · {rehearsalView.candidateHops.size} CANDIDATES
           </span>
         )}
       </div>

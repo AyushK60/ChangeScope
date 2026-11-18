@@ -5,6 +5,9 @@
  */
 
 export const TOUR_TITLE = 'Guided tour'
+
+/** localStorage key for the one-time hint dismissal (quota-safe, try/catch). */
+export const TOUR_HINT_STORAGE_KEY = 'changescope:tour-hint:v1'
 export const TOUR_HINT_TEXT = 'First time here? Take a short tour of this graph — six steps, built from the data on screen.'
 export const TOUR_HINT_START = 'Take the tour'
 export const TOUR_HINT_DISMISS = 'Dismiss the tour hint'
