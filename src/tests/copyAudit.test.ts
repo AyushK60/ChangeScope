@@ -9,15 +9,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import * as rehearsalCopy from '../graph/rehearsalCopy'
 import * as tourCopy from '../graph/tourCopy'
 import { IMPACT_DISCLAIMER, NAVIGATION_HINT, SIZE_DISCLAIMER, TERMS } from '../graph/plainLanguage'
-
-const HERE = dirname(fileURLToPath(import.meta.url))
-const SRC = join(HERE, '..')
+// Raw sources: the audit scans the exact shipped strings without Node builtins.
+import rehearsalPanelSource from '../components/RehearsalPanel.tsx?raw'
+import tourOverlaySource from '../components/TourOverlay.tsx?raw'
+import rehearsalEngineSource from '../graph/rehearsal.ts?raw'
+import tourEngineSource from '../graph/tour.ts?raw'
 
 const BANNED: RegExp[] = [
   /\bwill\s+break\b/i,
@@ -40,8 +39,7 @@ function exportedStrings(module_: Record<string, unknown>): string[] {
 }
 
 /** Component source with comments removed — only rendered string material remains. */
-function sourceWithoutComments(relativePath: string): string {
-  const source = readFileSync(join(SRC, relativePath), 'utf8')
+function sourceWithoutComments(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/^\s*\/\/.*$/gm, ' ')
@@ -67,20 +65,18 @@ describe('banned-phrase audit: tour copy', () => {
   })
 })
 
-describe('banned-phrase audit: rehearsal + tour components', () => {
+describe('banned-phrase audit: rehearsal + tour components and engines', () => {
   it('RehearsalPanel renders none of the banned phrases', () => {
-    const hits = bannedHits(sourceWithoutComments('components/RehearsalPanel.tsx'))
-    expect(hits).toEqual([])
+    expect(bannedHits(sourceWithoutComments(rehearsalPanelSource))).toEqual([])
   })
 
   it('TourOverlay renders none of the banned phrases', () => {
-    const hits = bannedHits(sourceWithoutComments('components/TourOverlay.tsx'))
-    expect(hits).toEqual([])
+    expect(bannedHits(sourceWithoutComments(tourOverlaySource))).toEqual([])
   })
 
   it('the engine view-models never fabricate prediction language', () => {
-    expect(bannedHits(sourceWithoutComments('graph/rehearsal.ts'))).toEqual([])
-    expect(bannedHits(sourceWithoutComments('graph/tour.ts'))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(rehearsalEngineSource))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(tourEngineSource))).toEqual([])
   })
 })
 

@@ -64,8 +64,15 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   const [coverageOpen, setCoverageOpen] = useState(false)
   const [technical, setTechnical] = useState(false)
   const [highlight, setHighlight] = useState<LegendHighlight>(null)
-  /** M5 rehearsal: the hypothetical change (module ids); null = not rehearsing. */
-  const [rehearsal, setRehearsal] = useState<string[] | null>(null)
+  /** M5 rehearsal: the hypothetical change (module ids); null = not rehearsing.
+   *  Demo deep-links restore from #/demo?rehearse=<ids> on first render; ids
+   *  that no longer exist are dropped rather than breaking the session. */
+  const [rehearsal, setRehearsal] = useState<string[] | null>(() => {
+    if (!isDemo) return null
+    const ids = rehearseParamFromHash(window.location.hash)
+    const valid = ids?.filter((id) => index.nodeById.has(id)) ?? null
+    return valid != null && valid.length > 0 ? valid : null
+  })
   /** M5 guided tour: current step index; null = closed. */
   const [tourStep, setTourStep] = useState<number | null>(null)
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
@@ -235,13 +242,13 @@ export default function App({ session, isDemo, onExit }: AppProps) {
 
   // Session isolation: rehearsal and tour state belong to ONE loaded graph and
   // must never leak into another session (demo <-> real, repo A <-> repo B).
+  // The URL hash is deliberately untouched here: a stale demo rehearse param
+  // is inert for a real session (the listener below is demo-only), and
+  // Landing legitimately points freshly loaded sessions at #/demo.
   const sessionKey = session.key
   useEffect(() => {
     setRehearsal(null)
     setTourStep(null)
-    if (isDemo) window.location.hash = '#/demo'
-    else if (window.location.hash.startsWith('#/demo')) window.location.hash = '#/'
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on session identity change only
   }, [sessionKey])
 
   // Dev-only legend regression harness (?selftest=1 in a DEV build).

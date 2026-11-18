@@ -168,8 +168,11 @@ export function RehearsalPanel({
               onAddChanged(addable[0].id)
               setQuery('')
             } else if (event.key === 'Escape') {
+              // First Escape clears the query; when it is already empty the
+              // next Escape (handled globally) clears the whole rehearsal.
               event.stopPropagation()
-              setQuery('')
+              if (query.trim() !== '') setQuery('')
+              else addInputRef.current?.blur()
             }
           }}
         />

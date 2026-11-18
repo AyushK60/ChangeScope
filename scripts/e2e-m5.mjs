@@ -830,6 +830,12 @@ flows['narrow-390'] = async (snap) => {
   const panelOverflow = await horizontalOverflow()
   check('no overflow at 390 (rehearsal panel)', panelOverflow.overflow === false, JSON.stringify(panelOverflow))
   await snap('rehearsal-390')
+  // The hard-rule trio: 1440 / 900 / 390 must all be overflow-free.
+  await setViewport(900, 1000)
+  const mediumOverflow = await horizontalOverflow()
+  check('no overflow at 900 (rehearsal)', mediumOverflow.overflow === false, JSON.stringify(mediumOverflow))
+  await snap('rehearsal-900')
+  await setViewport(390, 844, true)
   // Two Escapes: the first may land while the panel/viewport transition is
   // settling at 390 (mobile emulation); a second is a no-op when clear.
   await pressEscape()
