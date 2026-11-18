@@ -11,43 +11,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildGraphIndex } from '../graph/graphUtils'
 import { SYNTHETIC_GRAPH } from '../fixtures/syntheticRepo'
-import type { DependencyEdge, ModuleKind, ModuleNode, RepositoryGraph, UnresolvedRelation } from '../graph/types'
+import type { ModuleNode, RepositoryGraph, UnresolvedRelation } from '../graph/types'
 import { UnknownModuleError, planRehearsal, testNamingMatches } from '../graph/rehearsal'
 import type { RehearsalPlan } from '../graph/rehearsal'
 import { REHEARSAL_LIMITS_NOTE, REHEARSAL_TESTS_EXCLUDED_NOTE, REHEARSAL_NO_DEPENDENTS } from '../graph/rehearsalCopy'
-
-/** Minimal graph builder: ids are file paths; edges are `importer -> imported`. */
-function graphOf(
-  edges: Array<[string, string]>,
-  overrides: Partial<Record<string, ModuleKind | { kind: ModuleKind; language: string }>> = {},
-  options: { unresolved?: UnresolvedRelation[]; coverageNotes?: string[] } = {},
-): RepositoryGraph {
-  const ids = [...new Set([...edges.flat(), ...Object.keys(overrides)])]
-  const nodes: ModuleNode[] = ids.map((id) => ({
-    id,
-    path: id,
-    language: typeof overrides[id] === 'object' ? (overrides[id] as { language: string }).language as ModuleNode['language'] : 'typescript',
-    groupId: 'g:all',
-    kind: overrides[id] === undefined ? 'module' : typeof overrides[id] === 'object' ? (overrides[id] as { kind: ModuleKind }).kind : (overrides[id] as ModuleKind),
-  }))
-  const edgeRows: DependencyEdge[] = edges.map(([source, target]) => ({
-    id: `e:${source}->${target}`,
-    source,
-    target,
-    relationType: 'import',
-    // Line numbers present (real in a real parser); the synthetic fixture omits them.
-    evidence: [{ file: source, line: 3, origin: 'test-fixture', note: 'test fixture evidence' }],
-  }))
-  return {
-    schemaVersion: '0.1',
-    repository: { source: 'synthetic', identity: 'test/rehearsal-fixture', revision: null, analyzedAt: '2026-11-19T00:00:00.000Z', languages: ['typescript'] },
-    nodes,
-    edges: edgeRows,
-    groups: [{ id: 'g:all', label: 'all', parentId: null, nodeIds: ids, method: 'explicit' }],
-    unresolved: options.unresolved ?? [],
-    coverage: { supportedFiles: ids.length, skippedFiles: 0, notes: options.coverageNotes ?? [] },
-  }
-}
+import { graphOf } from './fixtures/rehearsalFixture'
 
 const hopNodes = (plan: RehearsalPlan): string[] => plan.candidates.map((c) => c.id)
 const pathStrings = (plan: RehearsalPlan, id: string): string[] =>
