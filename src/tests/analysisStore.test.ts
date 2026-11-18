@@ -151,6 +151,19 @@ describe('run-token race — demo click while a GitHub analysis is in flight', (
 })
 
 describe('honest session keys for real graphs', () => {
+  it('formats a GitHub epoch-seconds rate-limit reset without "Invalid Date"', async () => {
+    const store = makeStore(() => Promise.reject(new GitHubRateLimitError('GitHub API rate limit exhausted; analysis aborted (no partial fake data).', '1787038544')))
+    store.analyze('octo/real')
+    await settle()
+    const { analysis } = store.getSnapshot()
+    expect(analysis.kind).toBe('error')
+    if (analysis.kind === 'error') {
+      expect(analysis.title).toBe('GitHub rate limit reached')
+      expect(analysis.message).not.toContain('Invalid Date')
+      expect(analysis.message).toMatch(/resets \d{1,2}:\d{2}:\d{2}/)
+    }
+  })
+
   it('an unsaved real graph keys as live:<fullName>@<sha> and is not demo', async () => {
     const store = makeStore(() => Promise.resolve(resultOf(realGraph())), memoryStorage(true))
     store.analyze('octo/real')

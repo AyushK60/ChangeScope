@@ -198,9 +198,11 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
         if (known.name === 'RepoTooLargeError') title = 'Repository too large for bounded analysis'
         if (known.name === 'GitHubRateLimitError') {
           title = 'GitHub rate limit reached'
-          message = known.resetAt
-            ? `${message} (resets ${new Date(known.resetAt).toLocaleTimeString()})`
-            : message
+          // GitHub's x-ratelimit-reset is epoch SECONDS; a bare numeric string
+          // is not a valid input to `new Date()` — scale it before formatting.
+          const resetSeconds = known.resetAt != null && /^\d{9,12}$/.test(known.resetAt) ? Number(known.resetAt) * 1000 : null
+          const resetMs = resetSeconds ?? (known.resetAt != null ? Date.parse(known.resetAt) : Number.NaN)
+          message = Number.isFinite(resetMs) ? `${message} (resets ${new Date(resetMs).toLocaleTimeString()})` : message
         }
         if (known.name === 'GitHubError' && known.message !== undefined && known.message.includes('404')) {
           title = 'Repository not found'

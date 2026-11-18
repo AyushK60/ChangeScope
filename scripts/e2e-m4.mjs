@@ -281,6 +281,10 @@ async function flow(name, fn) {
   const shots = []
   try {
     await fn((shotName) => shot(shotName).then((s) => { shots.push(s); return s }))
+    if (flowData.partial) {
+      status = 'PARTIAL'
+      error = flowData.partial
+    }
   } catch (caught) {
     status = 'FAIL'
     error = String(caught.message ?? caught)
@@ -371,12 +375,11 @@ try {
       if (earlyError && /rate limit/i.test(earlyError)) {
         const hasRecent = await evaluate(`!!document.querySelector('[data-testid=landing-recents]')`)
         if (hasRecent) {
-          flowData.checks.push({ label: 'PARTIAL fallback: quota exhausted, opening cached snapshot instead of faking a cold ingest', ok: true })
-          const recentSelector = `[data-testid=landing-recents] .landing-recent`
-          await click(recentSelector)
+          flowData.partial = 'GitHub unauthenticated quota exhausted — figures below come from the cached snapshot, NOT a cold ingest'
+          flowData.checks.push({ label: 'PARTIAL fallback: quota exhausted, opening the cached snapshot instead of faking a cold ingest', ok: true })
+          await click('[data-testid=landing-recents] .landing-recent')
         } else {
-          results.push({ name: `real cold ingest — ${repo.url}`, status: 'PARTIAL', error: 'GitHub unauthenticated quota exhausted; no cached snapshot in this fresh browser profile', checks: flowData.checks })
-          console.log(`PARTIAL  real cold ingest — ${repo.url} (quota exhausted)`)
+          flowData.partial = 'GitHub unauthenticated quota exhausted; no cached snapshot in this fresh browser profile'
           return
         }
       }
