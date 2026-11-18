@@ -166,6 +166,15 @@ async function click(selector) {
   await clickAt(center.x, center.y)
 }
 
+async function pressEnter() {
+  for (const type of ['keyDown', 'keyUp']) {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13,
+    })
+  }
+  await sleep(200)
+}
+
 async function type(selector, text) {
   await click(selector)
   await evaluate(`(() => {
@@ -290,7 +299,7 @@ async function flow(name, fn) {
     error = String(caught.message ?? caught)
     try { shots.push(await shot(name.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-fail')) } catch { /* final act */ }
   }
-  const entry = { name, status, checks: flowData.checks, consoleErrors: [...consoleErrors], networkLogs: [...networkLogs], shots, durationMs: Date.now() - started }
+  const entry = { name, status, data: { chip: flowData.chip, counts: flowData.counts, languages: flowData.languages, coverage: flowData.coverage, truncation: flowData.truncation, focusedModule: flowData.focusedModule, hubModule: flowData.hubModule, drilledGroup: flowData.drilledGroup, evidenceSample: flowData.evidenceSample }, checks: flowData.checks, consoleErrors: [...consoleErrors], networkLogs: [...networkLogs], shots, durationMs: Date.now() - started }
   if (error) entry.error = error
   results.push(entry)
   console.log(`${status === 'PASS' ? 'PASS' : 'FAIL'}  ${name}${error ? ' — ' + error : ''}`)
@@ -421,10 +430,11 @@ try {
       // Zero console errors so far.
       check('zero console errors during ingest + coverage', consoleErrors.length === 0, consoleErrors.join(' | '))
 
-      // Search a real module name and open its details.
+      // Search a real module name and open its details (Enter picks the
+      // first hit — real typing, real keyboard event, real navigation).
       await type('[data-testid=search-input]', repo.searchModule)
-      await waitFor(`!!document.querySelector('[data-testid=search-results]')`)
-      await click('[data-testid=search-results] .search-hit')
+      await waitFor(`(() => { const r = document.querySelector('[data-testid=search-results]'); return r && r.querySelectorAll('.search-hit').length > 0 })()`)
+      await pressEnter()
       await waitFor(`!!document.querySelector('[data-testid=inspector-module]')`)
       flowData.focusedModule = await textOf('.module-title')
 
