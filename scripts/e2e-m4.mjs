@@ -37,6 +37,7 @@ const BROWSER =
   process.env.E2E_BROWSER ??
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const SKIP_REAL = process.argv.includes('--skip-real')
+const SKIP_DEMO = process.argv.includes('--skip-demo')
 const ONLY = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7)
 
 const REPOS = [
@@ -223,6 +224,41 @@ async function landingErrorText() {
 
 async function startInterception() {
   await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*api.github.com*', requestStage: 'Request' }] })
+}
+
+const CORS_PREFLIGHT = [
+  { name: 'access-control-allow-origin', value: '*' },
+  { name: 'access-control-allow-methods', value: 'GET, OPTIONS' },
+  { name: 'access-control-allow-headers', value: 'accept, authorization, x-github-api-version, content-type' },
+  { name: 'content-type', value: 'text/plain' },
+]
+
+async function fulfillJson(params, status, headers, bodyObject) {
+  // The page's fetch sends custom headers (X-GitHub-Api-Version), so a CORS
+  // preflight OPTIONS arrives first — answer it correctly or the browser
+  // turns the real response into a TypeError before our status is seen.
+  if (params.request.method === 'OPTIONS') {
+    await cdp.send('Fetch.fulfillRequest', {
+      requestId: params.requestId,
+      responseCode: 204,
+      responseHeaders: CORS_PREFLIGHT,
+      body: '',
+    })
+    return
+  }
+  await cdp.send('Fetch.fulfillRequest', {
+    requestId: params.requestId,
+    responseCode: status,
+    responseHeaders: [
+      { name: 'content-type', value: 'application/json' },
+      { name: 'access-control-allow-origin', value: '*' },
+      // Without expose-headers the page's response.headers.get() cannot see
+      // the x-ratelimit-* values the app reads — real GitHub sends these too.
+      { name: 'access-control-expose-headers', value: 'x-ratelimit-remaining, x-ratelimit-reset' },
+      ...headers,
+    ],
+    body: Buffer.from(JSON.stringify(bodyObject)).toString('base64'),
+  })
 }
 
 async function stopInterception() {
@@ -463,17 +499,10 @@ try {
   await flow('negative — simulated rate limit (CDP Fetch: 403 + remaining 0)', async (snap) => {
     await freshLanding()
     respondToPaused = async (params) => {
-      await cdp.send('Fetch.fulfillRequest', {
-        requestId: params.requestId,
-        responseCode: 403,
-        responseHeaders: [
-          { name: 'content-type', value: 'application/json' },
-          { name: 'access-control-allow-origin', value: '*' },
-          { name: 'x-ratelimit-remaining', value: '0' },
-          { name: 'x-ratelimit-reset', value: String(Math.floor(Date.now() / 1000) + 600) },
-        ],
-        body: Buffer.from(JSON.stringify({ message: 'API rate limit exceeded' })).toString('base64'),
-      })
+      await fulfillJson(params, 403, [
+        { name: 'x-ratelimit-remaining', value: '0' },
+        { name: 'x-ratelimit-reset', value: String(Math.floor(Date.now() / 1000) + 600) },
+      ], { message: 'API rate limit exceeded' })
     }
     await startInterception()
     try {
@@ -520,19 +549,8 @@ try {
       } else if (url.includes('/git/trees/')) {
         body = { truncated: true, tree: [{ path: 'src/index.js', type: 'blob', sha: 'b1', size: 10 }] }
       }
-      if (body) {
-        await cdp.send('Fetch.fulfillRequest', {
-          requestId: params.requestId,
-          responseCode: 200,
-          responseHeaders: [
-            { name: 'content-type', value: 'application/json' },
-            { name: 'access-control-allow-origin', value: '*' },
-          ],
-          body: Buffer.from(JSON.stringify(body)).toString('base64'),
-        })
-      } else {
-        await cdp.send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'Failed' })
-      }
+      if (body) await fulfillJson(params, 200, [], body)
+      else await cdp.send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'Failed' })
     }
     await startInterception()
     try {
@@ -549,6 +567,9 @@ try {
   })
 
   // ------------------------------------------------------------ demo flow
+  if (SKIP_DEMO) {
+    console.log('SKIP   demo flow (--skip-demo)')
+  } else
   await flow('demo flow — synthetic labels everywhere, then real session replaces it', async (snap) => {
     await freshLanding()
     await click('[data-testid=explore-demo]')
