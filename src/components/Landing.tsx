@@ -170,7 +170,10 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                 <div className="landing-url-row">
                   <input
                     id="repo-url"
-                    type="url"
+                    type="text"
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
                     placeholder="github.com/owner/repository"
                     aria-label="Public GitHub repository URL"
                     value={url}
