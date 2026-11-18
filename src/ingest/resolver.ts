@@ -47,8 +47,11 @@ export interface Resolution {
 
 export const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.jsx', '.js', '.mjs', '.cjs'] as const
 
-/** Extensions recognized as analyzable code inputs. */
-export const CODE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'] as const
+/**
+ * Extensions recognized as analyzable code inputs. `.py` is included since M3
+ * (Python graph); `.pyi` stubs are deliberately excluded (see pyResolver.ts).
+ */
+export const CODE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py'] as const
 
 /** Asset extensions that a relative import may legitimately target; kept OUT of the graph. */
 export const ASSET_EXTENSIONS = new Set([

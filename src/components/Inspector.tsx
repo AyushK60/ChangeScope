@@ -484,7 +484,7 @@ function ModuleInspector({
         Edge evidence origin: <span className="mono">{evidenceOrigin(graph)}</span> —{' '}
         {graph.repository.source === 'synthetic'
           ? 'synthetic demo data; no line numbers are fabricated.'
-          : 'import statement positions from the static JS/TS scanner of the pinned revision.'}
+          : `import statement positions from the static ${scannerLabel(graph)} scanner of the pinned revision.`}
       </p>
     </section>
   )
@@ -494,6 +494,16 @@ function ModuleInspector({
 function evidenceOrigin(graph: RepositoryGraph): string {
   const first = graph.edges[0]?.evidence[0]?.origin ?? 'unspecified'
   return first
+}
+
+/** Scanner honesty label derived from the languages actually present in nodes. */
+function scannerLabel(graph: RepositoryGraph): string {
+  const langs = new Set(graph.repository.languages)
+  const jsTs = langs.has('javascript') || langs.has('typescript')
+  const py = langs.has('python')
+  if (jsTs && py) return 'JS/TS and Python'
+  if (py) return 'Python'
+  return 'JS/TS'
 }
 
 function NeighborRow({  id,

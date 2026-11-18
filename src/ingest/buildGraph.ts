@@ -23,6 +23,8 @@ import type {
   UnresolvedRelation,
 } from '../graph/types'
 import { scanJsTsImports } from './jsImports'
+import { scanPythonImports, type RawPythonImport } from './pyImports'
+import { detectPythonRoots, makePyContext, resolvePythonImport, type PyResolvedRelation } from './pyResolver'
 import {
   isCodePath,
   parseTsconfigAliases,
@@ -33,7 +35,8 @@ import {
 } from './resolver'
 
 export const SCHEMA_VERSION: RepositoryGraph['schemaVersion'] = '0.1'
-const PARSER_ORIGIN = 'js-ts-importer@0.1'
+const JS_PARSER_ORIGIN = 'js-ts-importer@0.1'
+const PY_PARSER_ORIGIN = 'py-importer@0.1'
 
 export interface IntakeContext {
   /** imported package.json text, when present. */
@@ -49,15 +52,35 @@ export interface BuildResult {
   notes: string[]
 }
 
+/**
+ * Language of an analyzable code path. `.pyi` stub files are deliberately
+ * NOT Python here (they never reach this function: isCodePath excludes them);
+ * type stubs describe types, not the runtime import graph this tool models.
+ */
 function languageOf(path: string): ModuleLanguage | null {
   if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript'
   if (path.endsWith('.js') || path.endsWith('.jsx') || path.endsWith('.mjs') || path.endsWith('.cjs')) return 'javascript'
+  if (path.endsWith('.py')) return 'python'
   return null
 }
 
 export function moduleKindOf(path: string, packageMainFiles: readonly string[]): ModuleKind {
   const normalized = path.replace(/\\/g, '/')
   const base = normalized.split('/').pop() ?? normalized
+  // ---- Python classification (M3; decisions documented in docs/GRAPH_SCHEMA.md) ----
+  if (base.endsWith('.py')) {
+    // conftest.py inside a test directory drives tests → 'test'; elsewhere it
+    // is pytest configuration → 'config' (it is listed in both roles).
+    if (base === 'conftest.py') {
+      return /(^|\/)tests?(\/|$)/.test(normalized) ? 'test' : 'config'
+    }
+    if (/^test_.*\.py$/.test(base) || /_test\.py$/.test(base) || /(^|\/)tests?(\/|$)/.test(normalized)) return 'test'
+    if (base === '__main__.py' || base === 'manage.py' || base === 'wsgi.py' || base === 'asgi.py') return 'entrypoint'
+    if (base === 'setup.py' || base === 'noxfile.py') return 'config'
+    if (!normalized.includes('/') && (base === 'app.py' || base === 'main.py')) return 'entrypoint'
+    if (/(^|\/)scripts?(\/|$)/.test(normalized)) return 'script'
+    return 'module'
+  }
   if (/^(vite|next|webpack|rollup|jest|eslint|babel|vitest|playwright|prettier|tailwind|postcss|astro|remix|snowpack|esbuild|storybook|nuxt|stylelint|nx)\.config\./i.test(base)) return 'config'
   if (base === 'tsconfig.json' || base === 'package.json') return 'config'
   if (/\.test\.|\.spec\.|(^|\/)__tests__(\/|$)|(^|\/)tests?(\/|$)|(^|\/)specs?(\/|$)/i.test(normalized)) return 'test'
@@ -137,6 +160,7 @@ export function deriveRingGrouping(nodePaths: readonly string[]): RingGrouping {
 interface PendingEvidence {
   line?: number
   note?: string
+  origin: string
 }
 
 export interface GraphBuildStats {
@@ -145,11 +169,17 @@ export interface GraphBuildStats {
   dynamicImports: number
   requireSyntaxImports: number
   unresolved: number
+  /** Python star imports scanned (their names are never tracked). */
+  starImports: number
+  /** Dynamic calls with non-literal arguments: counted, never guessed. */
+  dynamicNonLiteral: number
 }
 
 /**
  * Build the graph. `files` may contain exactly ONE entry per path; entries
  * whose path is not a code extension are skipped and counted as skippedFiles.
+ * Mixed JS/TS + Python repositories are supported: each language is scanned
+ * with its own scanner/resolver and edges NEVER cross languages.
  */
 export function buildRepositoryGraphFromFiles(
   repository: RepositoryGraph['repository'],
@@ -159,6 +189,7 @@ export function buildRepositoryGraphFromFiles(
   const notes: string[] = []
   const nodePaths = [...files.keys()].filter(isCodePath).sort()
   const skippedFiles = files.size - nodePaths.length
+  const pyPaths = nodePaths.filter((p) => languageOf(p) === 'python')
 
   // ---- intake context ---------------------------------------------------------
   const packageName = readPackageName(intake.packageJsonText)
@@ -166,13 +197,30 @@ export function buildRepositoryGraphFromFiles(
   const tsconfig = intake.tsconfigText ? parseTsconfigAliases(intake.tsconfigText, '') : { aliases: [], baseUrl: null, notes: [] }
   notes.push(...tsconfig.notes)
 
-  const exists: FileExists = (path) => files.has(path)
+  // JS/TS resolution sees JS/TS files only — a cross-language edge is a
+  // contract violation, so a `.py` path can never satisfy a JS specifier.
+  const jsExists: FileExists = (path) => files.has(path) && languageOf(path) !== 'python'
   const resolveCtx = {
-    hasFile: exists,
+    hasFile: jsExists,
     packageName,
     aliases: tsconfig.aliases,
     extensions: RESOLVE_EXTENSIONS,
   }
+
+  // ---- python context (roots need the first segments of all absolute imports) --
+  const pyScans = new Map<string, RawPythonImport[]>()
+  const pyFirstSegments = new Set<string>()
+  for (const path of pyPaths) {
+    const source = files.get(path)
+    if (source == null) continue
+    const raws = scanPythonImports(source)
+    pyScans.set(path, raws)
+    for (const rel of raws) {
+      if (rel.level === 0 && rel.module !== '') pyFirstSegments.add(rel.module.split('.')[0] ?? rel.module)
+    }
+  }
+  const pyCtx = makePyContext(pyPaths)
+  const pyRoots = detectPythonRoots(pyPaths, pyFirstSegments)
 
   // ---- nodes -------------------------------------------------------------------
   const grouping = deriveRingGrouping(nodePaths)
@@ -190,12 +238,14 @@ export function buildRepositoryGraphFromFiles(
   const unresolved: UnresolvedRelation[] = []
   const stats: GraphBuildStats = {
     analyzedImports: 0, externalImports: 0, dynamicImports: 0, requireSyntaxImports: 0, unresolved: 0,
+    starImports: 0, dynamicNonLiteral: 0,
   }
   const externalReasons = new Map<string, number>()
 
   for (const sourcePath of nodePaths) {
     const source = files.get(sourcePath)
     if (source == null) continue
+    if (languageOf(sourcePath) === 'python') continue // scanned/resolved below
     const relations = scanJsTsImports(source)
     for (const relation of relations) {
       if (relation.relationType === 'type-import' && intake.includeTypeImports === false) continue
@@ -207,6 +257,7 @@ export function buildRepositoryGraphFromFiles(
       if (resolution.target != null) {
         attachEdge(edges, sourcePath, resolution.target, relation.relationType, {
           line: relation.line,
+          origin: JS_PARSER_ORIGIN,
           note: nodeEvidenceNote(relation.specifier, resolution, relation.requireSyntax),
         })
       } else if (resolution.kind === 'external-package') {
@@ -220,8 +271,58 @@ export function buildRepositoryGraphFromFiles(
           file: sourcePath,
           specifier: relation.specifier,
           reason: resolution.reason ?? 'specifying resolution failed',
-          evidence: [{ file: sourcePath, line: relation.line, origin: PARSER_ORIGIN, note: nodeEvidenceNote(relation.specifier, resolution, relation.requireSyntax) }],
+          evidence: [{ file: sourcePath, line: relation.line, origin: JS_PARSER_ORIGIN, note: nodeEvidenceNote(relation.specifier, resolution, relation.requireSyntax) }],
         })
+      }
+    }
+  }
+
+  // ---- python relations ----------------------------------------------------------
+  for (const sourcePath of pyPaths) {
+    const raws = pyScans.get(sourcePath)
+    if (raws == null) continue
+    for (const relation of raws) {
+      // Non-literal dynamic calls are counted but never guessed: no edge, no
+      // unresolved entry, only an honest coverage note.
+      if (relation.nonLiteral) {
+        stats.analyzedImports += 1
+        stats.dynamicImports += 1
+        stats.dynamicNonLiteral += 1
+        continue
+      }
+      if (relation.relationType === 'type-import' && intake.includeTypeImports === false) continue
+      stats.analyzedImports += 1
+      if (relation.relationType === 'dynamic-import') stats.dynamicImports += 1
+      if (relation.star) stats.starImports += 1
+
+      const resolutions: PyResolvedRelation[] = resolvePythonImport(relation, sourcePath, pyCtx, pyRoots)
+      for (const resolution of resolutions) {
+        if (resolution.target != null) {
+          attachEdge(edges, sourcePath, resolution.target, relation.relationType, {
+            line: relation.line,
+            origin: PY_PARSER_ORIGIN,
+            note: pyEvidenceNote(relation, resolution),
+          })
+          for (const extra of resolution.extraTargets) {
+            attachEdge(edges, sourcePath, extra, relation.relationType, {
+              line: relation.line,
+              origin: PY_PARSER_ORIGIN,
+              note: `parent package __init__.py executed by import "${relation.module}"`,
+            })
+          }
+        } else if (resolution.kind === 'external-package') {
+          stats.externalImports += 1
+          const counted = externalReasons.get(resolution.reason ?? 'external') ?? 0
+          externalReasons.set(resolution.reason ?? 'external package', counted + 1)
+        } else {
+          stats.unresolved += 1
+          unresolved.push({
+            file: sourcePath,
+            specifier: pythonSpecifierText(relation),
+            reason: resolution.reason ?? 'python resolution failed',
+            evidence: [{ file: sourcePath, line: relation.line, origin: PY_PARSER_ORIGIN, note: relation.form }],
+          })
+        }
       }
     }
   }
@@ -253,12 +354,14 @@ export function buildRepositoryGraphFromFiles(
   const coverage: CoverageInfo = {
     supportedFiles: nodes.length,
     skippedFiles,
-    notes: buildCoverageNotes([grouping.note, ...notes], stats, externalReasons),
+    notes: buildCoverageNotes([grouping.note, ...notes], stats, externalReasons, pyPaths.length > 0),
   }
 
+  // Languages are derived from the nodes actually present — never hardcoded.
+  const derivedLanguages = [...new Set(nodes.map((n) => n.language))].sort() as ModuleLanguage[]
   const graph: RepositoryGraph = {
     schemaVersion: SCHEMA_VERSION,
-    repository,
+    repository: { ...repository, languages: derivedLanguages },
     nodes,
     edges: edgeList,
     groups: groups.filter((g) => g.id !== ''),
@@ -277,6 +380,26 @@ function nodeEvidenceNote(specifier: string, resolution: Resolution, requireSynt
   return bits.join('; ')
 }
 
+/** Python evidence note: the real statement form plus the resolver's decision. */
+function pyEvidenceNote(relation: RawPythonImport, resolution: PyResolvedRelation): string {
+  const bits: string[] = [relation.form]
+  if (relation.level > 0) bits.push(`relative level ${relation.level}`)
+  if (resolution.note) bits.push(resolution.note)
+  return bits.join('; ')
+}
+
+/** Human-readable specifier for the unresolved list, faithful to the source. */
+function pythonSpecifierText(relation: RawPythonImport): string {
+  const dots = '.'.repeat(relation.level)
+  if (relation.form === 'from-import') {
+    const names = relation.star ? '*' : relation.names.join(', ')
+    return `from ${dots}${relation.module} import ${names}`
+  }
+  if (relation.form === 'dynamic-importlib') return `importlib.import_module(${relation.nonLiteral ? '<non-literal>' : `"${relation.module}"`})`
+  if (relation.form === 'dynamic-builtin') return `__import__(${relation.nonLiteral ? '<non-literal>' : `"${relation.module}"`})`
+  return `import ${dots}${relation.module}`
+}
+
 function attachEdge(
   edges: Map<string, DependencyEdge>,
   source: string,
@@ -288,7 +411,7 @@ function attachEdge(
   const item: RelationEvidence = {
     file: source,
     ...(evidence.line === undefined ? {} : { line: evidence.line }),
-    origin: PARSER_ORIGIN,
+    origin: evidence.origin,
     ...(evidence.note === undefined ? {} : { note: evidence.note }),
   }
   const existing = edges.get(id)
@@ -338,16 +461,27 @@ function buildCoverageNotes(
   notes: string[],
   stats: GraphBuildStats,
   externalReasons: Map<string, number>,
+  hasPython: boolean,
 ): string[] {
   const out = [...notes]
   out.push(`${stats.analyzedImports} import statements scanned across all analyzed files.`)
-  out.push(`${stats.externalImports} references to external npm packages (never graph nodes).`)
+  out.push(`${stats.externalImports} references to external packages (never graph nodes).`)
   if (stats.requireSyntaxImports > 0) out.push(`${stats.requireSyntaxImports} CommonJS require() syntax occurrences translated as import edges.`)
   if (stats.dynamicImports > 0) out.push(`${stats.dynamicImports} dynamic import() expressions resolved statically where possible; templated specifiers appear in unresolved.`)
   if (stats.unresolved > 0) out.push(`${stats.unresolved} relations did not resolve to an analyzed file (see unresolved list).`)
   const topExternal = [...externalReasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
   if (topExternal.length > 0) {
     out.push(`Most referenced externals: ${topExternal.map(([reason, count]) => `${reason} (${count})`).join(', ')}.`)
+  }
+  if (hasPython) {
+    // Honest Python limits (M3) — stated on every graph that contains Python.
+    out.push(
+      'Python limits: conditional imports (try/except and if) are treated as real dependencies; ' +
+      'dynamic imports with non-literal arguments are counted but never resolved; ' +
+      'star-imported names are not tracked; sys.path manipulation and namespace-package edge cases are not modelled.',
+    )
+    if (stats.dynamicNonLiteral > 0) out.push(`${stats.dynamicNonLiteral} Python dynamic import calls had non-literal arguments and were counted without resolution.`)
+    if (stats.starImports > 0) out.push(`${stats.starImports} Python star imports resolved to their package/module only; the names they spread are not tracked.`)
   }
   return out
 }

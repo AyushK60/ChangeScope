@@ -549,8 +549,8 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           </span>
         </div>
         <span className="landing-footer-note">
-          Static analysis of JS/TS import graphs · parse-only and intentionally bounded · your source stays in your
-          browser
+          Static analysis of JS/TS and Python import graphs · parse-only and intentionally bounded · your source
+          stays in your browser
         </span>
         <span className="landing-footer-meta">PLATE 00 · REV. 0.1</span>
       </footer>

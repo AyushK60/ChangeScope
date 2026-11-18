@@ -1,8 +1,8 @@
 /**
  * End-to-end public repository intake:
  *   parse valid URL → repo meta → PINNED head SHA → file tree (guarded) →
- *   blob download (concurrency-limited, size-capped) → static JS/TS parse →
- *   RepositoryGraph + honest coverage.
+ *   blob download (concurrency-limited, size-capped) → static JS/TS and
+ *   Python parse → RepositoryGraph + honest coverage.
  *
  * No step executes repository content. Every step aborts loudly on anomaly —
  * partial/quiet degradation never fabricates a graph.
@@ -126,7 +126,9 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
     identity: meta.fullName,
     revision: commit.sha,
     analyzedAt: new Date().toISOString(),
-    languages: ['javascript', 'typescript'],
+    // Derived from the languages actually present in the built nodes during
+    // graph build (buildRepositoryGraphFromFiles) — never hardcoded here.
+    languages: [],
   }
   let packageJsonText: string | null = null
   const rootPkg = tree.entries.find((entry) => entry.path === 'package.json' && entry.blobSha)
@@ -175,9 +177,14 @@ export class RepoTooLargeError extends Error {
   constructor(message: string) { super(message); this.name = 'RepoTooLargeError' }
 }
 
-/** Vendor/built paths are structurally noise for this analysis. */
+/**
+ * Vendor/built paths are structurally noise for this analysis. Includes the
+ * Python equivalents (virtualenvs, site-packages, caches, tox, egg-info) so
+ * Python repositories get the same bounded, honest treatment as JS ones.
+ */
 function isLikelyVendored(path: string): boolean {
-  return /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.next|assets|bundles)(\/|$)/.test(path)
+  return /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.next|assets|bundles|venv|\.venv|env|site-packages|__pycache__|\.tox)(\/|$)/.test(path)
+    || /(^|\/)[^/]*\.egg-info\//.test(path)
 }
 
 async function runWithConcurrency<T>(items: T[], limit: number, worker: (item: T) => Promise<void>): Promise<void> {
