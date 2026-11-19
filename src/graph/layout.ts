@@ -52,14 +52,23 @@ function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): Positio
 
   const radii = new Map(groups.map((group) => [group.id, groupClusterRadius(group.nodeIds.length)]))
   const order = groups.map((group) => group.id)
+  const indexOf = new Map(order.map((id, i) => [id, i] as const))
 
   // Deterministic seed: phyllotaxis spiral — even coverage, no random jitter.
+  // Plain numeric arrays inside the O(G^2 x 420) relaxation: Map get/set in the
+  // inner loop dominated layout time (measured in docs/BENCHMARKS.md).
   const raw = new Map<string, Position>()
+  const px = new Float64Array(n)
+  const py = new Float64Array(n)
   groups.forEach((group, i) => {
     const angle = i * GOLDEN_ANGLE
     const radius = 0.72 * Math.sqrt(i)
-    raw.set(group.id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+    px[i] = radius * Math.cos(angle)
+    py[i] = radius * Math.sin(angle)
+    raw.set(group.id, { x: px[i] as number, y: py[i] as number })
   })
+  const radiusOf = new Float64Array(n)
+  for (let i = 0; i < n; i += 1) radiusOf[i] = radii.get(order[i] as string) ?? 0.3
 
   // Undirected cross-group import weights (the "gravity" between areas).
   const weights = new Map<string, number>()
@@ -74,85 +83,80 @@ function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): Positio
   const links = [...weights.entries()]
     .map(([key, weight]) => {
       const [a, b] = key.split('\u0000')
-      return { a, b, weight }
+      return { a: a as string, b: b as string, weight }
     })
+    // Same lexicographic order as before the numeric rewrite, so the summed
+    // floating-point forces — and therefore the layout — stay identical.
     .sort((l1, l2) => l1.a.localeCompare(l2.a) || l1.b.localeCompare(l2.b))
+    .map((link) => ({ a: indexOf.get(link.a) ?? 0, b: indexOf.get(link.b) ?? 0, weight: link.weight }))
 
   const ITERATIONS = 420
+  const dx = new Float64Array(n)
+  const dy = new Float64Array(n)
   for (let step = 0; step < ITERATIONS; step += 1) {
     const cooling = 1 - step / ITERATIONS
     const temperature = 0.22 * cooling * cooling + 0.004
-    const disp = new Map<string, Position>(order.map((id) => [id, { x: 0, y: 0 }]))
+    dx.fill(0)
+    dy.fill(0)
 
     // Pairwise repulsion + hard collision between territories.
-    for (let i = 0; i < order.length; i += 1) {
-      for (let j = i + 1; j < order.length; j += 1) {
-        const a = order[i]
-        const b = order[j]
-        const pa = raw.get(a) as Position
-        const pb = raw.get(b) as Position
-        let dx = pa.x - pb.x
-        let dy = pa.y - pb.y
-        let distance = Math.hypot(dx, dy)
+    for (let i = 0; i < n; i += 1) {
+      for (let j = i + 1; j < n; j += 1) {
+        let ddx = px[i] - px[j]
+        let ddy = py[i] - py[j]
+        let distance = Math.hypot(ddx, ddy)
         if (distance < 1e-5) {
           // Deterministic tie-break for coincident seeds.
-          dx = Math.cos((i + 1) * 1.7)
-          dy = Math.sin((i + 1) * 1.7)
+          ddx = Math.cos((i + 1) * 1.7)
+          ddy = Math.sin((i + 1) * 1.7)
           distance = 1e-3
         }
-        const ux = dx / distance
-        const uy = dy / distance
-        const minSep = (radii.get(a) ?? 0.3) + (radii.get(b) ?? 0.3) + 0.16
+        const ux = ddx / distance
+        const uy = ddy / distance
+        const minSep = radiusOf[i] + radiusOf[j] + 0.16
         const repulsion = (0.5 * minSep * minSep) / distance
         const overlap = distance < minSep ? (minSep - distance) * 2.6 : 0
         const force = repulsion + overlap
-        const da = disp.get(a) as Position
-        const db = disp.get(b) as Position
-        da.x += ux * force
-        da.y += uy * force
-        db.x -= ux * force
-        db.y -= uy * force
+        dx[i] += ux * force
+        dy[i] += uy * force
+        dx[j] -= ux * force
+        dy[j] -= uy * force
       }
     }
 
     // Spring attraction along real imports, resting just outside the territories.
     for (const link of links) {
-      const pa = raw.get(link.a) as Position
-      const pb = raw.get(link.b) as Position
-      let dx = pb.x - pa.x
-      let dy = pb.y - pa.y
-      let distance = Math.hypot(dx, dy)
+      let ddx = px[link.b] - px[link.a]
+      let ddy = py[link.b] - py[link.a]
+      let distance = Math.hypot(ddx, ddy)
       if (distance < 1e-5) {
-        dx = Math.cos(link.weight)
-        dy = Math.sin(link.weight)
+        ddx = Math.cos(link.weight)
+        ddy = Math.sin(link.weight)
         distance = 1e-3
       }
-      const rest = (radii.get(link.a) ?? 0.3) + (radii.get(link.b) ?? 0.3) + 0.34
+      const rest = radiusOf[link.a] + radiusOf[link.b] + 0.34
       if (distance <= rest) continue
       const pull = 0.075 * Math.min(3, link.weight) * (distance - rest)
-      const ux = dx / distance
-      const uy = dy / distance
-      const da = disp.get(link.a) as Position
-      const db = disp.get(link.b) as Position
-      da.x += ux * pull
-      da.y += uy * pull
-      db.x -= ux * pull
-      db.y -= uy * pull
+      const ux = ddx / distance
+      const uy = ddy / distance
+      dx[link.a] += ux * pull
+      dy[link.a] += uy * pull
+      dx[link.b] -= ux * pull
+      dy[link.b] -= uy * pull
     }
 
     // Weak gravity: keeps the archipelago from drifting apart.
-    for (const id of order) {
-      const p = raw.get(id) as Position
-      const d = disp.get(id) as Position
-      d.x -= p.x * 0.028
-      d.y -= p.y * 0.028
-      const move = Math.hypot(d.x, d.y)
+    for (let i = 0; i < n; i += 1) {
+      const gx = dx[i] - px[i] * 0.028
+      const gy = dy[i] - py[i] * 0.028
+      const move = Math.hypot(gx, gy)
       if (move < 1e-6) continue
       const limit = Math.min(move, temperature)
-      p.x += (d.x / move) * limit
-      p.y += (d.y / move) * limit
+      px[i] += (gx / move) * limit
+      py[i] += (gy / move) * limit
     }
   }
+  for (let i = 0; i < n; i += 1) raw.set(order[i] as string, { x: px[i] as number, y: py[i] as number })
 
   // Normalize the archipelago into a landscape survey area. The force
   // relaxation is roughly isotropic, but screens (and the reserved legend rail)
@@ -192,12 +196,12 @@ function computeGroupAnchors(graph: RepositoryGraph, index: GraphIndex): Positio
  * deterministic sunflower pack inside a capped territory so a 200-module
  * directory never explodes the overview bounds.
  */
-export function moduleLayout(graph: RepositoryGraph, index: GraphIndex): PositionMap {
+export function moduleLayout(graph: RepositoryGraph, index: GraphIndex, anchors?: PositionMap): PositionMap {
   const positions = new Map<string, Position>()
-  const anchors = computeGroupAnchors(graph, index)
+  const groupAnchors = anchors ?? computeGroupAnchors(graph, index)
 
   graph.groups.forEach((group) => {
-    const anchor = anchors.get(group.id) as Position
+    const anchor = groupAnchors.get(group.id) as Position
     const cx = anchor.x
     const cy = anchor.y
     const ids = dependencyOrderedMembers(group.nodeIds, graph.edges)

@@ -88,7 +88,7 @@ export function toFramed(frame: UniverseFrame, point: Position): { x: number; y:
 
 export function buildUniverse(graph: RepositoryGraph, index: GraphIndex): UniverseBuild {
   const groupPositions = groupOverviewLayout(graph, index)
-  const modulePositions = moduleLayout(graph, index)
+  const modulePositions = moduleLayout(graph, index, groupPositions)
 
   // Universe extent for normalization (all positions, visible or not — stable).
   const xs: number[] = []
