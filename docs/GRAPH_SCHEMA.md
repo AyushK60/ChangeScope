@@ -198,3 +198,15 @@ the graph is still loaded when it is not).
 templated steps (glance / most-imported / widest importer / one cycle cluster /
 rehearsal preview / where to look next) from real metrics; steps that do not
 apply are skipped, never faked, and every number comes from the graph.
+
+## M6 pure layer (Git revision comparison; no UI yet)
+
+- **Direction reminder:** `A -> B` still means **A imports B** everywhere below. Diff and guardrail output never invert it.
+- **Pinning rule:** both revisions are resolved to full 40-hex commit SHAs through the commit endpoint. A ref that resolves to two different commits inside one run is a `RevisionPinError`. Same owner/repo on both sides only; anything else is an `InvalidInputError`.
+- **Union-selection rule:** the candidate code-path set is the union of paths in both trees (code extension, not vendored). The existing caps (`DEFAULT_MAX_FILES`, per-file bytes, total bytes) are applied once to that union. Each side then analyzes exactly the selected paths, so a cap cannot create a phantom add or remove. Paths beyond the cap are on neither side and are counted as capped. Coverage reads "N of M code files".
+- **Blob rule:** `ModuleNode.blobSha` is optional and set only by the revision-pair ingest. A node without it is "not comparable" for content, never "modified".
+- **DiffResult shape** (`src/graph/diff.ts`): `nodes {added, removed, modified, unchanged, contentComparison}`; `edges {added, removed, unchanged}` keyed by `(source, target, relationType)`, where a moved evidence line is still "unchanged" and both evidence lists are kept; `unresolved {added, removed}` keyed by `(file, specifier)`; `languages`; `groups {groupingDiffers, membership}`; `cycles {introduced, broken, unchanged}` compared by sorted member list.
+- **groupingDiffers rule:** if the two graphs do not have the same set of area ids, `groups.groupingDiffers` is `true`, membership changes are empty, and the note says so. Membership is reported only when the area sets are identical.
+- **Guardrail result shape** (`src/graph/guardrails.ts`): `{ ruleId, title, description, status: 'pass' | 'fail' | 'not-applicable', evidence: [{ source?, target?, file, line?, relationType?, origin, change?: 'introduced' | 'pre-existing', specifier?, reason? }], notes, informational? }`. FAIL means only that the rule's condition is met in the after-graph. Counts are plain counts; nothing is combined.
+- **Rules:** `no-new-cycles`, `production-must-not-import-test` (kind is a filename heuristic), `no-new-unresolved-imports`, `cross-area-edges-added` (informational), and user `boundary:<id>` rules (area or path prefix), validated against the graph. Rule sets serialize to and parse from JSON with a size limit, unknown fields rejected, and typed errors.
+- **Assumptions and limits:** exported as `ASSUMPTIONS_AND_LIMITS` in `guardrails.ts`.
