@@ -92,26 +92,32 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
 ## Run locally
 
 ```bash
-npm install
+npm ci             # clean, lockfile-exact install (npm install also works)
+npm run typecheck  # tsc -b
+npm run lint       # eslint
 npm run dev        # http://localhost:5173
-npm run test       # vitest suite (524 tests)
+npm run test       # vitest unit suite
 node scripts/e2e-m4.mjs   # M4 browser E2E over CDP (headless Edge, no extra deps)
 node scripts/e2e-m5.mjs   # M5 browser E2E: rehearsal, tour, a11y, simulated large graph
 node scripts/e2e-m6.mjs   # M6 browser E2E: SIMULATED GitHub responses for compare/guardrails
+node scripts/e2e-m7.mjs   # M7 browser E2E: hostile inputs and degraded conditions (SIMULATED)
 node scripts/real-compare.mjs  # one bounded REAL comparison (lukeed/clsx v2.0.0..v2.1.1)
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
+node scripts/serve-dist.mjs dist                        # plain static server for dist/
+node scripts/serve-dist.mjs dist --prefix=changescope   # same dist under /changescope/ (project-site style)
 ```
 
 E2E notes: real-repository flows fall back to committed seed snapshots
 (`docs/screenshots/m5/seed-*.json`, captured from real cold ingests) and keep
 a hard guard on unauthenticated GitHub calls (~15/run); the large-graph flow
 serves a generated fixture through CDP Fetch interception and is labelled
-SIMULATED (not a real repo) in output and results. `e2e-m6.mjs` serves every
-compare response through the same CDP Fetch interception and labels the whole
-run SIMULATED; it makes no real GitHub request. `real-compare.mjs` is the only
-script that spends real quota (18 calls for the recorded run) and refuses to
-start when fewer than 25 requests remain.
+SIMULATED (not a real repo) in output and results. `e2e-m6.mjs` and
+`e2e-m7.mjs` serve every GitHub response through the same CDP Fetch
+interception and label the whole run SIMULATED; neither makes a real GitHub
+request. `real-compare.mjs` is the only script that spends real quota (18
+calls for the recorded run) and refuses to start when fewer than 25 requests
+remain.
 
 ## Deploy
 
