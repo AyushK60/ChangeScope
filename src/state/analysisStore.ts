@@ -202,16 +202,25 @@ function sessionFor(
   }
 }
 
-/** Map a thrown ingest error to the honest card title/message. Never invents a cause. */
-function describeError(error: unknown): { title: string; message: string } {
+/**
+ * Map a thrown ingest error to the honest card title/message. Never invents a
+ * cause. Single-repository analysis and revision comparison keep their own
+ * titles: the same error class names a different operation.
+ */
+function describeError(error: unknown, mode: 'analyze' | 'compare'): { title: string; message: string } {
   const known = error as { name?: string; message?: string; resetAt?: string | null }
   let title = DEFAULT_ERROR_TITLE
   let message = known.message === undefined ? String(error) : known.message
-  if (known.name === 'InvalidInputError') title = 'Not a valid comparison'
-  if (known.name === 'RevisionNotFoundError') title = 'Revision not found'
-  if (known.name === 'RevisionPinError') title = 'Revision moved during the comparison'
-  if (known.name === 'DiffIdentityError') title = 'Different repositories'
-  if (known.name === 'RepoTooLargeError') title = 'Comparison too large for bounded analysis'
+  if (mode === 'analyze') {
+    if (known.name === 'InvalidInputError') title = 'Not a public GitHub URL'
+    if (known.name === 'RepoTooLargeError') title = 'Repository too large for bounded analysis'
+  } else {
+    if (known.name === 'InvalidInputError') title = 'Not a valid comparison'
+    if (known.name === 'RevisionNotFoundError') title = 'Revision not found'
+    if (known.name === 'RevisionPinError') title = 'Revision moved during the comparison'
+    if (known.name === 'DiffIdentityError') title = 'Different repositories'
+    if (known.name === 'RepoTooLargeError') title = 'Comparison too large for bounded analysis'
+  }
   if (known.name === 'GitHubRateLimitError') {
     title = 'GitHub rate limit reached'
     // GitHub's x-ratelimit-reset is epoch SECONDS; a bare numeric string
@@ -310,7 +319,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
         if (save.saved) { refreshRecents(); emit() }
       } catch (error) {
         if (runToken !== runId) return
-        const described = describeError(error)
+        const described = describeError(error, 'analyze')
         setState({ kind: 'error', title: described.title, message: described.message })
       }
     })()
@@ -352,7 +361,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     try {
       parsed = parseRevisionPairInput(request)
     } catch (error) {
-      const described = describeError(error)
+      const described = describeError(error, 'compare')
       setState({ kind: 'error', title: described.title, message: described.message })
       return
     }
@@ -458,7 +467,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
         if (beforeSave.saved || afterSave.saved) { refreshRecents(); emit() }
       } catch (error) {
         if (runToken !== runId) return
-        const described = describeError(error)
+        const described = describeError(error, 'compare')
         setState({ kind: 'error', title: described.title, message: described.message })
       }
     })()

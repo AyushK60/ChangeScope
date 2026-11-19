@@ -17,6 +17,14 @@ import rehearsalPanelSource from '../components/RehearsalPanel.tsx?raw'
 import tourOverlaySource from '../components/TourOverlay.tsx?raw'
 import rehearsalEngineSource from '../graph/rehearsal.ts?raw'
 import tourEngineSource from '../graph/tour.ts?raw'
+// M6 compare surfaces: copy module, components and pure view-models.
+import * as compareCopy from '../graph/compareCopy'
+import comparePanelSource from '../components/ComparePanel.tsx?raw'
+import compareFormSource from '../components/CompareForm.tsx?raw'
+import compareLaunchSource from '../components/CompareLaunch.tsx?raw'
+import compareViewModelSource from '../graph/compare.ts?raw'
+import diffEngineSource from '../graph/diff.ts?raw'
+import guardrailEngineSource from '../graph/guardrails.ts?raw'
 
 const BANNED: RegExp[] = [
   /\bwill\s+break\b/i,
@@ -77,6 +85,26 @@ describe('banned-phrase audit: rehearsal + tour components and engines', () => {
   it('the engine view-models never fabricate prediction language', () => {
     expect(bannedHits(sourceWithoutComments(rehearsalEngineSource))).toEqual([])
     expect(bannedHits(sourceWithoutComments(tourEngineSource))).toEqual([])
+  })
+})
+
+describe('banned-phrase audit: M6 compare copy', () => {
+  it('no compare copy string promises breakage, risk, safety or a score', () => {
+    const hits = exportedStrings(compareCopy)
+      .flatMap((text) => bannedHits(text).map((hit) => ({ hit, text: text.slice(0, 120) })))
+    expect(hits).toEqual([])
+  })
+
+  it('compare components render none of the banned phrases', () => {
+    expect(bannedHits(sourceWithoutComments(comparePanelSource))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(compareFormSource))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(compareLaunchSource))).toEqual([])
+  })
+
+  it('the compare view-model and Part A engines never fabricate prediction language', () => {
+    expect(bannedHits(sourceWithoutComments(compareViewModelSource))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(diffEngineSource))).toEqual([])
+    expect(bannedHits(sourceWithoutComments(guardrailEngineSource))).toEqual([])
   })
 })
 

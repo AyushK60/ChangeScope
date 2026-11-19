@@ -301,6 +301,15 @@ async function pressKey(key, code, keyCode) {
 
 const pressEscape = () => pressKey('Escape', 'Escape', 27)
 const pressTab = () => pressKey('Tab', 'Tab', 9)
+async function pressEnter() {
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13, unmodifiedText: '\r', text: '\r' })
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 })
+  await sleep(200)
+}
+async function selectAllInFocused() {
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65, modifiers: 2 })
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, nativeVirtualKeyCode: 65, modifiers: 2 })
+}
 
 async function textOf(selector) {
   return evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent ?? null`)
@@ -737,16 +746,27 @@ flows['narrow-390'] = async (snap) => {
 flows['a11y-copy'] = async () => {
   await waitForComparison()
   // Visible focus: tab into the compare panel's first control.
-  const outline = await evaluate(`(() => {
-    const el = document.querySelector('[data-testid=compare-rehearse-button]')
-    el.focus()
-    const style = getComputedStyle(el)
-    return { tag: document.activeElement === el, outlineWidth: style.outlineWidth, outlineStyle: style.outlineStyle }
-  })()`)
-  check('compare controls take keyboard focus', outline.tag === true, JSON.stringify(outline))
+  // Reach the first compare control with the keyboard only, so the browser's
+  // :focus-visible heuristic applies (programmatic focus does not).
+  let outline = null
+  for (let i = 0; i < 60; i += 1) {
+    await pressTab()
+    const focusedTestId = await evaluate(`document.activeElement?.getAttribute('data-testid')`)
+    if (focusedTestId === 'compare-rehearse-button') {
+      outline = await evaluate(`(() => {
+        const el = document.activeElement
+        const style = getComputedStyle(el)
+        return { tag: true, outlineWidth: style.outlineWidth, outlineStyle: style.outlineStyle, outlineColor: style.outlineColor }
+      })()`)
+      break
+    }
+  }
+  check('compare controls take keyboard focus', outline !== null && outline.tag === true, JSON.stringify(outline))
+  check('keyboard focus draws a visible outline', outline.outlineStyle !== 'none' && parseFloat(outline.outlineWidth) >= 1, JSON.stringify(outline))
   await pressTab()
   const focused = await evaluate(`document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.tagName`)
   check('Tab moves focus to the next compare control', focused !== 'compare-rehearse-button', focused)
+  flowData.focus = { outline, nextFocus: focused }
 
   check('the summary is an aria-live status region', (await evaluate(`(() => {
     const el = document.querySelector('[data-testid=compare-announcer]')
@@ -801,6 +821,33 @@ flows['a11y-copy'] = async () => {
   })()`)
   check('banned vocabulary is absent from compare surfaces', !banned.test(surfaces), (surfaces.match(banned) ?? []).join(', '))
   check('guardrail statuses are text, not colour alone', (await evaluate(`['PASS','FAIL','NOT APPLICABLE'].includes(document.querySelector('[data-testid=compare-guardrail-counts]')?.textContent ? 'PASS' : '')`)) === true)
+
+  // Keyboard-only rule creation in the rule editor: focus the label field,
+  // select-all + type, Tab to the selects and the Add button, press Enter.
+  await evaluate(`document.querySelector('[data-testid=compare-rule-id]').focus()`)
+  await selectAllInFocused()
+  await cdp.send('Input.insertText', { text: 'kbd-boundary' })
+  await sleep(120)
+  await pressTab()
+  await pressTab()
+  await pressTab()
+  const addFocused = await evaluate(`document.activeElement?.getAttribute('data-testid')`)
+  check('Tab reaches the Add boundary button', addFocused === 'compare-rule-add', addFocused)
+  await pressEnter()
+  await waitFor(`!!document.querySelector('[data-testid="guardrail-boundary:kbd-boundary"]')`)
+  check('a boundary can be added with the keyboard alone', (await evaluate(`!!document.querySelector('[data-testid="guardrail-boundary:kbd-boundary"]')`)) === true)
+  flowData.keyboardRule = 'kbd-boundary added with Tab + Enter'
+
+  // Keyboard-only comparison run: restored compare page, Enter inside the last
+  // field submits the form natively.
+  await openCompareDeepLink('v1', 'v2', 'acme/other')
+  await waitFor(`!!document.querySelector('[data-testid=compare-cache-prompt]')`)
+  await evaluate(`document.querySelector('[data-testid=compare-after-input]').focus()`)
+  await pressEnter()
+  await waitForComparison()
+  check('a comparison can be run with the keyboard alone', (await evaluate(`!!document.querySelector('[data-testid=compare-panel]')`)) === true)
+  check('keyboard-run comparison pins both full SHAs', /^[0-9a-f]{40}$/.test((await textOf('[data-testid=compare-sha-after]') ?? '').trim()))
+
   check('zero console errors (a11y flow)', consoleErrors.length === 0, consoleErrors.join(' | '))
 }
 
