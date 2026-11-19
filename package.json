@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "ChangeScope — local-first interactive source architecture graph with evidence-backed change rehearsal (M1 synthetic demo)",
+  "description": "ChangeScope — local-first, parse-only source cartography: explore JS/TS and Python import graphs, rehearse hypothetical changes, compare pinned revisions",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

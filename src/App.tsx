@@ -519,7 +519,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
       <footer className="status-strip">
         <span className="fineprint">
           Click an area to enter it · click a file to focus · Esc goes back · “/” searches · Node size encodes
-          connection count only — larger never means better or riskier.
+          connection count only — larger never means better or worse.
         </span>
       </footer>
     </div>

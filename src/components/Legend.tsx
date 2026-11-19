@@ -28,7 +28,7 @@ export function Legend() {
       </div>
       <div className="legend-note">
         Edge <code>A → B</code> always means <strong>A depends on B</strong>. Bigger node = more direct
-        imports + importers — a size metric, not a risk score.
+        imports + importers — a size metric, not a judgment.
       </div>
     </div>
   )

@@ -29,7 +29,7 @@ Per `docs/UX_ACCEPTANCE.md` navigation tests:
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Overview shows labeled groups, not every file | PASS | 6 group nodes only; screenshot `docs/screenshots/overview-desktop.png` |
+| 1 | Overview shows labeled groups, not every file | PASS | 6 group nodes only; screenshot `docs/archive/screenshots/overview-desktop.png` |
 | 2a | Click group → true child drill-down | PASS | Canvas click on `packages / data` → 6 member modules + 6 slate boundary modules; inspector shows group stats (6 modules, 7 internal imports, 3 out, 3 in) |
 | 2b | Breadcrumb / Back restores parent view | PASS | `repo → packages / data → cache` crumbs; Back: focus→group→overview; Esc at root is a no-op; breadcrumb links navigate |
 | 3 | Click module → focus + configurable 1/2-hop | PASS | 1-hop and 2-hop toggles re-lay the neighborhood (dependents left/amber, dependencies right/cyan, cycle peers top); hop buttons `aria-pressed` |
@@ -38,8 +38,8 @@ Per `docs/UX_ACCEPTANCE.md` navigation tests:
 | 6 | Search finds target / says not found | PASS | "zzz-no-such-module" → explicit "No modules match" status; "session" → select → focus view with breadcrumbs; `/` shortcut focuses search |
 | 7 | Fit/reset, pan, zoom, keyboard, reduced motion | PARTIAL | Zoom in/out/fit verified changing camera ratio (1 → 0.706 → …; fit returns to 1.0). Keyboard: all controls are native buttons/inputs, Escape = back, `/` = search, inspector lists are keyboard-navigable. Reduced motion: `matchMedia` + CSS `@media (prefers-reduced-motion)` implemented and unit-level reviewed; not live-emulated in this browser (no `emulateMedia` in harness surface) |
 | 8 | Inspector shows computed stats, not hardcoded | PASS | Repository metrics (28/41/6/3/1) match fixture; module view: cache = 1 import, 3 imported-by, 8 candidate impact, 4 transitive pulls-in, cycle warning, example path server→router→cart→cart-repo→cache — all from `src/graph` at runtime |
-| 9 | Works at desktop and narrow viewport | PASS | Narrow 390×844: inspector starts collapsed (graph 496px tall), "Show details" opens a 42vh scrollable drawer; search/metrics wrap; essential controls stay visible. Screenshot `docs/screenshots/overview-narrow.png` |
-| 10 | Screenshots overview / focused / narrow | PASS | `docs/screenshots/overview-desktop.png`, `module-focus-desktop.png`, `group-view-desktop.png`, `overview-narrow.png` |
+| 9 | Works at desktop and narrow viewport | PASS | Narrow 390×844: inspector starts collapsed (graph 496px tall), "Show details" opens a 42vh scrollable drawer; search/metrics wrap; essential controls stay visible. Screenshot `docs/archive/screenshots/overview-narrow.png` |
+| 10 | Screenshots overview / focused / narrow | PASS | `docs/archive/screenshots/overview-desktop.png`, `module-focus-desktop.png`, `group-view-desktop.png`, `overview-narrow.png` |
 
 Direction honesty: no arrowheads (Sigma trade-off, documented in `docs/ARCHITECTURE.md`); direction
 is encoded by edge color + legend + exact inspector lists; edge `A → B` = A imports B everywhere.

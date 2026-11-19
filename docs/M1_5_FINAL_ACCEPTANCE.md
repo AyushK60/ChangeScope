@@ -98,7 +98,7 @@ within the viewport; canvas fills the hero exactly; card fully visible; legend c
 
 ## 7. Screenshots
 
-`docs/screenshots/m1-5/`: `checkpoint-a-overview.png` (graph-first overview, compact legend,
+`docs/archive/screenshots/m1-5/`: `checkpoint-a-overview.png` (graph-first overview, compact legend,
 clean universe), `checkpoint-b-landing.png` (landing page), `legend-highlight-tools.png`
 (legend emphasis), `overview-graph-first.png` (B2-era reference). Transition smoothness is
 evidenced by sequential camera telemetry (§6) — the embedded pane's screenshot/recording surface

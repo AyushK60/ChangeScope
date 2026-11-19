@@ -65,7 +65,7 @@ const TICKER = [
   '60 REQUESTS/HOUR · 5,000 WITH YOUR TOKEN',
   'GRAPHS CACHED LOCALLY',
   'SYNTHETIC DEMO LABELLED AS SUCH',
-  'SIZE = CONNECTION COUNT, NOT RISK',
+  'SIZE = CONNECTION COUNT, NOT QUALITY',
 ]
 
 function progressLabel(state: Extract<AnalysisState, { kind: 'loading' }>): string {
@@ -554,7 +554,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
               </li>
             </ul>
             <p className="final-key-note">
-              Dot size encodes connection count only. It is not a score for quality, importance or risk.
+              Dot size encodes connection count only. It is not a rating for quality or importance.
             </p>
           </aside>
         </div>

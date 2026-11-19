@@ -76,10 +76,10 @@ and details statistics — no information lost).
 
 ## Screenshots
 
-- `docs/screenshots/m1-5/overview-graph-first.png` — graph-first workspace with floating legend +
+- `docs/archive/screenshots/m1-5/overview-graph-first.png` — graph-first workspace with floating legend +
   context card (captured before the final wording fix; corrected strings are evidenced via DOM
   text captures quoted in this report).
-- `docs/screenshots/m1-5/legend-highlight-tools.png` — legend hover emphasis (tools emphasized,
+- `docs/archive/screenshots/m1-5/legend-highlight-tools.png` — legend hover emphasis (tools emphasized,
   rest dimmed).
 - Prior M1 captures (`docs/screenshots/`) remain for reference (module focus, group view, narrow).
 

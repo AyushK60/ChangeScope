@@ -1,7 +1,7 @@
 # M1.6 Diagnosis — graph architecture repair
 
 Date: 2026-10-26. Scope: runtime stability, legend correctness, semantic zoom, containment,
-camera framing, animation coordination. Evidence in `docs/screenshots/m1-6/`.
+camera framing, animation coordination. Evidence in `docs/archive/screenshots/m1-6/`.
 
 ## DEFECT-1 (release-blocking): blank screen on legend hover/click — REPRODUCED
 

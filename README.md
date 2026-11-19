@@ -2,94 +2,42 @@
 
 **Understand the architecture before you change the code.**
 
-Paste the URL of a public GitHub repository and ChangeScope builds a fully
-explorable map of its internal import graph — entirely in your browser.
-Nothing to install, nothing leaves your machine: the analysis is parse-only
-(source files are read and scanned, never executed).
+ChangeScope surveys a public GitHub repository into a directed map of areas,
+files and imports — then shows, with evidence, which parts may need checking
+when one of them changes. It runs entirely in your browser: nothing to
+install, nothing leaves your machine, and repository source is parsed, never
+executed.
 
-## What you get
+## What it is — and what it is not
 
-- **Adaptive graph** — directories read as colored regions from the overview;
-  zoom (wheel) or click to descend into files. Semantic zoom keeps every level
-  readable instead of a hairball of dots.
-- **Search & inspect** — press `/`, search any module by name or path, and the
-  inspector explains what a module imports, who imports it, and candidates
-  that a change may affect (reverse-reachable dependents — potential, never
-  proven).
-- **Change rehearsal** — mark any module (or several) as a hypothetical change:
-  its candidate dependents light up on the graph by hop distance, each with
-  expandable import paths back to the change showing the real importing file,
-  line, relation type and parser origin for every hop. Test files are mapped
-  two ways, each labelled: traced through import edges, or matched by file
-  naming only (no edge). Both lists carry the static-analysis caveat; a
-  module with no dependents says exactly that — never that it is safe.
-- **Revision comparison** — compare two refs of one public repository. Both
-  refs are pinned to full 40-hex commit SHAs (shown in full, with copy
-  buttons) and analyzed over the same file selection, so a cap cannot invent
-  an add or a remove. The map shows the after revision with a labelled diff
-  overlay (added modules marked `+`, content-modified marked `~`, removed
-  imports ghosted; removed modules are listed, not drawn). The panel gives
-  plain counts, added/removed import lists expandable to file, line, relation
-  and parser evidence, the coverage of the compared subset, and deterministic
-  guardrail results (PASS/FAIL against a stated rule, with evidence edges and
-  plain PASS/FAIL counts — never a grade). User-defined area/path boundaries
-  are stored per repository in your browser, and the whole rule set exports and
-  imports as JSON. Repeating a comparison of two cached revisions makes zero
-  API calls.
-- **Guided tour** — a short, graph-derived tour (at most six steps) that
-  focuses the real map: repository at a glance, the most-imported module, the
-  widest importer, a cycle cluster when one exists, a rehearsal preview with
-  real counts, and where to look next. Steps that do not apply are skipped.
-- **Cycle detection** — strongly-connected import loops are listed as clusters
-  with click-through navigation.
-- **Hub detection** — top fan-in modules surface in the overview inspector.
-- **Honest provenance** — every graph labels exactly where it came from
-  (`synthetic fixture` / `analyzed from GitHub · revision <sha>`), what was
-  skipped (vendored code, oversized blobs), and which revision was pinned.
-- **Offline demo** — a clearly-labeled synthetic 28-module monorepo with one
-  deliberate cycle, when there is no network or no repo at hand.
+- It **is** a local-first, parse-only cartography tool: it reads import
+  statements, builds a directed graph (edge `A → B` means *A imports B*), and
+  helps you explore it — areas, files, reverse-reachable dependents,
+  cycles, and two pinned revisions of the same repository side by side.
+- It **is not** a runtime profiler, a test runner, a security scanner or a
+  predictor. Every "impact" list is a structural candidate list over the
+  analyzed snapshot; it can never promise what a change will do. Node size
+  encodes connection count only. There are no ratings, no probabilities and
+  no verdicts anywhere in the interface — plain counts and PASS/FAIL against
+  rules you can read.
 
-## Privacy model
+## What it looks like
 
-- Talks only to the **public GitHub REST API** for repository trees and source
-  blobs. Unauthenticated visitors get the public 60 requests/hour limit;
-  you can optionally paste **your own token** (raised to 5,000/hr). The token
-  lives in memory only — it is never stored, sent anywhere but GitHub, or
-  logged.
-- Results are cached in your browser's `localStorage` so re-analyzing is free.
-  A comparison caches both pinned snapshots (graph + notes only, never source
-  text); "Forget" removes them. User boundary rules are stored locally per
-  repository identity and are never sent anywhere.
-- ChangeScope never executes downloaded repository code and never uploads it
-  anywhere.
+| | |
+| --- | --- |
+| ![Overview — a repository as colored areas](docs/screenshots/readme/overview.jpg) | ![Rehearsal — a hypothetical change with hop-by-hop evidence](docs/screenshots/readme/rehearsal.jpg) |
 
-## Limitations (by design, for now)
+More views: [landing](docs/screenshots/readme/landing.jpg) ·
+[group](docs/screenshots/readme/group.jpg) ·
+[focus](docs/screenshots/readme/focus.jpg) ·
+[coverage](docs/screenshots/readme/coverage.jpg) ·
+[compare](docs/screenshots/readme/compare.jpg).
+These captures were made on 2026-11-19 through the E2E harness
+(`scripts/e2e-m7-shots.mjs`) with **simulated repository fixtures** — the
+interface is the shipping one; the repository content is generated, and no
+GitHub API quota was spent making them.
 
-- Languages: JS/TS (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`) and Python
-  (`.py`; `.pyi` stubs excluded), resolved with tsconfig aliases, path mapping,
-  self-package awareness and Python package / relative-import semantics
-  (PEP 328, PEP 420). Packages that are not part of the repo are external,
-  never phantom nodes. Python limits (non-literal dynamic imports, star-import
-  names, `sys.path` tricks) are stated honestly in every analysis's coverage.
-- Bounded analysis: ≤160 source files per run (per-file budget 256 KB, total
-  decoded budget 6 MB), so very large repositories hit rate limits before
-  content limits. A repository bigger than a cap states exactly what was
-  analyzed and what was skipped, by reason, in the Coverage panel
-  ("N of M code files analyzed") — the structured numbers come from ingest,
-  never estimation.
-- Impact highlighting is structural (who imports this), not a guarantee that
-  a runtime bug propagates. Rehearsals read static import structure only —
-  dynamic imports, runtime wiring, framework conventions and capped files can
-  hide dependents; the rehearsal UI states this and links to Coverage.
-- Comparisons are bounded twice: both revisions must resolve inside the same
-  repository, and the union of their code paths is subject to the single
-  160-file / 256 KB-per-file / 6 MB total budgets (a cheap small-repo
-  comparison costs roughly 4 + 2×files requests, so unauth quota is a real
-  constraint). Guardrails observe this snapshot only: FAIL means the rule's
-  condition is met in the after revision, not that anything fails at runtime.
-  There are no severity, probability or health numbers anywhere in the UI.
-
-## Run locally
+## Quickstart
 
 ```bash
 npm ci             # clean, lockfile-exact install (npm install also works)
@@ -97,37 +45,132 @@ npm run typecheck  # tsc -b
 npm run lint       # eslint
 npm run dev        # http://localhost:5173
 npm run test       # vitest unit suite
-node scripts/e2e-m4.mjs   # M4 browser E2E over CDP (headless Edge, no extra deps)
-node scripts/e2e-m5.mjs   # M5 browser E2E: rehearsal, tour, a11y, simulated large graph
-node scripts/e2e-m6.mjs   # M6 browser E2E: SIMULATED GitHub responses for compare/guardrails
-node scripts/e2e-m7.mjs   # M7 browser E2E: hostile inputs and degraded conditions (SIMULATED)
-node scripts/real-compare.mjs  # one bounded REAL comparison (lukeed/clsx v2.0.0..v2.1.1)
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
-node scripts/serve-dist.mjs dist                        # plain static server for dist/
-node scripts/serve-dist.mjs dist --prefix=changescope   # same dist under /changescope/ (project-site style)
 ```
 
-E2E notes: real-repository flows fall back to committed seed snapshots
-(`docs/screenshots/m5/seed-*.json`, captured from real cold ingests) and keep
-a hard guard on unauthenticated GitHub calls (~15/run); the large-graph flow
-serves a generated fixture through CDP Fetch interception and is labelled
-SIMULATED (not a real repo) in output and results. `e2e-m6.mjs` and
-`e2e-m7.mjs` serve every GitHub response through the same CDP Fetch
-interception and label the whole run SIMULATED; neither makes a real GitHub
-request. `real-compare.mjs` is the only script that spends real quota (18
-calls for the recorded run) and refuses to start when fewer than 25 requests
-remain.
+All of the above were verified in a fresh cold-start clone on 2026-11-19
+(`npm ci` → typecheck → lint → test → build → preview; see `STATUS.md`).
+No network is needed to try the app: the landing page offers a clearly
+labelled synthetic demo repository.
 
-## Deploy
+## What you can do
 
-`dist/` is a plain static site with **relative** asset URLs and hash routing,
-so it works as-is from any static host, including a GitHub Pages project site
-(`https://<owner>.github.io/<repo>/`) without build configuration.
+- **Import a repository** — paste a public GitHub URL (or `owner/repo`) on
+  the landing page. ChangeScope fetches the tree and source blobs through the
+  public REST API, parses the imports and builds the graph. Unauthenticated
+  visitors get GitHub's 60 requests/hour; you can optionally paste your own
+  token (5,000/hour, kept in memory only, never stored or logged).
+- **Explore** — the overview shows directories as colored areas; zoom or
+  click to descend into files. Search (`/`), inspect any module, and read the
+  evidence for every edge: importing file, real line number, relation type
+  and which parser produced it.
+- **Coverage** — every analysis states exactly what it covered: files
+  analyzed per language, files skipped by reason, the pinned 40-hex revision,
+  and what could not be traced. Structured numbers, never estimates.
+- **Rehearse a change** — mark one or more modules as a hypothetical change;
+  their candidate dependents light up on the map by hop distance, each with
+  expandable import paths back to the change. Test files are mapped two ways,
+  each labelled: traced through import edges, or matched by file naming only.
+  A module with no dependents says exactly that — never a clean bill.
+- **Take the tour** — a short graph-derived tour (at most six steps):
+  repository at a glance, the most-imported module, the widest importer, a
+  cycle cluster when one exists, a rehearsal preview, and where to look next.
+- **Compare revisions** — compare two refs of one repository. Both refs are
+  pinned to full commit SHAs and analyzed over the same file selection, so a
+  cap cannot invent an add or a remove. The map shows the after revision with
+  a labelled diff overlay (added modules `+`, content-modified `~`, removed
+  imports ghosted; removed modules are listed, not drawn), plus plain counts,
+  per-import evidence, coverage of the compared subset, and deterministic
+  guardrails: PASS/FAIL against a stated rule, with evidence edges. Boundary
+  rules are stored per repository in your browser and export/import as JSON.
+  Repeating a comparison of two cached revisions makes zero API calls.
 
-## Stack
+## Honest limits
 
-Zero runtime dependencies beyond [Sigma.js](https://www.sigmajs.org/) +
-[Graphology](https://graphology.github.io/) (2D WebGL rendering) and React.
-The import scanner, resolver, graph builder, GitHub client, cache and graph
-metrics are all hand-rolled and covered by unit tests.
+- **Size.** The ingest cap is 160 source files per run (per-file budget
+  256 KB, total decoded budget 6 MB) — enforced so coverage and API cost stay
+  honest. The engine handles more (see `docs/BENCHMARKS.md`: the full
+  pipeline stays interactive to roughly 3,000 modules on the measured
+  machine), but the product deliberately ingests less.
+- **GitHub quota.** Unauthenticated API access is 60 requests/hour — roughly
+  one or two medium repositories per hour. A comparison costs about
+  4 + 2×files requests. A token raises this to 5,000/hour.
+- **Static import analysis only.** Dynamic imports, runtime wiring,
+  framework conventions and capped files can hide dependents. Rehearsals and
+  guardrails describe the analyzed snapshot only; a FAIL means the rule's
+  condition is met in the analyzed revision, not that anything fails at
+  runtime.
+- **Languages.** JS/TS (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`):
+  tsconfig aliases, path mapping, self-package awareness. Python (`.py`;
+  `.pyi` stubs excluded): package and relative-import semantics (PEP 328,
+  PEP 420). Non-literal dynamic imports, star-import names and `sys.path`
+  tricks are stated as uncovered in every analysis's Coverage panel. Packages
+  outside the repo are external — never phantom nodes.
+- **Accessibility.** The WebGL canvas is not screen-reader accessible. Every
+  fact it shows is also reachable as text — search, the module/group lists in
+  the details panel, the inspector, coverage and rehearsal readouts. The
+  remaining gap (spatial/graph-shape perception) is stated honestly in
+  `docs/UX_ACCEPTANCE.md`.
+- **No `file://` support.** The app is a hash-routed static site that talks
+  to the GitHub API; serve it over HTTP (`npm run dev`, `npm run preview`, or
+  `node scripts/serve-dist.mjs dist`), not from the filesystem.
+- The 2026-11-19 build is 638.55 kB JavaScript (185.42 kB gzip) and
+  69.50 kB CSS (12.00 kB gzip) — one pre-existing chunk-size warning from
+  Vite (the Sigma.js renderer), kept visible rather than silenced.
+
+## Privacy and security
+
+- Talks only to the **public GitHub REST API** for repository trees and
+  source blobs. A pasted token lives in memory only — never stored, never
+  sent anywhere but GitHub, never logged.
+- Results are cached in your browser's `localStorage` so re-analyzing is
+  free. Comparison snapshots cache graph + notes, never source text.
+  Boundary rules are stored locally per repository identity. "Forget"
+  removes them.
+- ChangeScope never executes downloaded repository code and never uploads it
+  anywhere. The threat model, CSP and token-handling details are in
+  [docs/SECURITY.md](docs/SECURITY.md).
+
+## Tests and E2E scripts
+
+```bash
+npm test                        # 666 unit/integration tests (vitest)
+node scripts/e2e-m4.mjs --skip-real   # M4 browser E2E, committed seeds, no API calls
+node scripts/e2e-m5.mjs         # M5 browser E2E: rehearsal, tour, a11y, simulated large graph
+node scripts/e2e-m6.mjs         # M6 browser E2E: compare/guardrails (SIMULATED GitHub)
+node scripts/e2e-m7.mjs         # M7 browser E2E: hostile inputs, degraded conditions (SIMULATED)
+node scripts/e2e-m7-shots.mjs   # capture the README screenshot set (SIMULATED)
+npx vite-node scripts/bench-engine.ts # engine benchmarks (never part of npm test)
+node scripts/real-compare.mjs   # one bounded REAL comparison (spends ~18 API calls)
+```
+
+E2E scripts drive a real headless browser over CDP with Node built-ins only —
+no extra dependencies. GitHub responses are simulated through request
+interception and labelled SIMULATED in output and results JSON; the only
+script that spends real quota is `real-compare.mjs`, which refuses to start
+when fewer than 25 requests remain.
+
+## Project structure
+
+```
+src/
+  ingest/    GitHub client, ingest caps, revision pairing
+  graph/     scanner, resolvers, graph build, rehearsal, tour, diff, guardrails
+  components/ React UI (landing, explorer, inspector, rehearsal, compare, tour)
+  lib/       storage, WebGL fallback, rendering helpers
+  tests/     unit + integration suites (hostile inputs, copy audit, security)
+docs/        architecture, graph schema, UX acceptance, benchmarks, security
+scripts/     E2E harnesses, benchmarks, static server, real-compare
+STATUS.md    current milestone state, gates and evidence
+```
+
+## Milestone history
+
+Stage-by-stage notes, acceptance reports and evidence live in `STATUS.md`
+(current state) and `docs/` (`M1_ACCEPTANCE_REPORT.md`,
+`M1_5_FINAL_ACCEPTANCE.md`, `M1_6_*.md`, `FINAL_VISUAL_ACCEPTANCE.md`,
+`BENCHMARKS.md`, `UX_ACCEPTANCE.md`, `SECURITY.md`). Screenshots from the
+pre-Drafting-Table M1 design are archived under `docs/archive/screenshots/`
+with an index; current-design captures are under `docs/screenshots/`.
+`CHANGELOG.md` summarizes releases.

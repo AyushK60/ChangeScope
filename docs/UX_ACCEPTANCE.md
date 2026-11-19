@@ -254,7 +254,7 @@ still apply. Only the visual language changed.
 - **Landing**: hero reuses the explorer's visual language (graticule region, selected ring,
   matched palette) with restrained breathe/parallax motion; demo + URL honesty unchanged.
 - Regression protection: 115/115 unit tests, dev self-test 8/8, screenshot evidence under
-  `docs/screenshots/visual-pass/`, matrix in `docs/FINAL_VISUAL_ACCEPTANCE.md`.
+  `docs/archive/screenshots/visual-pass/`, matrix in `docs/FINAL_VISUAL_ACCEPTANCE.md`.
 
 ## M1.6 additions (semantic zoom + containment + fitted camera) — v0.4
 
