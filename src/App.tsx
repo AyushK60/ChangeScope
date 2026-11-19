@@ -20,6 +20,7 @@ import type { TourModel } from './graph/tour'
 import { REHEARSAL_CLEAR_HINT, REHEARSAL_CLEAR_LABEL, REHEARSAL_NAV_BUTTON, REHEARSAL_NAV_HINT } from './graph/rehearsalCopy'
 import { TOUR_HINT_STORAGE_KEY } from './graph/tourCopy'
 import { rehearseParamFromHash } from './routes'
+import { safeLocalStorage } from './ingest/cache'
 import { overlayForDiff } from './graph/compare'
 import { COMPARE_DEMO_UNAVAILABLE, COMPARE_ENTRY_NAV, COMPARE_TITLE } from './graph/compareCopy'
 import type { CompareRequest } from './state/analysis'
@@ -59,6 +60,8 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   const { graph, index, provenance } = session
   const comparison = session.comparison ?? null
   const reducedMotion = useReducedMotion()
+  /** Guarded storage for the one-time tour hint (created once per mount). */
+  const hintStorage = useMemo(() => safeLocalStorage(), [])
   const [nav, dispatchNav] = useReducer(
     (state: NavigationState, action: { type: 'navigate'; view: View } | { type: 'back' } | { type: 'reset' }) => {
       if (action.type === 'navigate') return navigate(state, action.view)
@@ -86,11 +89,9 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   /** M6 compare entry dialog (hidden in the demo with an honest note). */
   const [compareDialog, setCompareDialog] = useState(false)
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(TOUR_HINT_STORAGE_KEY) === 'dismissed'
-    } catch {
-      return false // quota-safe: the hint simply reappears next visit
-    }
+    // Guarded storage: a browser that blocks localStorage entirely cannot crash
+    // this read — it returns null and the hint simply reappears next visit.
+    return hintStorage.getItem(TOUR_HINT_STORAGE_KEY) === 'dismissed'
   })
   const mainRef = useRef<HTMLElement | null>(null)
   const detailsRef = useRef<HTMLDivElement | null>(null)
@@ -173,9 +174,10 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   const dismissTourHint = () => {
     setTourHintDismissed(true)
     try {
-      window.localStorage.setItem(TOUR_HINT_STORAGE_KEY, 'dismissed')
+      hintStorage.setItem(TOUR_HINT_STORAGE_KEY, 'dismissed')
     } catch {
-      // Storage may be unavailable/quota-capped; the app is unaffected.
+      // Blocked storage or quota refusal: the dismissal lives in state only and
+      // the hint reappears next visit. The app is unaffected.
     }
   }
   const startTour = () => {

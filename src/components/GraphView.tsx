@@ -35,6 +35,7 @@ import { neighborhood } from '../graph/traversal'
 import { edgeColor, glowOf, MONO_STACK, nodeColor, PALETTE } from '../theme'
 import { cancelCameraTween, tweenCamera } from '../lib/cameraTween'
 import { createTransitionPlayer, scalarTask } from '../lib/transitionPlayer'
+import { webglAvailable, webglCreationFailedMessage, webglUnavailableMessage } from '../lib/webgl'
 import type { View } from '../state/navigation'
 
 const INVISIBLE = PALETTE.bg
@@ -476,9 +477,7 @@ export function GraphView({
     // locked-down embed). Sigma would throw while creating its renderer, which
     // would leave a blank pane. Say so plainly and keep the text surfaces.
     if (!webglAvailable()) {
-      setRendererUnavailable(
-        'This browser cannot start the WebGL canvas this map is drawn on (WebGL is unavailable or disabled).',
-      )
+      setRendererUnavailable(webglUnavailableMessage())
       return
     }
     const universe = buildUniverse(graph, index)
@@ -529,7 +528,7 @@ export function GraphView({
       // Context creation can also fail after the probe (lost context, driver
       // reset). Same honest fallback instead of a blank plate.
       setRendererUnavailable(
-        `The WebGL canvas could not be created (${error instanceof Error ? error.message : String(error)}).`,
+        webglCreationFailedMessage(error instanceof Error ? error.message : String(error)),
       )
       return
     }
@@ -1978,23 +1977,6 @@ export function GraphView({
 }
 
 type ViewModelEdgeRole = Parameters<typeof edgeColor>[0]
-
-/** Probe WebGL support without keeping the context. */
-function webglAvailable(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    const context =
-      canvas.getContext('webgl2') ??
-      canvas.getContext('webgl') ??
-      canvas.getContext('experimental-webgl')
-    if (!context) return false
-    const lose = (context as WebGLRenderingContext).getExtension('WEBGL_lose_context')
-    lose?.loseContext()
-    return true
-  } catch {
-    return false
-  }
-}
 
 interface LabelDrawData {
   label?: string | null

@@ -43,39 +43,46 @@ export interface SnapshotSaver {
   notes: string[]
 }
 
-/** In-memory fallback: the app stays usable when the browser refuses storage. */
-export function memoryStorage(): StorageLike {
-  const data = new Map<string, string>()
-  return {
-    getItem: (key) => (data.has(key) ? data.get(key)! : null),
-    setItem: (key, value) => { data.set(key, String(value)) },
-    removeItem: (key) => { data.delete(key) },
-    key: (index) => [...data.keys()][index] ?? null,
-    get length() { return data.size },
+/**
+ * Thrown by a guarded storage whose backend is unusable (privacy mode, blocked
+ * storage, sandboxed embed). Callers handle it and degrade honestly: the
+ * analysis runs, the UI says the result was not cached.
+ */
+export class StorageUnavailableError extends Error {
+  constructor() {
+    super('local storage is unavailable in this browser; the analysis was not cached')
+    this.name = 'StorageUnavailableError'
   }
 }
 
 /**
  * localStorage behind a guard. Some browsers/embeds throw on the PROPERTY
  * ACCESS itself (privacy mode, blocked storage, sandboxed iframe), so the
- * failure happens before any getItem/setItem call can be wrapped. The app must
- * still analyze a repository; it just cannot cache or list recents.
+ * failure happens before any getItem/setItem call could be wrapped.
+ *
+ * Contract: with a usable backend, a refused read (policy, private mode)
+ * returns null/0 instead of throwing, and a refused write surfaces its real
+ * error (quota) so callers degrade honestly. With no usable backend, reads
+ * return null, removals are no-ops, and writes fail with a typed
+ * StorageUnavailableError. Nothing here can crash the app: an analysis that
+ * cannot be cached is still fully usable in-session and is labelled
+ * "not cached locally" in the provenance line.
  */
 export function safeLocalStorage(): StorageLike {
-  const fallback = memoryStorage()
   let backend: Storage | null = null
   try {
-    backend = window.localStorage
+    const candidate = window.localStorage
     const probe = '__changescope:probe__'
-    backend.setItem(probe, '1')
-    backend.removeItem(probe)
+    candidate.setItem(probe, '1')
+    candidate.removeItem(probe)
+    backend = candidate
   } catch {
     backend = null
   }
   if (!backend) {
     return {
-      getItem: (key) => fallback.getItem(key),
-      setItem: () => { throw new Error('storage unavailable') },
+      getItem: () => null,
+      setItem: () => { throw new StorageUnavailableError() },
       removeItem: () => undefined,
       key: () => null,
       get length() { return 0 },
