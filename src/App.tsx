@@ -20,6 +20,7 @@ import type { TourModel } from './graph/tour'
 import { REHEARSAL_CLEAR_HINT, REHEARSAL_CLEAR_LABEL, REHEARSAL_NAV_BUTTON, REHEARSAL_NAV_HINT } from './graph/rehearsalCopy'
 import { TOUR_HINT_STORAGE_KEY } from './graph/tourCopy'
 import { rehearseParamFromHash } from './routes'
+import { useDialogFocus } from './lib/dialogFocus'
 import { safeLocalStorage } from './ingest/cache'
 import { overlayForDiff } from './graph/compare'
 import { COMPARE_DEMO_UNAVAILABLE, COMPARE_ENTRY_NAV, COMPARE_TITLE } from './graph/compareCopy'
@@ -88,6 +89,10 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   const [tourStep, setTourStep] = useState<number | null>(null)
   /** M6 compare entry dialog (hidden in the demo with an honest note). */
   const [compareDialog, setCompareDialog] = useState(false)
+  const compareDialogRef = useRef<HTMLDivElement>(null)
+  // Modal focus management: focus moves into the dialog on open, Tab cycles
+  // inside it, and focus returns to the trigger on close (M7 a11y audit).
+  useDialogFocus(compareDialog, compareDialogRef)
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
     // Guarded storage: a browser that blocks localStorage entirely cannot crash
     // this read — it returns null and the hint simply reappears next visit.
@@ -184,11 +189,17 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
     dismissTourHint()
     setTourStep(0)
   }
-  const closeTour = () => setTourStep(null)
+  const closeTour = () => {
+    setTourStep(null)
+    // The tour-start trigger is unmounted while the tour is open and remounts
+    // when it closes, so focus must be restored to the remounted button
+    // explicitly (M7 a11y audit: overlays restore focus on close).
+    window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid=tour-start]')?.focus(), 0)
+  }
   const tourStepIndex = tourStep != null ? Math.min(tourStep, tour.steps.length - 1) : null
   const tourGoto = (index: number) => {
     if (index < 0 || index >= tour.steps.length) {
-      setTourStep(null)
+      closeTour()
       return
     }
     setTourStep(index)
@@ -239,7 +250,14 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        // Inputs inside the compare dialog still close it on Escape — the
+        // dialog must never trap the key (M7 a11y audit).
+        if (compareDialog && target.closest('[data-testid=compare-dialog]')) {
+          setCompareDialog(false)
+        }
+        return
+      }
       if (event.key !== 'Escape') return
       if (compareDialog) {
         setCompareDialog(false)
@@ -492,7 +510,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
 
       {compareDialog && (
         <div className="compare-dialog-backdrop" data-testid="compare-dialog">
-          <div className="compare-dialog" role="dialog" aria-modal="true" aria-label={COMPARE_TITLE}>
+          <div className="compare-dialog" role="dialog" aria-modal="true" aria-label={COMPARE_TITLE} ref={compareDialogRef}>
             <header className="compare-dialog-head">
               <h2>{COMPARE_TITLE}</h2>
               <button type="button" className="compare-dialog-close" onClick={() => setCompareDialog(false)} aria-label="Close" data-testid="compare-dialog-close">

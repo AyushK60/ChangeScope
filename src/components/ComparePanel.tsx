@@ -522,7 +522,7 @@ function RuleEditor({
         </div>
         <div className="compare-field">
           <label htmlFor="rule-id">{COMPARE_RULES_ID}</label>
-          <input id="rule-id" type="text" value={id} onChange={(event) => setId(event.target.value)} data-testid="compare-rule-id" />
+          <input id="rule-id" type="text" value={id} onChange={(event) => setId(event.target.value)} aria-describedby={error !== null ? 'compare-rule-error' : undefined} data-testid="compare-rule-id" />
         </div>
         <div className="compare-field-with-suffix">
           <div className="compare-field">
@@ -553,7 +553,7 @@ function RuleEditor({
         <button type="submit" data-testid="compare-rule-add">{COMPARE_RULES_ADD}</button>
       </form>
 
-      {error !== null && <p className="compare-form-error" role="alert" data-testid="compare-rule-error">{error}</p>}
+      {error !== null && <p className="compare-form-error" role="alert" id="compare-rule-error" data-testid="compare-rule-error">{error}</p>}
       {note !== null && <p className="fineprint" role="status" data-testid="compare-rule-note">{note}</p>}
 
       <div className="compare-rules-json">

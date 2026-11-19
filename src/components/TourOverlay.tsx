@@ -7,7 +7,8 @@
  * centrally in App). Reduced motion is respected by the camera layer itself.
  */
 
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
+import { useDialogFocus } from '../lib/dialogFocus'
 import type { TourStep } from '../graph/tour'
 import {
   TOUR_BACK,
@@ -35,6 +36,10 @@ export interface TourOverlayProps {
 }
 
 export function TourOverlay({ step, stepIndex, totalSteps, isSynthetic, onBack, onNext, onClose }: TourOverlayProps) {
+  const overlayRef = useRef<HTMLDivElement>(null)
+  // Modal focus management (M7 a11y): focus moves into the overlay on mount,
+  // Tab cycles inside it, and focus returns to the trigger on unmount.
+  useDialogFocus(true, overlayRef)
   // Arrow-key navigation while the tour is open; Escape is handled centrally
   // in App (tour closes before a rehearsal clears or the view steps back).
   useEffect(() => {
@@ -61,6 +66,7 @@ export function TourOverlay({ step, stepIndex, totalSteps, isSynthetic, onBack, 
       role="region"
       aria-label={TOUR_TITLE}
       aria-live="polite"
+      ref={overlayRef}
     >
       <div className="tour-header">
         <span className="tour-kicker" aria-hidden>{TOUR_TITLE.toUpperCase()}</span>

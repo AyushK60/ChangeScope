@@ -104,6 +104,7 @@ export function CompareForm({
             autoComplete="off"
             spellCheck={false}
             placeholder="tag, branch or 40-hex SHA"
+            aria-describedby={error !== null ? 'compare-form-error' : undefined}
             value={before}
             onChange={(event) => setBefore(event.target.value)}
             disabled={busy}
@@ -118,6 +119,7 @@ export function CompareForm({
             autoComplete="off"
             spellCheck={false}
             placeholder="tag, branch or 40-hex SHA"
+            aria-describedby={error !== null ? 'compare-form-error' : undefined}
             value={after}
             onChange={(event) => setAfter(event.target.value)}
             disabled={busy}
@@ -126,7 +128,7 @@ export function CompareForm({
         </div>
       </div>
       {error !== null && (
-        <p className="compare-form-error" role="alert" data-testid="compare-form-error">
+        <p className="compare-form-error" role="alert" id="compare-form-error" data-testid="compare-form-error">
           {error}
         </p>
       )}

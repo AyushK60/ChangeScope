@@ -335,3 +335,38 @@ Polished developer-tool aesthetic; graph is main attraction. Clear, calm colors 
 
 ## Product-owner gate
 User must inspect real app and approve or request fixes before M2; successful automated tests alone do not constitute visual approval.
+
+## M7 accessibility audit (session 2, 2026-11-19)
+
+Audited by `scripts/e2e-m7-a11y.mjs` (real DOM inspection over CDP; results and
+contrast measurements in `docs/screenshots/m7-a11y/e2e-results.json`):
+
+- Keyboard-only walkthrough PASS: landing -> analyze -> explore -> search ->
+  select -> details -> coverage -> rehearse -> tour -> compare dialog -> rule
+  editor, with visible focus on every focused control and no keyboard trap.
+- Dialogs and overlays move focus in, contain Tab, and restore focus on close
+  (`src/lib/dialogFocus.ts`); Escape closes the compare dialog even from its
+  inputs.
+- Landmarks, heading order, accessible names (explicit, implicit and
+  aria-label), and form errors linked with `aria-describedby` PASS.
+- Status regions (rehearsal summary, compare announcer) announce exactly once.
+- Color never encodes alone: added `+` / modified `~` glyphs with words,
+  PASS/FAIL text, numbered hop chips, labelled test chips, direction stated in
+  words in the inspector, size meaning stated in the footer.
+- Contrast measured over every text style on vellum (alpha-composited): all
+  pass WCAG 4.5:1 (3.0:1 large) after fixes — the rehearsal hover state was
+  inverted (vermilion-deep ground + paper-bright text) and `--ochre` was
+  darkened `#9a6a12` -> `#7d5510` so the compare badge passes 4.5:1. Lowest
+  measured values are recorded in the results JSON.
+- 200% zoom and 320 px width reflow without horizontal scroll PASS;
+  `prefers-reduced-motion` stops the landing plate sweep and UI transitions;
+  forced-colors keeps the 2px focus ring.
+
+**Known remaining gap (honest statement):** the WebGL canvas itself is not
+screen-reader accessible — the spatial map (positions, distances, clusters)
+cannot be perceived by a screen reader. Every fact the canvas presents is also
+reachable as text: module and area names (search, group and fan-in lists in the
+details panel), counts (context card, inspector), cycles (cycles panel), hop
+evidence (rehearsal panel), diff counts (compare panel and readout), and the
+size meaning (footer). The map's shape itself remains visual-only; `README.md`
+states the same gap.

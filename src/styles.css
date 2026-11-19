@@ -24,7 +24,7 @@
   --vermilion-deep: #a8331f;
   --blueprint: #1f4e79;
   --moss: #3f6b46;
-  --ochre: #9a6a12;
+  --ochre: #7d5510;
 
   --display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
@@ -614,6 +614,12 @@ button {
   color: var(--ink-3);
 }
 
+.landing-url input:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+  border-color: var(--vermilion);
+}
+
 .landing-url input:disabled {
   opacity: 0.6;
 }
@@ -748,6 +754,8 @@ button {
 }
 
 .landing-advanced input:focus-visible {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
   border-color: var(--vermilion);
 }
 
@@ -1556,7 +1564,8 @@ button {
 }
 
 .search-box input:focus-visible {
-  outline: none;
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
   border-color: var(--ink);
 }
 
@@ -3737,8 +3746,11 @@ button {
 
 .rehearse-button:hover:not(:disabled),
 .rehearse-nav:hover:not(:disabled) {
-  background: var(--vermilion);
-  border-color: var(--vermilion);
+  /* inverted hover: vermilion-deep ground + paper-bright text keeps the
+     pair above 4.5:1 (ink on vermilion is only 3.57:1 — M7 a11y audit) */
+  background: var(--vermilion-deep);
+  border-color: var(--vermilion-deep);
+  color: var(--paper-bright);
 }
 
 /* ---------- rehearsal panel (details section) ------------------------------ */

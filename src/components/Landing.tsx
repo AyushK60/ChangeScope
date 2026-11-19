@@ -143,6 +143,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
         </div>
       </header>
 
+      <main className="landing-main">
       <section className="landing-hero">
         <div className="landing-hero-copy">
           <span className="landing-eyebrow" role="status">
@@ -181,6 +182,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                     spellCheck={false}
                     placeholder="github.com/owner/repository"
                     aria-label="Public GitHub repository URL"
+                    aria-describedby={error ? 'landing-url-error' : undefined}
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     disabled={loading}
@@ -206,7 +208,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                 </div>
               )}
               {error && (
-                <div className="landing-error" role="alert" data-testid="landing-error">
+                <div className="landing-error" role="alert" id="landing-url-error" data-testid="landing-error">
                   <strong>{error.title}</strong>
                   <p>{error.message}</p>
                 </div>
@@ -559,6 +561,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           </aside>
         </div>
       </section>
+      </main>
 
       <footer className="landing-footer">
         <div className="brand">
