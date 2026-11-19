@@ -248,11 +248,21 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
 
   for (let at = code.indexOf('import'); at !== -1; at = code.indexOf('import', at + 6)) {
     if (!isIdentBoundaryBefore(code, at) || !isIdentBoundaryAfter(code, at + 6)) continue
-    // A static import declaration can never follow `>`. Text between JSX tags
-    // (`<p>import x from "./evil"</p>`) is markup, not code; without this guard
-    // it would fabricate an edge from prose. Dynamic `import(` after `>` is
-    // valid JavaScript and stays allowed.
-    if (previousSignificantChar(code, at) === '>' && code[skipSpace(code, at + 6)] !== '(') continue
+    // A static import declaration can never follow a `>` that closes a JSX
+    // tag (`<p>import x from "./evil"</p>`): that text is markup, not code,
+    // and without this guard it would fabricate an edge from prose. A `>` that
+    // closes a generic argument list (`Array<string>`) is ordinary type syntax
+    // and a real import may follow it. Dynamic `import(` after `>` is valid
+    // JavaScript and stays allowed.
+    const prevIndex = previousSignificantIndex(code, at)
+    if (
+      prevIndex >= 0 &&
+      code[prevIndex] === '>' &&
+      code[skipSpace(code, at + 6)] !== '(' &&
+      closesJsxTag(code, prevIndex)
+    ) {
+      continue
+    }
     const line = lineAt(code, at)
     let j = at + 6
     let isType = false
@@ -329,12 +339,45 @@ function skipSpace(code: string, index: number): number {
   return i
 }
 
-/** Last non-whitespace character before `index` ('' at the start of the file). */
-function previousSignificantChar(code: string, index: number): string {
-  for (let i = index - 1; i >= 0; i -= 1) {
-    if (!/\s/.test(code[i])) return code[i] as string
+/**
+ * Does the `>` at `gtIndex` close a JSX tag (`<div>`) rather than a generic
+ * argument list (`Array<string>`)? Decided by pairing the `<…>` that this `>`
+ * ends with a bounded backward scan and an explicit nesting depth — no regex,
+ * no backtracking. The opener's own predecessor classifies the pair:
+ *   - a generic's `<` is directly preceded by an identifier character, `)`
+ *     or `]` (`Array<string>`, `Map<K, V>`, `(f)<T>()`, `lookup[i]<T>`);
+ *   - a JSX tag's `<` is preceded by whitespace, `(`, `{`, `=`, `>`, `,`, `?`,
+ *     `:`, `&`, `|`, `;`, `}` or the start of the file.
+ * Anything unpaired inside the window, or preceded by any other character, is
+ * treated as JSX so the conservative refusal still applies.
+ */
+function closesJsxTag(code: string, gtIndex: number): boolean {
+  let depth = 0
+  const floor = Math.max(0, gtIndex - 4096)
+  for (let i = gtIndex - 1; i >= floor; i -= 1) {
+    const ch = code[i]
+    if (ch === '>') {
+      depth += 1
+      continue
+    }
+    if (ch !== '<') continue
+    if (depth > 0) {
+      depth -= 1
+      continue
+    }
+    const before = i > 0 ? code[i - 1] : ''
+    if (before === ')' || before === ']' || /[A-Za-z0-9_$]/.test(before)) return false // generic argument list
+    return true // JSX tag opener (or start of file)
   }
-  return ''
+  return true // no matching `<` inside the window: keep the conservative refusal
+}
+
+/** Index of the last non-whitespace character before `index` (-1 at start of file). */
+function previousSignificantIndex(code: string, index: number): number {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (!/\s/.test(code[i])) return i
+  }
+  return -1
 }
 
 function findClauseSpecifier(

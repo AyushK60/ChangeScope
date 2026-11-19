@@ -154,6 +154,40 @@ describe('JS/TS scanner: non-code text yields no relation', () => {
   })
 })
 
+describe('JS/TS scanner: `>` immediately before an import (M7 regression)', () => {
+  // A `>` closing a generic argument list is type syntax; a real import may
+  // follow it. A `>` closing a JSX tag is markup; the text after it is prose.
+  it('keeps a real import after a generic type alias', () => {
+    const text = 'type A = Array<string>\nimport b from "./b"\n'
+    expect(scanJsTsImports(text).map((r) => [r.specifier, r.line])).toEqual([['./b', 2]])
+  })
+
+  it('keeps a real import after a Promise<void> annotation', () => {
+    const text = 'const done: Promise<void> = work()\nimport b from "./b"\n'
+    expect(scanJsTsImports(text).map((r) => [r.specifier, r.line])).toEqual([['./b', 2]])
+  })
+
+  it('keeps a real import after a numeric comparison', () => {
+    const text = 'const big = x > 1\nimport b from "./b"\n'
+    expect(scanJsTsImports(text).map((r) => [r.specifier, r.line])).toEqual([['./b', 2]])
+  })
+
+  it('still refuses an import written as <div> text', () => {
+    const text = 'const el = <div>import x from "./evil"</div>\n'
+    expect(scanJsTsImports(text)).toEqual([])
+  })
+
+  it('still refuses an import written as text inside nested JSX with attributes', () => {
+    const text = 'const el = <div className="wrap"><span title="t">import x from "./evil"</span></div>\n'
+    expect(scanJsTsImports(text)).toEqual([])
+  })
+
+  it('keeps a real import after a nested generic list', () => {
+    const text = 'const m: Map<string, Array<number>> = build()\nimport b from "./b"\n'
+    expect(scanJsTsImports(text).map((r) => [r.specifier, r.line])).toEqual([['./b', 2]])
+  })
+})
+
 describe('Python scanner: seeded fuzz', () => {
   it('never throws, keeps line numbers real and is deterministic over 320 hostile inputs', () => {
     fuzzEach(SEED ^ 0x5f5f, 320, fuzzPySource, checkPy)
