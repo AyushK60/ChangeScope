@@ -64,14 +64,18 @@ export default function Root() {
 
   // Explorer route. Only when no session has EVER been loaded in this page
   // (a true deep link to #/demo) do we prepare the demo graph for the user.
+  // A transient null session — a comparison or analysis still running — must
+  // NOT auto-start the demo: that would bump the run token and discard the
+  // user's in-flight run. It shows a neutral loading line instead.
   if (analysis.session == null) {
-    if (!demoStartedRef.current) {
+    const waiting = analysis.analysis.kind === 'loading'
+    if (!waiting && !demoStartedRef.current) {
       demoStartedRef.current = true
       window.setTimeout(() => analysis.loadDemo(), 0)
     }
     return (
       <div className="root-loading" data-testid="root-loading">
-        <p>Preparing the demo graph…</p>
+        <p>{waiting ? 'Loading…' : 'Preparing the demo graph…'}</p>
       </div>
     )
   }
