@@ -295,9 +295,9 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   // re-analyzing anything. Never set in production builds.
   useEffect(() => {
     if (import.meta.env.DEV) {
-      ;(window as unknown as Record<string, unknown>).__changescope = { graph, index }
+      ;(window as unknown as Record<string, unknown>).__changescope = { graph, index, comparison }
     }
-  }, [graph, index])
+  }, [graph, index, comparison])
 
   return (
     <div className="app-shell">
