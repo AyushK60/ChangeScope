@@ -357,6 +357,10 @@ function findClauseSpecifier(
     }
     if (depth === 0) {
       if (ch === ';' || ch === '=') break
+      // A static `import` keyword at depth 0 begins another statement, so the
+      // current clause has no `from`. Stopping here keeps a file made of
+      // thousands of import keywords linear instead of rescanning 4 KB each.
+      if (code.startsWith('import', i) && isIdentBoundaryBefore(code, i) && isIdentBoundaryAfter(code, i + 6)) break
       if (code.startsWith(word, i) && isIdentBoundaryBefore(code, i) && isIdentBoundaryAfter(code, i + word.length)) {
         const spec = readSpecifier(source, i + word.length)
         if (spec) return { specifier: spec.specifier }

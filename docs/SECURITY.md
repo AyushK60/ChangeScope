@@ -36,3 +36,66 @@ Do not claim security/vulnerability detection: module-centrality and dependencie
 - **Rate limits** are surfaced as an explicit error card; partial comparison
   data is never fabricated. Downloaded repository content is still never
   executed or installed.
+
+## M7 hardening
+
+### Content-Security-Policy (shipped as a meta tag)
+
+The built page carries a static CSP meta tag (`index.html`, kept in sync with
+`src/security/csp.ts`):
+
+```
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.github.com;
+base-uri 'none'; form-action 'none'; object-src 'none'
+```
+
+- `style-src 'unsafe-inline'` is required, not a convenience: several components
+  position graph chrome with React `style={{…}}` attributes. There is no inline
+  `<style>` block and no inline script; the built HTML has one external module
+  entry.
+- `img-src data:` covers the inline SVG favicon. `connect-src` allows the GitHub
+  REST API only (plus same-origin).
+- `vite dev` needs an inline React-refresh preamble and a HMR websocket, which
+  the production policy blocks. A serve-only Vite plugin removes the meta tag
+  from the dev-transformed HTML; `npm run build` and `vite preview` keep it.
+- `<meta name="referrer" content="no-referrer">` is always present.
+
+### Banned API and key policy
+
+`src/tests/security-scan.test.ts` scans every non-test `src/**/*.ts(x)` file
+(comments stripped) and fails on `innerHTML`, `dangerouslySetInnerHTML`, `eval(`,
+`new Function`, `document.write`, `window.open`, `target="_blank"` (no new tabs
+are opened at all), raw `fetch(` outside `src/ingest/github.ts`, and
+`XMLHttpRequest`/`WebSocket`. It also proves every persisted key is namespaced
+under `changescope:` and that no raw `localStorage.setItem('…')` literal bypasses
+the constants.
+
+### Threat model
+
+| Untrusted input | Example | Control | Test file |
+|---|---|---|---|
+| Repository source text | 1 MB lines, NUL/control chars, lone surrogates, deep nesting, JSX text and docstrings pretending to be imports | scanners are total and position-preserving; non-code text scrubbed; line numbers bounded by the real line count | `negative-scanners.test.ts` |
+| Import specifiers | `../../etc/passwd`, `C:\`, `%2e%2e`, 100 KB names, `__proto__`, alias escape | resolution returns only files in the analyzed set or a typed non-target outcome with a reason | `negative-resolvers.test.ts` |
+| API response bodies | unsafe/duplicate tree paths, invalid base64, HTML 200, empty 200, redirects, malformed rate-limit headers, 100k entries | typed `GitHubError`/`GitHubRateLimitError`, path allowlist, caps, URL origin fixed in code | `negative-github.test.ts` |
+| Cached snapshots and local JSON | wrong schema, dangling edges, `__proto__` ids, 100k nodes, 5 MB text, BOM tsconfig, hostile boundary/ref cache | validate-or-drop with typed outcomes; no prototype mutation; quota refusal is non-fatal | `negative-json.test.ts` |
+| Visitor token | token in URLs, logs, error messages, cached snapshots | header-only (`Authorization: Bearer …`), asserted on success and failure paths, no storage write | `token-handling.test.ts` |
+
+Also covered: 50k-module chains and 100k-edge stars stay iterative
+(`negative-graph.test.ts`), and CSP assertions plus the dev-only strip
+(`security-scan.test.ts`).
+
+### Explicitly NOT covered here
+
+- **Dependency audit**: not run, because it needs a registry call. Owner-run
+  command: `npm audit --omit=dev` (then `npm audit` for dev-only findings).
+- **Hosting-level headers**: `frame-ancestors`, `Strict-Transport-Security` and
+  `X-Content-Type-Options` cannot be set from a meta tag; a static host must add
+  them. Only the meta CSP and referrer policy ship in `dist/`.
+- **Supply chain / browser extensions**: no integrity checking of the served
+  bundle, no protection against a compromised extension reading page state.
+- **CSP reporting**: no `report-uri`/`report-to` endpoint exists (nothing would
+  receive reports, and it would add a network destination).
+- **Token in the running React app**: the token lives in the analysis-store
+  closure only; the tests cover the ingest/revision-pair/cache paths, not a
+  browser heap inspection.
