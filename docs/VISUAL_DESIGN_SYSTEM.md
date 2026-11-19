@@ -23,6 +23,28 @@
 - **Sheet furniture**: registration L-marks, plate numbers (`FIG. 1`), scale ticks, ruled
   hairlines and a colophon. Motion is drafting-like (emerge, sweep, glow) and never idle.
 
+## M6 comparison encodings (narrow amendment, no new tokens)
+
+A revision comparison adds meaning to the existing Drafting Table vocabulary;
+it adds no colour token and changes no reserved accent.
+
+- **Added module** — moss `#3F6B46` (the existing affirmative ink) ring plus a
+  `+` glyph above the node and the panel label "added in the after revision".
+- **Content-modified module** — ochre `#9A6A12` (the existing synthetic/note
+  ink) dashed ring plus a `~` glyph above the node and the label "content
+  modified (Git blob SHA differs)".
+- **Added import** — moss dashed rule with an arrowhead at the imported module
+  (direction stays literal: A → B means A imports B).
+- **Removed import** — ghosted ink-3 `#6E6555` dashes with an arrowhead; drawn
+  only when both endpoints exist in the after revision, and never traversed.
+- **Removed module** — listed in the panel with a struck-through id, never
+  drawn on the after map; the legend states why.
+- Vermilion stays reserved for impact and selection (including keyboard focus);
+  blueprint stays usage. The canvas plate gains one mono readout line,
+  `COMPARE · …`, in the blueprint ink used by other instrumentation readouts.
+- Every encoding pairs colour with a glyph or a text label, so no meaning is
+  carried by hue alone.
+
 ## Scientific Observatory (historical, v0.4–v0.5)
 
 Locked direction: **75% Scientific Observatory + 20% Precision Engineering + 5% Spatial

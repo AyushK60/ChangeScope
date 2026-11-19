@@ -23,6 +23,19 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   two ways, each labelled: traced through import edges, or matched by file
   naming only (no edge). Both lists carry the static-analysis caveat; a
   module with no dependents says exactly that — never that it is safe.
+- **Revision comparison** — compare two refs of one public repository. Both
+  refs are pinned to full 40-hex commit SHAs (shown in full, with copy
+  buttons) and analyzed over the same file selection, so a cap cannot invent
+  an add or a remove. The map shows the after revision with a labelled diff
+  overlay (added modules marked `+`, content-modified marked `~`, removed
+  imports ghosted; removed modules are listed, not drawn). The panel gives
+  plain counts, added/removed import lists expandable to file, line, relation
+  and parser evidence, the coverage of the compared subset, and deterministic
+  guardrail results (PASS/FAIL against a stated rule, with evidence edges and
+  plain PASS/FAIL counts — never a grade). User-defined area/path boundaries
+  are stored per repository in your browser, and the whole rule set exports and
+  imports as JSON. Repeating a comparison of two cached revisions makes zero
+  API calls.
 - **Guided tour** — a short, graph-derived tour (at most six steps) that
   focuses the real map: repository at a glance, the most-imported module, the
   widest importer, a cycle cluster when one exists, a rehearsal preview with
@@ -44,7 +57,9 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   lives in memory only — it is never stored, sent anywhere but GitHub, or
   logged.
 - Results are cached in your browser's `localStorage` so re-analyzing is free.
-  "Forget" removes them.
+  A comparison caches both pinned snapshots (graph + notes only, never source
+  text); "Forget" removes them. User boundary rules are stored locally per
+  repository identity and are never sent anywhere.
 - ChangeScope never executes downloaded repository code and never uploads it
   anywhere.
 
@@ -66,15 +81,24 @@ Nothing to install, nothing leaves your machine: the analysis is parse-only
   a runtime bug propagates. Rehearsals read static import structure only —
   dynamic imports, runtime wiring, framework conventions and capped files can
   hide dependents; the rehearsal UI states this and links to Coverage.
+- Comparisons are bounded twice: both revisions must resolve inside the same
+  repository, and the union of their code paths is subject to the single
+  160-file / 256 KB-per-file / 6 MB total budgets (a cheap small-repo
+  comparison costs roughly 4 + 2×files requests, so unauth quota is a real
+  constraint). Guardrails observe this snapshot only: FAIL means the rule's
+  condition is met in the after revision, not that anything fails at runtime.
+  There are no severity, probability or health numbers anywhere in the UI.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run test       # vitest suite (380 tests)
+npm run test       # vitest suite (524 tests)
 node scripts/e2e-m4.mjs   # M4 browser E2E over CDP (headless Edge, no extra deps)
 node scripts/e2e-m5.mjs   # M5 browser E2E: rehearsal, tour, a11y, simulated large graph
+node scripts/e2e-m6.mjs   # M6 browser E2E: SIMULATED GitHub responses for compare/guardrails
+node scripts/real-compare.mjs  # one bounded REAL comparison (lukeed/clsx v2.0.0..v2.1.1)
 npm run build      # relative-asset static build in dist/
 npm run preview    # serve dist/ — the deploy artifact
 ```
@@ -83,7 +107,11 @@ E2E notes: real-repository flows fall back to committed seed snapshots
 (`docs/screenshots/m5/seed-*.json`, captured from real cold ingests) and keep
 a hard guard on unauthenticated GitHub calls (~15/run); the large-graph flow
 serves a generated fixture through CDP Fetch interception and is labelled
-SIMULATED (not a real repo) in output and results.
+SIMULATED (not a real repo) in output and results. `e2e-m6.mjs` serves every
+compare response through the same CDP Fetch interception and labels the whole
+run SIMULATED; it makes no real GitHub request. `real-compare.mjs` is the only
+script that spends real quota (18 calls for the recorded run) and refuses to
+start when fewer than 25 requests remain.
 
 ## Deploy
 

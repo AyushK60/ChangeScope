@@ -210,3 +210,35 @@ apply are skipped, never faked, and every number comes from the graph.
 - **Guardrail result shape** (`src/graph/guardrails.ts`): `{ ruleId, title, description, status: 'pass' | 'fail' | 'not-applicable', evidence: [{ source?, target?, file, line?, relationType?, origin, change?: 'introduced' | 'pre-existing', specifier?, reason? }], notes, informational? }`. FAIL means only that the rule's condition is met in the after-graph. Counts are plain counts; nothing is combined.
 - **Rules:** `no-new-cycles`, `production-must-not-import-test` (kind is a filename heuristic), `no-new-unresolved-imports`, `cross-area-edges-added` (informational), and user `boundary:<id>` rules (area or path prefix), validated against the graph. Rule sets serialize to and parse from JSON with a size limit, unknown fields rejected, and typed errors.
 - **Assumptions and limits:** exported as `ASSUMPTIONS_AND_LIMITS` in `guardrails.ts`.
+
+### M6 loaded-comparison shape (UI layer)
+
+A comparison session loads the AFTER graph as the repository graph and carries
+`comparison: ComparisonInfo` alongside it:
+
+```
+ComparisonInfo {
+  fullName, beforeRef, afterRef, beforeSha, afterSha
+  beforeGraph: RepositoryGraph        // the before revision; never the session graph
+  diff: DiffResult
+  guardrails: GuardrailResult[]
+  boundaries: GuardrailRuleSet       // validated user rules (possibly empty)
+  meta: { facts: CompareCoverageFacts|null, counts: CompareRunCounts|null,
+          notes, reusedFromCache, identical }
+  rulesNote: string|null             // set when stored rules were ignored
+}
+```
+
+- `facts`/`counts` are `null` for a comparison assembled from cached snapshots
+  (per-run selection and download figures were never stored); the UI says so
+  and never renders an invented zero.
+- The diff overlay is derived (`overlayForDiff`) and is display-only. Removed
+  edges in it are NOT part of the session graph and are never traversed;
+  `planRehearsal` and all navigation read the after graph only.
+- Rehearsal handoff: `changedModulesForRehearsal` returns added + modified ids
+  present in the after graph. Removed modules are reported separately with
+  their direct dependents from `beforeGraph` and labelled as before-revision
+  facts.
+- A comparison session is dropped whenever another session is loaded. The
+  `#/compare?...` route only renders the explorer when the loaded pair matches
+  the hash inputs, so a different pair can never inherit a previous diff.

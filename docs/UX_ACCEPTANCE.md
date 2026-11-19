@@ -1,6 +1,90 @@
 # M1 UX acceptance: premium semantic graph
 
-## M5 additions — change rehearsal + guided tour — v0.8 (current)
+## M6 additions — revision comparison + guardrails — v0.9 (current)
+
+Applies on top of M5; Drafting Table art direction unchanged (no new hues, no
+new tokens; vermilion stays reserved for impact and selection).
+
+- **Entry points**: a "Compare two revisions" console on the landing page, a
+  "Compare revisions" control in the explorer nav rail (opens a labelled
+  dialog), and the hash route
+  `#/compare?repo=owner/repo&before=<ref>&after=<ref>`. The form accepts
+  owner/repo plus two refs, or a
+  `https://github.com/owner/repo/compare/<before>...<after>` URL through the
+  Part A parser. Invalid input is rejected locally with its own message; no
+  request is made.
+- **Progress** shows the live GitHub API-call count and file-download count
+  during a comparison. Both revisions are pinned to full 40-hex SHAs before a
+  file is read.
+- **Compare view** is the existing explorer showing the AFTER revision, plus a
+  diff overlay drawn on the cartography canvas:
+  - added modules: moss `#3F6B46` ring **and** a `+` glyph;
+  - content-modified modules (Git blob SHA differs): ochre `#9A6A12` dashed
+    ring **and** a `~` glyph;
+  - added imports: moss dashed rule with an arrowhead at the imported module;
+  - removed imports: ghosted ink-3 dashes with an arrowhead (both endpoints
+    must exist in the after revision); these are overlay-only and are **not**
+    part of the after graph or any traversal;
+  - removed modules are listed in the panel, not drawn, because the map is the
+    after revision and they have no position in it. The overlay legend states
+    this; every mark carries a glyph and a text label, never colour alone.
+  - the plate readout adds `COMPARE · N ADDED · N MODIFIED · N IMPORTS ADDED
+    · N REMOVED`.
+- **Summary card**: plain counts only — "N modules added, N removed, N
+  modified", "N imports added, N removed", "N unresolved added, N removed",
+  plus a loop line only when a loop was added or removed. No grade, no score.
+- **Evidence lists**: added and removed import rows each expand to the stored
+  evidence — file, real `@L` line (omitted honestly when unrecorded), relation
+  type, parser origin — labelled `after revision` or `before revision`.
+  Changed modules are listed per state; removed ids are struck through and not
+  clickable.
+- **Pinned revisions**: both SHAs are displayed in full (40 hex characters)
+  with a copy button; the outcome of the copy is announced (including "copy
+  unavailable" when the clipboard API is not usable).
+- **Coverage block**: each side's analyzed/tree counts, the compared subset
+  ("N of M code files" when a cap applied), capped / oversized / dropped /
+  vendored counts, API calls, distinct downloads, reused downloads and reused
+  scans. A comparison built from cached snapshots states that per-run figures
+  were not stored instead of showing an invented zero.
+- **Guardrails**: each rule shows a plain-language description, PASS / FAIL /
+  NOT APPLICABLE, its notes and expandable evidence edges. Evidence lines are
+  tagged `introduced by this change` or `pre-existing`. Counts are plain counts
+  of rules. The assumptions-and-limits text is always rendered.
+- **Rule editor**: built-in rules are listed with their descriptions; user
+  boundaries are created from the graph's real area ids or directory prefixes,
+  persisted per repository in `localStorage` (quota-safe, re-validated on
+  load, never required for correctness), and the whole set exports/imports as
+  bounded JSON. Invalid JSON is rejected without partial application.
+- **Rehearse the changed modules**: runs the existing `planRehearsal` on the
+  AFTER graph with added + modified modules as the changed set; removed modules
+  are listed with their direct dependents from the BEFORE graph and a clear
+  "before revision only" label. The existing limits note applies.
+- **Demo**: Compare is hidden in the synthetic demo — the nav control opens an
+  honest note ("Comparisons need two real pinned revisions…") instead of a form.
+  No synthetic before/after pair is implied.
+- **Deep link & quota**: `#/compare?...` restores the inputs and asks for a
+  CACHE-ONLY build. If both pinned snapshots are cached the comparison opens
+  with zero API calls; otherwise the page shows a "Run comparison" button and
+  spends nothing. Repeating a comparison of the same two refs makes zero calls.
+  A run token keeps a stale comparison from overwriting a newer choice.
+- **State isolation**: a comparison is part of one session; loading the demo,
+  a cached graph, analyzing another repository or comparing a different pair
+  drops it. The compare route only shows the explorer when the loaded pair
+  matches the hash inputs.
+- **Accessibility**: the summary is an `aria-live` `role=status` region; the
+  keyboard-only path reaches the compare control (2px vermilion focus ring),
+  creates a boundary with Tab + Enter and can run a comparison from the form;
+  computed contrast on vellum/raised sheets: summary 15.12:1, guardrail and
+  evidence 6.59:1, assumptions 7.07:1, edge rows 15.12:1 (all ≥ 4.5:1).
+  Reduced motion disables compare transitions. At 390 px the summary, edge
+  list and guardrail results fit without horizontal overflow.
+- **M6 browser E2E** (`scripts/e2e-m6.mjs`): 13 flows over SIMULATED GitHub
+  responses, 43 simulated requests, zero console errors; screenshots and
+  `e2e-results.json` in `docs/screenshots/m6/`. The one REAL comparison
+  (`scripts/real-compare.mjs`, lukeed/clsx v2.0.0→v2.1.1, 18 calls) records its
+  evidence in `docs/screenshots/m6/real-comparison.json`.
+
+## M5 additions — change rehearsal + guided tour — v0.8 (historical)
 
 Applies on top of M4; Drafting Table art direction unchanged (vermilion stays
 reserved for impact + selection; no new hues; canvas `#f4efe4`).
