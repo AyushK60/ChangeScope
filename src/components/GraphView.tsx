@@ -136,6 +136,8 @@ export function GraphView({
   const tooltipRef = useRef<HTMLDivElement | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 })
+  /** Non-null when the WebGL renderer cannot start on this machine/browser. */
+  const [rendererUnavailable, setRendererUnavailable] = useState<string | null>(null)
   /** Screen-space leader from a hovered hub to its annotation. Drawn on the
    *  cartography layer so label plates cover it instead of being struck by it. */
   const hoverLeaderRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
@@ -470,6 +472,15 @@ export function GraphView({
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
+    // A browser can refuse WebGL entirely (disabled, blocklisted driver,
+    // locked-down embed). Sigma would throw while creating its renderer, which
+    // would leave a blank pane. Say so plainly and keep the text surfaces.
+    if (!webglAvailable()) {
+      setRendererUnavailable(
+        'This browser cannot start the WebGL canvas this map is drawn on (WebGL is unavailable or disabled).',
+      )
+      return
+    }
     const universe = buildUniverse(graph, index)
     universeRef.current = universe
 
@@ -499,19 +510,29 @@ export function GraphView({
       })
     }
 
-    const sigma = new Sigma(g, container, {
-      renderEdgeLabels: false,
-      labelColor: { color: PALETTE.label },
-      labelFont: MONO_STACK,
-      labelSize: 11.5,
-      labelWeight: '500',
-      labelRenderedSizeThreshold: 2.1,
-      minCameraRatio: 0.06,
-      maxCameraRatio: 6,
-      defaultEdgeType: 'line',
-      defaultDrawNodeHover: drawHoverInstrument as never,
-      defaultDrawNodeLabel: drawPlatedNodeLabel as never,
-    })
+    let sigma: Sigma
+    try {
+      sigma = new Sigma(g, container, {
+        renderEdgeLabels: false,
+        labelColor: { color: PALETTE.label },
+        labelFont: MONO_STACK,
+        labelSize: 11.5,
+        labelWeight: '500',
+        labelRenderedSizeThreshold: 2.1,
+        minCameraRatio: 0.06,
+        maxCameraRatio: 6,
+        defaultEdgeType: 'line',
+        defaultDrawNodeHover: drawHoverInstrument as never,
+        defaultDrawNodeLabel: drawPlatedNodeLabel as never,
+      })
+    } catch (error) {
+      // Context creation can also fail after the probe (lost context, driver
+      // reset). Same honest fallback instead of a blank plate.
+      setRendererUnavailable(
+        `The WebGL canvas could not be created (${error instanceof Error ? error.message : String(error)}).`,
+      )
+      return
+    }
     sigmaRef.current = sigma
 
     // One fixed coordinate frame for every semantic level. Without this Sigma
@@ -1846,6 +1867,35 @@ export function GraphView({
       aria-label={`Dependency graph, ${view.kind} view, ${graph.nodes.length} modules and ${graph.edges.length} imports`}
     >
       <div ref={containerRef} className="graph-canvas" onMouseMove={trackMouse} data-testid="graph-canvas" />
+      {rendererUnavailable && (
+        <div className="renderer-fallback" data-testid="renderer-fallback" role="note">
+          <div className="renderer-fallback-card">
+            <h3>The map cannot be drawn here</h3>
+            <p data-testid="renderer-fallback-message">{rendererUnavailable}</p>
+            <p>
+              Everything the map shows is also available as text: the module list below, the search field in the top
+              bar (press <kbd>/</kbd>), the context card, and the details and coverage sections beneath the plate.
+            </p>
+            <ul className="renderer-fallback-list" data-testid="renderer-fallback-list" aria-label="Modules in this repository">
+              {graph.nodes.slice(0, 40).map((node) => (
+                <li key={node.id}>
+                  <button type="button" className="ghost-button" onClick={() => onNodeClick(node.id)}>
+                    {node.path}
+                  </button>
+                  <span className="fineprint">
+                    {index.edgesOut.get(node.id)?.length ?? 0} imports · {index.edgesIn.get(node.id)?.length ?? 0} imported by
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {graph.nodes.length > 40 && (
+              <p className="fineprint">
+                Showing the first 40 of {graph.nodes.length} modules; search finds the rest.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       <div className="canvas-register" aria-hidden>
         <i />
         <i />
@@ -1928,6 +1978,23 @@ export function GraphView({
 }
 
 type ViewModelEdgeRole = Parameters<typeof edgeColor>[0]
+
+/** Probe WebGL support without keeping the context. */
+function webglAvailable(): boolean {
+  try {
+    const canvas = document.createElement('canvas')
+    const context =
+      canvas.getContext('webgl2') ??
+      canvas.getContext('webgl') ??
+      canvas.getContext('experimental-webgl')
+    if (!context) return false
+    const lose = (context as WebGLRenderingContext).getExtension('WEBGL_lose_context')
+    lose?.loseContext()
+    return true
+  } catch {
+    return false
+  }
+}
 
 interface LabelDrawData {
   label?: string | null

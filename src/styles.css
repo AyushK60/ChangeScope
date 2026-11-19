@@ -3040,6 +3040,74 @@ button {
   flex-wrap: wrap;
 }
 
+/* WebGL unavailable: an honest paper note over the empty plate, never a blank
+   screen. The text surfaces below the plate carry every fact the map shows. */
+.renderer-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: var(--paper);
+}
+
+.renderer-fallback-card {
+  width: min(560px, 100%);
+  padding: 24px;
+  border: 1px solid var(--ink);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-sheet);
+}
+
+.renderer-fallback-card h3 {
+  margin: 0 0 8px;
+  font-family: var(--display);
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.renderer-fallback-card p {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.renderer-fallback-card kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.renderer-fallback-list {
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.renderer-fallback-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+
+.renderer-fallback-list .ghost-button {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .root-loading {
   display: flex;
   flex-direction: column;

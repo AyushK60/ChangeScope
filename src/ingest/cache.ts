@@ -43,10 +43,53 @@ export interface SnapshotSaver {
   notes: string[]
 }
 
-function storageSupportsQuota(): boolean {
-  return true
+/** In-memory fallback: the app stays usable when the browser refuses storage. */
+export function memoryStorage(): StorageLike {
+  const data = new Map<string, string>()
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key)! : null),
+    setItem: (key, value) => { data.set(key, String(value)) },
+    removeItem: (key) => { data.delete(key) },
+    key: (index) => [...data.keys()][index] ?? null,
+    get length() { return data.size },
+  }
 }
-void storageSupportsQuota
+
+/**
+ * localStorage behind a guard. Some browsers/embeds throw on the PROPERTY
+ * ACCESS itself (privacy mode, blocked storage, sandboxed iframe), so the
+ * failure happens before any getItem/setItem call can be wrapped. The app must
+ * still analyze a repository; it just cannot cache or list recents.
+ */
+export function safeLocalStorage(): StorageLike {
+  const fallback = memoryStorage()
+  let backend: Storage | null = null
+  try {
+    backend = window.localStorage
+    const probe = '__changescope:probe__'
+    backend.setItem(probe, '1')
+    backend.removeItem(probe)
+  } catch {
+    backend = null
+  }
+  if (!backend) {
+    return {
+      getItem: (key) => fallback.getItem(key),
+      setItem: () => { throw new Error('storage unavailable') },
+      removeItem: () => undefined,
+      key: () => null,
+      get length() { return 0 },
+    }
+  }
+  const store = backend
+  return {
+    getItem: (key) => { try { return store.getItem(key) } catch { return null } },
+    setItem: (key, value) => store.setItem(key, value),
+    removeItem: (key) => { try { store.removeItem(key) } catch { /* ignore */ } },
+    key: (index) => { try { return store.key(index) } catch { return null } },
+    get length() { try { return store.length } catch { return 0 } },
+  }
+}
 
 /** Serialize a snapshot fully; executable content is never stored — graph+notes only. */
 function serialize(graph: RepositoryGraph, notes: string[], meta: { key: string; savedAt: string }): string {

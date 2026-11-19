@@ -16,7 +16,7 @@ import {
   type LoadedSession,
 } from './analysisStore'
 import type { GuardrailRuleSet } from '../graph/guardrails'
-import type { Snapshot } from '../ingest/cache'
+import { safeLocalStorage, type Snapshot } from '../ingest/cache'
 
 export { DEFAULT_ERROR_TITLE, isComparisonCached } from './analysisStore'
 export type { AnalysisState, CompareRequest, ComparisonInfo, GraphProvenance, LoadedSession }
@@ -43,7 +43,7 @@ export interface AnalysisApi {
 }
 
 export function useAnalysisSession(): AnalysisApi {
-  const store = useMemo(() => createAnalysisStore({ storage: localStorage }), [])
+  const store = useMemo(() => createAnalysisStore({ storage: safeLocalStorage() }), [])
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
   const analysis = snapshot.analysis
   const session = analysis.kind === 'ready' ? analysis.session : null
