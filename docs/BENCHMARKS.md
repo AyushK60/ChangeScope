@@ -95,10 +95,58 @@ throws. That path is covered by a fake storage that throws
 refuses writes degrades to a typed refusal"). The index metadata write is also
 best-effort, so a full quota degrades the cache, not the app.
 
-## Not measured here
+## Browser render (M7)
 
-- Browser rendering time, animation frame cost, and Sigma.js behaviour (M7 Part B
-  browser QA).
-- Cold start, bundle evaluation and first paint.
+Measured in a real (headless) browser over CDP by
+`scripts/e2e-m7-perf.mjs` on the M5 large-graph fixture: ~307 generated code
+files served as SIMULATED GitHub responses, capped at the product's real
+160-file ingest limit. Run date 2026-11-19; same machine as the engine table
+above (Windows 10.0.26300, i7-14650HX, 23.7 GB RAM); headless Edge
+(`--headless=new`, GPU disabled), 1440×1000, Node v24.22.0. **No real GitHub
+request is made** — the fixture is generated, labelled SIMULATED in the
+results JSON.
+
+| measurement | value |
+|---|---|
+| submit → graph canvas painted | 719 ms and 1,105 ms across two runs (cold vs warm Vite transform cache; run-to-run variance is real, treat ±400 ms as noise) |
+| submit → loaded chip (full ingest incl. decode + parse + build + first render) | 776 ms and 1,114 ms |
+| hover → tooltip visible (median of 5) | 14 ms and 30 ms across the two runs (includes CDP round-trips) |
+| frame times over ~3 s of driven wheel-zoom + drag-pan (181 samples) | median 16.7 ms · p95 33.3 ms · worst 50.1 ms |
+| rehearsal: click → card / → details panel | 364 ms / 804 ms |
+| compare run: Run → panel (160-file union, small diff) | 1,456 ms |
+| JS heap (`performance.memory`, before → after the whole run) | 10.5 MB → 38.3 MB (+27.8 MB) |
+
+**Honest reading**
+
+- At 160 modules the interactive tier holds up: the frame-time median sits at
+  one 60 Hz frame and p95 at roughly two, during *continuous* synthetic
+  zoom/pan. We do not claim 60 fps on real displays — headless compositing
+  with GPU disabled is not a display, and the p95 tail (33–50 ms) reflects the
+  camera-driven re-layout of the aggregate tier under worst-case input. There
+  is no invented threshold here: no gate requires a specific fps, and we did
+  not retrofit one. Because the median/p95 are not clearly poor, no hot-spot
+  optimization was made in this step; the engine-side layout fix (3.8×) above
+  already removed the dominant cost.
+- Rehearsal (364 ms to the candidate card on a hub with >100 dependents) and a
+  160-file comparison (1.5 s over the capped union, simulated zero-latency
+  network) stay interactive.
+- The heap grows ~28 MB across a full session (load + pan/zoom + rehearsal +
+  compare). `performance.memory` cannot force GC, so this is an upper-bound
+  observation, not a leak diagnosis.
+- Dist sizes after M7: **639.89 kB JS (185.89 kB gzip) + 69.74 kB CSS
+  (12.00 kB gzip)** in one application chunk plus the index. Compare, Tour and
+  Coverage were deliberately **not** lazy-loaded: they render inside the
+  explorer shell, the split would move tens of kB at most, and every E2E flow
+  depends on their synchronous mount — an async boundary late in the release
+  buys little and risks the verified flows. The pre-existing Vite
+  chunk-size warning stays visible for exactly this reason.
+- Not measured: real-display latency, GPU-accelerated compositing, pointer
+  fidelity on trackpads, and behavior under thermal throttling.
+
+## Not measured here (engine section)
+
 - Real GitHub ingest latency (network-bound; Part B / real comparisons).
 - Memory with a forced GC.
+- (Measured as of 2026-11-19, see "Browser render" above: browser frame cost,
+  ingest-to-first-paint, hover latency, rehearsal/compare latency, and
+  unforced-GC heap growth. Still open: real-display latency and GPU compositing.)
