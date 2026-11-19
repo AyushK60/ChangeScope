@@ -11,7 +11,10 @@ import type { View } from '../state/navigation'
 import { Inspector } from './Inspector'
 import { CoveragePanel } from './CoveragePanel'
 import { RehearsalPanel } from './RehearsalPanel'
+import { ComparePanel } from './ComparePanel'
 import { TERMS } from '../graph/plainLanguage'
+import type { ComparisonInfo } from '../state/analysis'
+import type { GuardrailRuleSet } from '../graph/guardrails'
 
 interface DetailsPanelProps {
   graph: RepositoryGraph
@@ -20,6 +23,10 @@ interface DetailsPanelProps {
   groupColorOf: (id: string) => string
   /** Non-null while a change rehearsal is active: the panel shows it instead of the level inspector. */
   rehearsalPlan: RehearsalPlan | null
+  /** M6: non-null when the loaded session is a revision comparison. */
+  comparison: ComparisonInfo | null
+  onRehearseChanged: (ids: string[]) => void
+  onApplyRules: (rules: GuardrailRuleSet) => void
   open: boolean
   onToggleOpen: () => void
   coverageOpen: boolean
@@ -49,6 +56,9 @@ export function DetailsPanel({
   view,
   groupColorOf,
   rehearsalPlan,
+  comparison,
+  onRehearseChanged,
+  onApplyRules,
   open,
   onToggleOpen,
   coverageOpen,
@@ -63,7 +73,7 @@ export function DetailsPanel({
   onRemoveChanged,
   onClearRehearsal,
 }: DetailsPanelProps) {
-  const title = rehearsalPlan ? 'change rehearsal' : VIEW_TITLES[view.kind]
+  const title = comparison ? 'revision comparison' : rehearsalPlan ? 'change rehearsal' : VIEW_TITLES[view.kind]
   return (
     <section
       className={`details-panel${open ? ' open' : ''}${technical ? ' technical-mode' : ''}`}
@@ -110,6 +120,16 @@ export function DetailsPanel({
               <CoveragePanel graph={graph} />
             </div>
           )}
+          {comparison && (
+            <ComparePanel
+              graph={graph}
+              comparison={comparison}
+              technical={technical}
+              onOpenModule={onOpenModule}
+              onRehearseChanged={onRehearseChanged}
+              onApplyRules={onApplyRules}
+            />
+          )}
           {rehearsalPlan ? (
             <RehearsalPanel
               graph={graph}
@@ -123,7 +143,7 @@ export function DetailsPanel({
               onClear={onClearRehearsal}
               onOpenCoverage={onOpenCoverage}
             />
-          ) : (
+          ) : comparison ? null : (
             <Inspector
               graph={graph}
               index={index}

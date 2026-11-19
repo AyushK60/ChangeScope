@@ -8,9 +8,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { routeFromHash } from './routes'
 import { Landing } from './components/Landing'
+import { CompareLaunch } from './components/CompareLaunch'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import App from './App'
 import { useAnalysisSession } from './state/analysis'
+import type { CompareRequest } from './state/analysis'
 
 export default function Root() {
   const [route, setRoute] = useState(() => routeFromHash(window.location.hash))
@@ -23,6 +25,28 @@ export default function Root() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  // Compare route: restore the inputs and show the comparison when one is
+  // loaded; otherwise the compare page (which only builds from CACHE and never
+  // auto-spends quota).
+  // The compare route shows the explorer only when the LOADED comparison is
+  // exactly the pair named in the hash. A different pair (or a plain session)
+  // must never inherit another comparison's state.
+  const loadedComparison = analysis.session?.comparison ?? null
+  const routeMatchesComparison =
+    loadedComparison != null &&
+    (route.name !== 'compare' ||
+      ((route.repo == null || route.repo.toLowerCase() === loadedComparison.fullName.toLowerCase()) &&
+        (route.before == null || route.before === loadedComparison.beforeRef) &&
+        (route.after == null || route.after === loadedComparison.afterRef)))
+
+  if (route.name === 'compare' && !routeMatchesComparison) {
+    const request: CompareRequest | null =
+      route.repo != null && route.before != null && route.after != null
+        ? { repo: route.repo, before: route.before, after: route.after }
+        : null
+    return <CompareLaunch analysis={analysis} request={request} />
+  }
 
   if (route.name === 'landing') {
     return (
@@ -60,6 +84,11 @@ export default function Root() {
         onExit={() => {
           window.location.hash = '#/'
         }}
+        onCompare={(request, token) => {
+          analysis.compare(request, { token })
+          window.location.hash = `#/compare?${new URLSearchParams({ repo: request.repo, before: request.before, after: request.after }).toString()}`
+        }}
+        onApplyRules={analysis.setBoundaries}
       />
     </ErrorBoundary>
   )

@@ -21,6 +21,7 @@ import Graph from 'graphology'
 import Sigma from 'sigma'
 import type { RepositoryGraph } from '../graph/types'
 import type { GraphIndex } from '../graph/graphUtils'
+import type { DiffOverlay } from '../graph/compare'
 import { hoverInfoFor } from '../graph/viewModel'
 import { buildUniverse, overviewDensity, presentUniverse } from '../graph/universe'
 import type { UniverseBuild, UniversePresentation } from '../graph/universe'
@@ -61,6 +62,14 @@ interface GraphViewProps {
    * keep labels), everything else dimmed. Derived from the pure engine plan.
    */
   rehearsalView: { changed: string[]; candidateHops: Map<string, number> } | null
+  /**
+   * M6 comparison marks, drawn on the cartography layer: added nodes (moss ring
+   * + "+"), content-modified nodes (ochre dashed ring + "~"), added import
+   * edges (moss dashed arrow) and removed import edges (ghosted ink dashes with
+   * an arrowhead on the before side). Ghosts are overlay only — they are not
+   * part of the after graph and never participate in traversal.
+   */
+  diffOverlay?: DiffOverlay | null
   onNodeClick: (id: string) => void
   /** Semantic zoom-out: one level back (group -> overview, focus -> group). */
   onBack: () => void
@@ -80,6 +89,7 @@ export function GraphView({
   highlight,
   reducedMotion,
   rehearsalView,
+  diffOverlay = null,
   onNodeClick,
   onBack,
 }: GraphViewProps) {
@@ -111,6 +121,8 @@ export function GraphView({
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null)
   const colorsRef = useRef(groupColorMap)
   colorsRef.current = groupColorMap
+  const diffRef = useRef<DiffOverlay | null>(null)
+  diffRef.current = diffOverlay
   /** GPU picking probe: 'native' in real browsers; some embedded panes cannot
    *  read back the picking framebuffer, so a CPU fallback takes over there. */
   const pickingModeRef = useRef<'probing' | 'native' | 'fallback'>('probing')
@@ -756,6 +768,99 @@ export function GraphView({
       const v = sigma.framedGraphToViewport({ x: display.x, y: display.y })
       return { x: v.x, y: v.y, size: display.size ?? 6 }
     }
+    /** M6 diff marks. Overlay only: nothing here changes graph structure. */
+    const arrowHead = (
+      ctx: CanvasRenderingContext2D,
+      x: number,
+      y: number,
+      angle: number,
+      size: number,
+      color: string,
+      alpha: number,
+    ) => {
+      ctx.save()
+      ctx.fillStyle = color
+      ctx.globalAlpha = alpha
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x - Math.cos(angle - 0.42) * size, y - Math.sin(angle - 0.42) * size)
+      ctx.lineTo(x - Math.cos(angle + 0.42) * size, y - Math.sin(angle + 0.42) * size)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+    }
+    const drawDiffOverlay = (ctx: CanvasRenderingContext2D) => {
+      const diff = diffRef.current
+      const presentation = presentationRef.current
+      if (!diff || !presentation) return
+      const visible = (id: string) => presentation.nodes.get(id)?.visible === true
+
+      // Removed imports: a ghost rule with an arrowhead pointing at the module
+      // the before revision imported. Drawn under the after graph's own marks.
+      for (const edge of diff.removedEdges) {
+        if (!visible(edge.source) || !visible(edge.target)) continue
+        const a = screenOf(edge.source)
+        const b = screenOf(edge.target)
+        if (!a || !b) continue
+        const angle = Math.atan2(b.y - a.y, b.x - a.x)
+        ctx.save()
+        ctx.setLineDash([2, 5])
+        ctx.strokeStyle = PALETTE.text3
+        ctx.globalAlpha = 0.5
+        ctx.lineWidth = 1.2
+        ctx.beginPath()
+        ctx.moveTo(a.x + Math.cos(angle) * (a.size + 3), a.y + Math.sin(angle) * (a.size + 3))
+        ctx.lineTo(b.x - Math.cos(angle) * (b.size + 7), b.y - Math.sin(angle) * (b.size + 7))
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+      }
+
+      // Added imports: moss dashed rule, arrow at the imported module.
+      for (const edge of diff.addedEdges) {
+        if (!visible(edge.source) || !visible(edge.target)) continue
+        const a = screenOf(edge.source)
+        const b = screenOf(edge.target)
+        if (!a || !b) continue
+        const angle = Math.atan2(b.y - a.y, b.x - a.x)
+        ctx.save()
+        ctx.setLineDash([5, 4])
+        ctx.strokeStyle = PALETTE.ok
+        ctx.globalAlpha = 0.9
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.moveTo(a.x + Math.cos(angle) * (a.size + 3), a.y + Math.sin(angle) * (a.size + 3))
+        ctx.lineTo(b.x - Math.cos(angle) * (b.size + 4), b.y - Math.sin(angle) * (b.size + 4))
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.restore()
+        arrowHead(ctx, b.x - Math.cos(angle) * (b.size + 4), b.y - Math.sin(angle) * (b.size + 4), angle, 7, PALETTE.ok, 0.95)
+      }
+
+      // Node marks: glyph + ring, never colour alone.
+      for (const id of diff.addedNodes) {
+        if (!visible(id)) continue
+        const p = screenOf(id)
+        if (!p) continue
+        ctx.save()
+        ctx.strokeStyle = PALETTE.ok
+        ctx.globalAlpha = 0.95
+        ctx.lineWidth = 1.6
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, p.size + 3.5, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+        inkLabel(ctx, '+', p.x + p.size + 9, p.y - p.size - 8, PALETTE.ok, 11)
+      }
+      for (const id of diff.modifiedNodes) {
+        if (!visible(id)) continue
+        const p = screenOf(id)
+        if (!p) continue
+        dashedCircle(ctx, p.x, p.y, p.size + 5.5, PALETTE.synthetic, 0.9, [2, 3])
+        inkLabel(ctx, '~', p.x + p.size + 9, p.y - p.size - 8, PALETTE.synthetic, 11)
+      }
+    }
+
     const meanRadius = (center: { x: number; y: number }, points: ScreenPoint[]) => {
       if (points.length === 0) return 0
       const sum = points.reduce((acc, p) => acc + Math.hypot(p.x - center.x, p.y - center.y), 0)
@@ -1107,6 +1212,7 @@ export function GraphView({
         }
       }
 
+      drawDiffOverlay(ctx)
       drawSignals(ctx)
     }
 
@@ -1496,6 +1602,17 @@ export function GraphView({
     }
   }, [hoveredId, reducedMotion])
 
+  // M6: redraw the cartography layer when the comparison marks change. The
+  // marks live on the 2D overlay (drawDiffOverlay), so a Sigma refresh plus an
+  // overlay tick is enough; graph structure is untouched.
+  useEffect(() => {
+    const sigma = sigmaRef.current
+    if (!sigma) return
+    sigma.refresh()
+    ;(sigma as unknown as { render: () => void }).render()
+    overlayTickRef.current?.()
+  }, [diffOverlay])
+
   // Presentation emphasis: legend highlight, hover focus and the rehearsal
   // share ONE renderer, so they never fight over the same node colors.
   // Hovering adds a soft neighbourhood spotlight — the hovered part and its
@@ -1778,6 +1895,12 @@ export function GraphView({
         {rehearsalView != null && (
           <span className="readout-scale rehearsal-readout" data-testid="rehearsal-readout">
             REHEARSAL · {rehearsalView.changed.length} CHANGED · {rehearsalView.candidateHops.size} CANDIDATES
+          </span>
+        )}
+        {diffOverlay != null && (
+          <span className="readout-scale compare-readout" data-testid="compare-readout">
+            COMPARE · {diffOverlay.addedNodes.length} ADDED · {diffOverlay.modifiedNodes.length} MODIFIED ·{' '}
+            {diffOverlay.addedEdges.length} IMPORTS ADDED · {diffOverlay.removedEdges.length} REMOVED
           </span>
         )}
       </div>

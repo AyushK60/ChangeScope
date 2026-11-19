@@ -9,6 +9,8 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { AnalysisApi, AnalysisState } from '../state/analysis'
+import { CompareForm } from './CompareForm'
+import { COMPARE_ENTRY_LANDING, COMPARE_INTRO, COMPARE_PROGRESS_NOTE, COMPARE_TITLE } from '../graph/compareCopy'
 
 interface LandingProps {
   onExplore: () => void
@@ -111,7 +113,10 @@ export function Landing({ onExplore, analysis }: LandingProps) {
     const prev = prevAnalysisRef.current
     prevAnalysisRef.current = analysis.analysis
     if (prev !== 'unset' && analysis.analysis.kind === 'ready') {
-      window.location.hash = '#/demo'
+      const loaded = analysis.analysis.session
+      window.location.hash = loaded.comparison == null
+        ? '#/demo'
+        : `#/compare?${new URLSearchParams({ repo: loaded.comparison.fullName, before: loaded.comparison.beforeRef, after: loaded.comparison.afterRef }).toString()}`
     }
   }, [analysis.analysis])
 
@@ -273,6 +278,20 @@ export function Landing({ onExplore, analysis }: LandingProps) {
               Parsed from the public GitHub API. Analysis is bounded and your repository is never executed.
             </p>
           </div>
+
+          <section className="landing-compare" data-testid="landing-compare">
+            <h2 className="landing-compare-title">{COMPARE_ENTRY_LANDING}</h2>
+            <p className="landing-compare-intro">{COMPARE_INTRO}</p>
+            <CompareForm
+              busy={loading}
+              submitLabel={COMPARE_TITLE}
+              onSubmit={(request) => {
+                analysis.compare(request, { token: advancedOpen ? token : undefined })
+                window.location.hash = `#/compare?${new URLSearchParams({ repo: request.repo, before: request.before, after: request.after }).toString()}`
+              }}
+            />
+            <p className="landing-url-hint">{COMPARE_PROGRESS_NOTE}</p>
+          </section>
         </div>
 
         <figure className="landing-hero-visual" ref={parallaxRef} data-testid="landing-visual">

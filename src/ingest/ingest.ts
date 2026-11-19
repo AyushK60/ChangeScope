@@ -32,6 +32,10 @@ export interface IngestProgress {
   done: number
   total: number | null
   message: string
+  /** GitHub API calls spent so far by this run (M6 revision pairs report it). */
+  apiCalls?: number
+  /** Distinct files downloaded so far by this run. */
+  downloads?: number
 }
 
 export interface IngestOptions {

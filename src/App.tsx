@@ -20,6 +20,11 @@ import type { TourModel } from './graph/tour'
 import { REHEARSAL_CLEAR_HINT, REHEARSAL_CLEAR_LABEL, REHEARSAL_NAV_BUTTON, REHEARSAL_NAV_HINT } from './graph/rehearsalCopy'
 import { TOUR_HINT_STORAGE_KEY } from './graph/tourCopy'
 import { rehearseParamFromHash } from './routes'
+import { overlayForDiff } from './graph/compare'
+import { COMPARE_DEMO_UNAVAILABLE, COMPARE_ENTRY_NAV, COMPARE_TITLE } from './graph/compareCopy'
+import type { CompareRequest } from './state/analysis'
+import type { GuardrailRuleSet } from './graph/guardrails'
+import { CompareForm } from './components/CompareForm'
 import { GraphView } from './components/GraphView'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Breadcrumbs } from './components/Breadcrumbs'
@@ -46,10 +51,13 @@ interface AppProps {
   session: LoadedSession
   isDemo: boolean
   onExit: () => void
+  onCompare: (request: CompareRequest, token?: string) => void
+  onApplyRules: (rules: GuardrailRuleSet) => void
 }
 
-export default function App({ session, isDemo, onExit }: AppProps) {
+export default function App({ session, isDemo, onExit, onCompare, onApplyRules }: AppProps) {
   const { graph, index, provenance } = session
+  const comparison = session.comparison ?? null
   const reducedMotion = useReducedMotion()
   const [nav, dispatchNav] = useReducer(
     (state: NavigationState, action: { type: 'navigate'; view: View } | { type: 'back' } | { type: 'reset' }) => {
@@ -75,6 +83,8 @@ export default function App({ session, isDemo, onExit }: AppProps) {
   })
   /** M5 guided tour: current step index; null = closed. */
   const [tourStep, setTourStep] = useState<number | null>(null)
+  /** M6 compare entry dialog (hidden in the demo with an honest note). */
+  const [compareDialog, setCompareDialog] = useState(false)
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(TOUR_HINT_STORAGE_KEY) === 'dismissed'
@@ -106,6 +116,9 @@ export default function App({ session, isDemo, onExit }: AppProps) {
     }
   }, [graph, index, rehearsal])
   const tour = useMemo<TourModel>(() => buildTour(graph, index), [graph, index])
+  // M6: diff marks for the cartography layer. Overlay only — the graph shown
+  // (and every traversal) remains the AFTER revision.
+  const diffOverlay = useMemo(() => (comparison ? overlayForDiff(comparison.diff) : null), [comparison])
 
   const openModule = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'focus', moduleId: id } })
   const openGroup = (id: string) => dispatchNav({ type: 'navigate', view: { kind: 'group', groupId: id } })
@@ -226,6 +239,10 @@ export default function App({ session, isDemo, onExit }: AppProps) {
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
       if (event.key !== 'Escape') return
+      if (compareDialog) {
+        setCompareDialog(false)
+        return
+      }
       if (tourStepIndex != null) {
         closeTour()
         return
@@ -239,6 +256,21 @@ export default function App({ session, isDemo, onExit }: AppProps) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   })
+
+  // Opening a comparison reveals the comparison panel once per session.
+  useEffect(() => {
+    if (session.comparison) setDetailsOpen(true)
+  }, [session.key, session.comparison])
+
+  // M6 rehearsal handoff: the changed set is added + modified modules of the
+  // comparison (all present in the after graph).
+  const rehearseChangedModules = (ids: string[]) => {
+    const valid = ids.filter((id) => index.nodeById.has(id))
+    if (valid.length === 0) return
+    setRehearsal(valid)
+    openModule(valid[0])
+    setDetailsOpen(true)
+  }
 
   // Session isolation: rehearsal and tour state belong to ONE loaded graph and
   // must never leak into another session (demo <-> real, repo A <-> repo B).
@@ -365,6 +397,15 @@ export default function App({ session, isDemo, onExit }: AppProps) {
               {REHEARSAL_CLEAR_LABEL}
             </button>
           )}
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => setCompareDialog(true)}
+            title={isDemo ? COMPARE_DEMO_UNAVAILABLE : COMPARE_TITLE}
+            data-testid="compare-open"
+          >
+            {COMPARE_ENTRY_NAV}
+          </button>
           {tourStepIndex == null && (
             <button type="button" className="ghost-button" onClick={startTour} data-testid="tour-start">
               Take the tour
@@ -394,6 +435,7 @@ export default function App({ session, isDemo, onExit }: AppProps) {
               highlight={highlight}
               reducedMotion={reducedMotion}
               rehearsalView={rehearsalPlan ? { changed: rehearsalPlan.changed.map((m) => m.id), candidateHops: new Map(rehearsalPlan.candidates.map((c) => [c.id, c.hopDistance])) } : null}
+              diffOverlay={diffOverlay}
               onNodeClick={handleNodeClick}
               onBack={() => dispatchNav({ type: 'back' })}
             />
@@ -426,6 +468,9 @@ export default function App({ session, isDemo, onExit }: AppProps) {
           view={view}
           groupColorOf={groupColorOf}
           rehearsalPlan={rehearsalPlan}
+          comparison={comparison}
+          onRehearseChanged={rehearseChangedModules}
+          onApplyRules={onApplyRules}
           open={detailsOpen}
           onToggleOpen={() => setDetailsOpen((open) => !open)}
           coverageOpen={coverageOpen}
@@ -442,6 +487,32 @@ export default function App({ session, isDemo, onExit }: AppProps) {
         />
         <div ref={detailsRef} aria-hidden="true" />
       </main>
+
+      {compareDialog && (
+        <div className="compare-dialog-backdrop" data-testid="compare-dialog">
+          <div className="compare-dialog" role="dialog" aria-modal="true" aria-label={COMPARE_TITLE}>
+            <header className="compare-dialog-head">
+              <h2>{COMPARE_TITLE}</h2>
+              <button type="button" className="compare-dialog-close" onClick={() => setCompareDialog(false)} aria-label="Close" data-testid="compare-dialog-close">
+                ×
+              </button>
+            </header>
+            {isDemo ? (
+              <p className="compare-form-hint" data-testid="compare-demo-note">{COMPARE_DEMO_UNAVAILABLE}</p>
+            ) : (
+              <CompareForm
+                defaultRepo={graph.repository.identity}
+                busy={false}
+                onSubmit={(request) => {
+                  setCompareDialog(false)
+                  onCompare(request)
+                }}
+                onCancel={() => setCompareDialog(false)}
+              />
+            )}
+          </div>
+        </div>
+      )}
 
       <footer className="status-strip">
         <span className="fineprint">

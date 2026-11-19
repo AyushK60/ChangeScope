@@ -269,7 +269,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   }
 
   // ---- 1. pin both refs ------------------------------------------------------------------
-  onProgress({ stage: 'meta', done: 0, total: 4, message: 'Pinning both revisions to commit SHAs…' })
+  onProgress({ stage: 'meta', done: 0, total: 4, message: 'Pinning both revisions to commit SHAs…', apiCalls, downloads: 0 })
   const resolve = async (side: 'before' | 'after', ref: string): Promise<string> => {
     let data: unknown
     try {
@@ -297,7 +297,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   const identical = beforeSha === afterSha
 
   // ---- 2. trees (one fetch when both sides are the same commit) -----------------------------
-  onProgress({ stage: 'tree', done: 1, total: 4, message: 'Fetching both file trees…' })
+  onProgress({ stage: 'tree', done: 1, total: 4, message: 'Fetching both file trees…', apiCalls, downloads: 0 })
   const fetchTree = async (side: 'before' | 'after', sha: string): Promise<TreeEntry[]> => {
     const { data } = await call(`/repos/${owner}/${repo}/git/trees/${sha}?recursive=1`)
     let tree
@@ -376,7 +376,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
     want(configBlobs[side].tsconfig)
   }
 
-  onProgress({ stage: 'blobs', done: 1, total: 4, message: `Downloading ${wanted.size} distinct files…` })
+  onProgress({ stage: 'blobs', done: 1, total: 4, message: `Downloading ${wanted.size} distinct files…`, apiCalls, downloads: 0 })
   const texts = new Map<string, string | null>() // null = download failed or oversized after decode
   let halted = false
   const queue = [...wanted]
@@ -398,7 +398,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
         }
         texts.set(sha, null)
       }
-      onProgress({ stage: 'blobs', done: texts.size, total: wanted.size, message: 'Downloading sources…' })
+      onProgress({ stage: 'blobs', done: texts.size, total: wanted.size, message: 'Downloading sources…', apiCalls, downloads: texts.size })
     }
   }))
 
@@ -417,7 +417,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   }
 
   // ---- 5. one graph per side ---------------------------------------------------------------
-  onProgress({ stage: 'parse', done: 3, total: 4, message: 'Parsing imports and building both graphs…' })
+  onProgress({ stage: 'parse', done: 3, total: 4, message: 'Parsing imports and building both graphs…', apiCalls, downloads: texts.size })
   const scanMemo = createScanMemo()
   const analyzedAt = new Date().toISOString()
   const comparedSet = new Set(compared)
@@ -492,7 +492,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   if (droppedPaths.size > 0) notes.push(`${droppedPaths.size} code files were left out of both sides because a download failed or was oversized after decoding.`)
   if (vendoredPaths.size > 0) notes.push(`${vendoredPaths.size} vendored/built code files were skipped by policy.`)
 
-  onProgress({ stage: 'done', done: 4, total: 4, message: 'Comparison inputs ready.' })
+  onProgress({ stage: 'done', done: 4, total: 4, message: 'Comparison inputs ready.', apiCalls, downloads: texts.size })
   return {
     identity: { owner, repo, fullName },
     before: beforeResult,
