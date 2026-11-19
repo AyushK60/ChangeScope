@@ -378,6 +378,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
 
   onProgress({ stage: 'blobs', done: 1, total: 4, message: `Downloading ${wanted.size} distinct files…`, apiCalls, downloads: 0 })
   const texts = new Map<string, string | null>() // null = download failed or oversized after decode
+  let decodedTotal = 0
   let halted = false
   const queue = [...wanted]
   let cursor = 0
@@ -388,7 +389,11 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
       try {
         const { data } = await call(`/repos/${owner}/${repo}/git/blobs/${sha}`)
         const text = parseBlobBase64(data)
-        texts.set(sha, text == null || text.length > maxFileBytes ? null : text)
+        // Declared tree sizes are untrusted; the running decoded budget is the
+        // authoritative total, so a lying `size` cannot blow past maxTotalBytes.
+        const overBudget = text != null && text.length <= maxFileBytes && decodedTotal + text.length > maxTotalBytes
+        if (text != null && !overBudget && text.length <= maxFileBytes) decodedTotal += text.length
+        texts.set(sha, text == null || text.length > maxFileBytes || overBudget ? null : text)
       } catch (error) {
         // Rate limits and cancellation end the whole run; any other failed
         // download only omits that file (it is then dropped from BOTH sides, see below).

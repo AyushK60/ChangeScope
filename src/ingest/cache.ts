@@ -117,9 +117,20 @@ export function listSnapshotMeta(storage: StorageLike): CacheEntryMeta[] {
 }
 
 function readIndex(storage: StorageLike): CacheEntryMeta[] {
-  const raw = storage.getItem(INDEX_KEY)
+  let raw: string | null
+  try {
+    raw = storage.getItem(INDEX_KEY)
+  } catch {
+    return []
+  }
   if (!raw) return []
-  const parsed: unknown = JSON.parse(raw)
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    // A damaged index is disposable metadata; never let it break the page.
+    return []
+  }
   if (!Array.isArray(parsed)) return []
   return parsed.filter((item): item is CacheEntryMeta =>
     typeof item === 'object' && item !== null &&
@@ -129,7 +140,13 @@ function readIndex(storage: StorageLike): CacheEntryMeta[] {
 
 /** Load + full re-validation; a damaged snapshot is removed instead of trusted. */
 export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot | null {
-  const raw = storage.getItem(key)
+  let raw: string | null
+  try {
+    raw = storage.getItem(key)
+  } catch {
+    // A storage that refuses reads (private mode, policy) has no snapshot.
+    return null
+  }
   if (!raw) return null
   let parsed: unknown
   try {
@@ -159,7 +176,7 @@ export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot |
     nodeCount: graph.nodes.length,
     edgeCount: graph.edges.length,
     graph,
-    notes: record.notes as string[],
+    notes: (record.notes as unknown[]).filter((note): note is string => typeof note === 'string'),
   }
 }
 

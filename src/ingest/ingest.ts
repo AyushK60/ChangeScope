@@ -87,8 +87,16 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
     )
   }
 
-  const candidates = tree.entries.filter((entry) =>
-    entry.type === 'blob' && entry.blobSha != null && isCodePath(entry.path) && !isLikelyVendored(entry.path))
+  // The tree is untrusted: two entries may claim the same path. Keep the first
+  // (sorted) entry so a duplicate can neither be downloaded twice nor overwrite
+  // the real file's content through a race in the blob loop.
+  const seenPath = new Set<string>()
+  const candidates = tree.entries.filter((entry) => {
+    if (entry.type !== 'blob' || entry.blobSha == null || !isCodePath(entry.path) || isLikelyVendored(entry.path)) return false
+    if (seenPath.has(entry.path)) return false
+    seenPath.add(entry.path)
+    return true
+  })
   const skippedVendored = tree.entries.filter((entry) => entry.type === 'blob' && isCodePath(entry.path) && isLikelyVendored(entry.path)).length
 
   // Deterministic selection: alphabetical, so limits cut a stable suffix.
@@ -108,13 +116,18 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const files = new Map<string, string>()
   let failures = 0
   let contentOversized = 0
+  let decodedTotal = 0
   await runWithConcurrency(finalSelection, CONCURRENCY, async (entry) => {
     try {
       const blobResult = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}/git/blobs/${entry.blobSha}`)
       const text = parseBlobBase64(blobResult.data)
       if (text == null) failures += 1
       else if (text.length > maxFileBytes) contentOversized += 1 // enforce budget on the real decoded bytes
-      else files.set(entry.path, text)
+      else if (decodedTotal + text.length > maxTotalBytes) contentOversized += 1 // declared sizes are untrusted; the running decoded budget is authoritative
+      else {
+        decodedTotal += text.length
+        files.set(entry.path, text)
+      }
     } catch {
       failures += 1 // a failed blob fetch omits that file; coverage reflects it
     }

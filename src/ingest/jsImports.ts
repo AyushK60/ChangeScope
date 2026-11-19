@@ -248,6 +248,11 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
 
   for (let at = code.indexOf('import'); at !== -1; at = code.indexOf('import', at + 6)) {
     if (!isIdentBoundaryBefore(code, at) || !isIdentBoundaryAfter(code, at + 6)) continue
+    // A static import declaration can never follow `>`. Text between JSX tags
+    // (`<p>import x from "./evil"</p>`) is markup, not code; without this guard
+    // it would fabricate an edge from prose. Dynamic `import(` after `>` is
+    // valid JavaScript and stays allowed.
+    if (previousSignificantChar(code, at) === '>' && code[skipSpace(code, at + 6)] !== '(') continue
     const line = lineAt(code, at)
     let j = at + 6
     let isType = false
@@ -318,6 +323,20 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
  * `<word> 'spec'`, respecting brace balance so nested destructuring doesn't
  * confuse the search. Stops at `;` at depth 0 or after a bounded window.
  */
+function skipSpace(code: string, index: number): number {
+  let i = index
+  while (i < code.length && /\s/.test(code[i])) i += 1
+  return i
+}
+
+/** Last non-whitespace character before `index` ('' at the start of the file). */
+function previousSignificantChar(code: string, index: number): string {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (!/\s/.test(code[i])) return code[i] as string
+  }
+  return ''
+}
+
 function findClauseSpecifier(
   code: string,
   source: string,

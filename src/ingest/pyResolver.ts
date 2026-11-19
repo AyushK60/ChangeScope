@@ -130,7 +130,10 @@ export function detectPythonRoots(
   const topDirs = new Set(
     pyPaths
       .filter((p) => p.includes('/'))
-      .map((p) => p.slice(0, p.indexOf('/'))),
+      .map((p) => p.slice(0, p.indexOf('/')))
+      // A path can only contribute a real in-repository container root. Hostile
+      // paths ("../x.py", absolute paths) must not become roots.
+      .filter((dir) => dir !== '' && dir !== '.' && dir !== '..' && !dir.startsWith('/') && !dir.includes('\\')),
   )
   for (const dir of topDirs) {
     const hasDirectInit = pyPaths.some((p) => p === `${dir}/__init__.py`)

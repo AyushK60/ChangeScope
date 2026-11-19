@@ -56,35 +56,64 @@ export function validateRepositoryGraph(graph: RepositoryGraph): string[] {
   const errors: string[] = []
   const err = (message: string) => errors.push(message)
 
+  if (typeof graph !== 'object' || graph === null) return ['graph must be an object']
   if (graph.schemaVersion !== '0.1') err(`schemaVersion must be '0.1', got ${String(graph.schemaVersion)}`)
 
+  // Cached snapshots and imported JSON are untrusted: a malformed shape is a
+  // validation error, never a crash. Typed arrays of the wrong kind are
+  // rejected wholesale and the remaining checks run on safe defaults.
+  const nodes: ModuleNode[] = Array.isArray(graph.nodes) ? graph.nodes : []
+  const groupsRaw: ModuleGroup[] = Array.isArray(graph.groups) ? graph.groups : []
+  const edgesRaw: DependencyEdge[] = Array.isArray(graph.edges) ? graph.edges : []
+  if (!Array.isArray(graph.nodes)) err('nodes must be an array')
+  if (!Array.isArray(graph.groups)) err('groups must be an array')
+  if (!Array.isArray(graph.edges)) err('edges must be an array')
+
   const nodeById = new Map<string, ModuleNode>()
-  for (const node of graph.nodes) {
+  for (const node of nodes) {
+    if (typeof node !== 'object' || node === null || typeof node.id !== 'string') {
+      err('node entries must be objects with a string id')
+      continue
+    }
     if (nodeById.has(node.id)) err(`duplicate node id '${node.id}'`)
     nodeById.set(node.id, node)
   }
 
   const groupById = new Map<string, ModuleGroup>()
-  for (const group of graph.groups) {
+  for (const group of groupsRaw) {
+    if (typeof group !== 'object' || group === null || typeof group.id !== 'string') {
+      err('group entries must be objects with a string id')
+      continue
+    }
     if (groupById.has(group.id)) err(`duplicate group id '${group.id}'`)
     groupById.set(group.id, group)
   }
 
   // Node <-> group membership consistency (both directions).
   const membership = new Map<string, string>()
-  for (const node of graph.nodes) {
+  // Set lookup, not array.includes: group membership checks must stay linear on
+  // 100k-node snapshots (a hostile cache entry should not cost O(n^2)).
+  const membersByGroup = new Map<string, Set<string>>()
+  for (const group of groupById.values()) {
+    membersByGroup.set(group.id, new Set(Array.isArray(group.nodeIds) ? group.nodeIds : []))
+  }
+  for (const node of nodes) {
+    if (typeof node !== 'object' || node === null || typeof node.id !== 'string') continue
+    if (!nodeById.has(node.id)) continue
     membership.set(node.id, node.groupId)
     const group = groupById.get(node.groupId)
     if (!group) {
       err(`node '${node.id}' references unknown group '${node.groupId}'`)
       continue
     }
-    if (!group.nodeIds.includes(node.id)) {
+    const memberIds = membersByGroup.get(group.id) ?? new Set<string>()
+    if (!memberIds.has(node.id)) {
       err(`node '${node.id}' missing from its group's nodeIds ('${node.groupId}')`)
     }
   }
-  for (const group of graph.groups) {
-    for (const nodeId of group.nodeIds) {
+  for (const group of groupById.values()) {
+    const memberIds = Array.isArray(group.nodeIds) ? group.nodeIds : []
+    for (const nodeId of memberIds) {
       if (!nodeById.has(nodeId)) err(`group '${group.id}' lists unknown node '${nodeId}'`)
       else if (membership.get(nodeId) !== group.id) {
         err(`group '${group.id}' lists node '${nodeId}' whose own groupId is '${String(membership.get(nodeId))}'`)
@@ -93,13 +122,13 @@ export function validateRepositoryGraph(graph: RepositoryGraph): string[] {
   }
 
   // Group hierarchy: existing parents, no self-parent, no cycles.
-  for (const group of graph.groups) {
+  for (const group of groupById.values()) {
     if (group.parentId === group.id) err(`group '${group.id}' lists itself as parent`)
     else if (group.parentId != null && !groupById.has(group.parentId)) {
       err(`group '${group.id}' references unknown parent '${group.parentId}'`)
     }
   }
-  for (const group of graph.groups) {
+  for (const group of groupById.values()) {
     const seen = new Set<string>([group.id])
     let parent = group.parentId
     while (parent != null) {
@@ -115,7 +144,11 @@ export function validateRepositoryGraph(graph: RepositoryGraph): string[] {
   // Edges: unique ids, existing endpoints, no identical duplicates, evidence present and honest.
   const edgeIdSet = new Set<string>()
   const edgeKeys = new Set<string>()
-  for (const edge of graph.edges) {
+  for (const edge of edgesRaw) {
+    if (typeof edge !== 'object' || edge === null || typeof edge.id !== 'string') {
+      err('edge entries must be objects with a string id')
+      continue
+    }
     if (edgeIdSet.has(edge.id)) err(`duplicate edge id '${edge.id}'`)
     edgeIdSet.add(edge.id)
     if (!nodeById.has(edge.source)) err(`edge '${edge.id}' has unknown source '${edge.source}'`)
@@ -123,8 +156,15 @@ export function validateRepositoryGraph(graph: RepositoryGraph): string[] {
     const key = `${edge.source}\u0000${edge.target}\u0000${edge.relationType}`
     if (edgeKeys.has(key)) err(`duplicate identical edge ${edge.source} -> ${edge.target} (${edge.relationType})`)
     edgeKeys.add(key)
-    if (edge.evidence.length === 0) err(`edge '${edge.id}' (${edge.source} -> ${edge.target}) has no evidence`)
-    for (const evidence of edge.evidence) {
+    const evidenceList = Array.isArray(edge.evidence) ? edge.evidence : []
+    if (!Array.isArray(edge.evidence) || evidenceList.length === 0) {
+      err(`edge '${edge.id}' (${edge.source} -> ${edge.target}) has no evidence`)
+    }
+    for (const evidence of evidenceList) {
+      if (typeof evidence !== 'object' || evidence === null) {
+        err(`edge '${edge.id}' has a malformed evidence entry`)
+        continue
+      }
       if (!evidence.origin) err(`edge '${edge.id}' evidence missing origin`)
       if (evidence.file !== edge.source) {
         err(`edge '${edge.id}' evidence file '${evidence.file}' does not match importer '${edge.source}'`)

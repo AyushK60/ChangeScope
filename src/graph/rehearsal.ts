@@ -186,20 +186,25 @@ export function planRehearsal(
   })
 
   // Shortest-path DAG counting + bounded enumeration per candidate.
+  // Counted iteratively in ascending distance: a 50k-module import chain would
+  // overflow the call stack if this walked the DAG recursively.
   const countMemo = new Map<string, number>()
-  const countShortest = (id: string): number => {
-    if (changedSet.has(id)) return 1
-    const memo = countMemo.get(id)
-    if (memo !== undefined) return memo
+  for (const id of changedSet) countMemo.set(id, 1)
+  const byDistance = [...dist.entries()].sort((a, b) => a[1] - b[1])
+  for (const [id, here] of byDistance) {
+    if (changedSet.has(id)) continue
     let total = 0
-    const here = dist.get(id) as number
     for (const next of dependencies(index, id)) {
-      if (dist.get(next) === here - 1) total += countShortest(next)
-      if (total >= COUNT_CAP) break
+      if (dist.get(next) !== here - 1) continue
+      total += countMemo.get(next) ?? 0
+      if (total >= COUNT_CAP) {
+        total = COUNT_CAP
+        break
+      }
     }
     countMemo.set(id, total)
-    return total
   }
+  const countShortest = (id: string): number => countMemo.get(id) ?? 0
   const edgeBetween = (from: string, to: string): DependencyEdge | null =>
     (index.edgesOut.get(from) ?? []).find((edge) => edge.target === to) ?? null
 

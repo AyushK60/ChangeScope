@@ -266,7 +266,9 @@ export function parseTsconfigAliases(tsconfigText: string, tsconfigDir: string):
 /** Strip // and block comments plus trailing commas; preserves strings verbatim. */
 function stripJsonc(text: string): string {
   const out: string[] = []
-  let i = 0
+  // A UTF-8 BOM is common in Windows-authored tsconfig files and makes
+  // JSON.parse throw; it carries no meaning here.
+  let i = text.charCodeAt(0) === 0xfeff ? 1 : 0
   let inString = false
   while (i < text.length) {
     const ch = text[i]

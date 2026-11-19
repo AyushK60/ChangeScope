@@ -140,7 +140,15 @@ export function createGitHubClientOptions(
       if (remainingCalls === 0) throw new GitHubRateLimitError('GitHub API rate limit exhausted; analysis aborted (no partial fake data).', resetAt)
     }
     if (!response.ok) throw new GitHubError(`GitHub API returned ${response.status} for ${new URL(url).pathname}`, response.status)
-    return { data: await response.json(), remaining: remainingCalls }
+    let data: unknown
+    try {
+      data = await response.json()
+    } catch {
+      // A 200 with an HTML error page (proxy, captive portal) or an empty body
+      // is a malformed API response, not a JSON parser crash leaking upward.
+      throw new GitHubError(`GitHub API returned an unreadable body for ${new URL(url).pathname}`, response.status)
+    }
+    return { data, remaining: remainingCalls }
   }
   return { fetchJson }
 }
@@ -233,7 +241,13 @@ export function parseBlobBase64(data: unknown): string | null {
   if (typeof data !== 'object' || data === null) return null
   const record = data as Record<string, unknown>
   if (record.encoding !== 'base64' || typeof record.content !== 'string') return null
-  return decodeBase64Text(record.content)
+  try {
+    return decodeBase64Text(record.content)
+  } catch {
+    // Invalid base64 is a malformed blob, not an exception: callers count it as
+    // a failed download so the file is omitted from both sides honestly.
+    return null
+  }
 }
 
 function decodeBase64Text(base64: string): string {
