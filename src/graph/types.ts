@@ -47,6 +47,13 @@ export interface ModuleNode {
   language: ModuleLanguage
   groupId: string
   kind: ModuleKind
+  /**
+   * Git blob SHA of this file's content at the analyzed revision. Optional and
+   * only set by the M6 revision-pair ingest (older cached snapshots and
+   * single-revision graphs omit it). Used by the diff engine to report a
+   * content-level "modified" state; it says nothing about import changes.
+   */
+  blobSha?: string
 }
 
 export interface DependencyEdge {

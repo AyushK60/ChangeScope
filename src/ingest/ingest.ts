@@ -196,7 +196,7 @@ export class RepoTooLargeError extends Error {
  * Python equivalents (virtualenvs, site-packages, caches, tox, egg-info) so
  * Python repositories get the same bounded, honest treatment as JS ones.
  */
-function isLikelyVendored(path: string): boolean {
+export function isLikelyVendored(path: string): boolean {
   return /(^|\/)(node_modules|dist|build|out|coverage|vendor|\.next|assets|bundles|venv|\.venv|env|site-packages|__pycache__|\.tox)(\/|$)/.test(path)
     || /(^|\/)[^/]*\.egg-info\//.test(path)
 }

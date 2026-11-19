@@ -18,7 +18,7 @@ const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 /** GitHub repo names: letters, digits, `.`, `-`, `_`. No `/`. Bounded length. */
 const REPO_PATTERN = /^[A-Za-z0-9._-]{1,100}$/
 /** Conservative ref grammar: no `..`, no whitespace, no backslashes, no leading `-`. */
-const REF_PATTERN = /^(?!-)[A-Za-z0-9](?![A-Za-z0-9]*\.\.)[A-Za-z0-9._\-/]{0,198}$/
+export const REF_PATTERN = /^(?!-)[A-Za-z0-9](?![A-Za-z0-9]*\.\.)[A-Za-z0-9._\-/]{0,198}$/
 
 export interface GitHubRepoRef {
   owner: string

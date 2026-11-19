@@ -22,7 +22,7 @@ import type {
   RepositoryGraph,
   UnresolvedRelation,
 } from '../graph/types'
-import { scanJsTsImports } from './jsImports'
+import { scanJsTsImports, type RawImportRelation } from './jsImports'
 import { scanPythonImports, type RawPythonImport } from './pyImports'
 import { detectPythonRoots, makePyContext, resolvePythonImport, type PyResolvedRelation } from './pyResolver'
 import {
@@ -38,6 +38,40 @@ export const SCHEMA_VERSION: RepositoryGraph['schemaVersion'] = '0.1'
 const JS_PARSER_ORIGIN = 'js-ts-importer@0.1'
 const PY_PARSER_ORIGIN = 'py-importer@0.1'
 
+/**
+ * Optional memo of per-file scan results keyed by the exact source text. Two
+ * revisions that share a file's text share one scan (scans are pure functions
+ * of the text; resolution still runs per revision against that revision's own
+ * file set). `hits` counts scans served from the memo.
+ */
+export interface ScanMemo {
+  js: Map<string, RawImportRelation[]>
+  py: Map<string, RawPythonImport[]>
+  hits: number
+}
+
+export function createScanMemo(): ScanMemo {
+  return { js: new Map(), py: new Map(), hits: 0 }
+}
+
+function memoScanJs(memo: ScanMemo | undefined, source: string): RawImportRelation[] {
+  if (!memo) return scanJsTsImports(source)
+  const cached = memo.js.get(source)
+  if (cached) { memo.hits += 1; return cached }
+  const scanned = scanJsTsImports(source)
+  memo.js.set(source, scanned)
+  return scanned
+}
+
+function memoScanPy(memo: ScanMemo | undefined, source: string): RawPythonImport[] {
+  if (!memo) return scanPythonImports(source)
+  const cached = memo.py.get(source)
+  if (cached) { memo.hits += 1; return cached }
+  const scanned = scanPythonImports(source)
+  memo.py.set(source, scanned)
+  return scanned
+}
+
 export interface IntakeContext {
   /** imported package.json text, when present. */
   packageJsonText: string | null
@@ -45,6 +79,8 @@ export interface IntakeContext {
   tsconfigText: string | null
   /** true when the requesting client asked to include type-only edges. */
   includeTypeImports?: boolean
+  /** Optional shared scan memo (see ScanMemo); omit for ordinary single-revision builds. */
+  scanMemo?: ScanMemo
 }
 
 export interface BuildResult {
@@ -213,7 +249,7 @@ export function buildRepositoryGraphFromFiles(
   for (const path of pyPaths) {
     const source = files.get(path)
     if (source == null) continue
-    const raws = scanPythonImports(source)
+    const raws = memoScanPy(intake.scanMemo, source)
     pyScans.set(path, raws)
     for (const rel of raws) {
       if (rel.level === 0 && rel.module !== '') pyFirstSegments.add(rel.module.split('.')[0] ?? rel.module)
@@ -246,7 +282,7 @@ export function buildRepositoryGraphFromFiles(
     const source = files.get(sourcePath)
     if (source == null) continue
     if (languageOf(sourcePath) === 'python') continue // scanned/resolved below
-    const relations = scanJsTsImports(source)
+    const relations = memoScanJs(intake.scanMemo, source)
     for (const relation of relations) {
       if (relation.relationType === 'type-import' && intake.includeTypeImports === false) continue
       stats.analyzedImports += 1
