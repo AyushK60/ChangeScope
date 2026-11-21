@@ -9,6 +9,11 @@
 
 import { describe, expect, it } from 'vitest'
 import modelSource from '../report/model.ts?raw'
+import jsonSource from '../report/json.ts?raw'
+import csvSource from '../report/csv.ts?raw'
+import htmlSource from '../report/html.ts?raw'
+import fileNameSource from '../report/fileName.ts?raw'
+import exportMenuSource from '../components/ExportMenu.tsx?raw'
 import packageJson from '../../package.json'
 import {
   buildCompareReport,
@@ -354,6 +359,12 @@ describe('M8 report determinism and vocabulary', () => {
 
   it('the model source renders none of the banned phrases', () => {
     expect(bannedHits(sourceWithoutComments(modelSource))).toEqual([])
+  })
+
+  it('every report/export source file renders none of the banned phrases', () => {
+    for (const source of [jsonSource, csvSource, htmlSource, fileNameSource, exportMenuSource]) {
+      expect(bannedHits(sourceWithoutComments(source))).toEqual([])
+    }
   })
 
   it('no generated string in any report uses prediction vocabulary', () => {

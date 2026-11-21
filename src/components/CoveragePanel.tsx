@@ -10,6 +10,8 @@
 import type { RepositoryGraph } from '../graph/types'
 import { coverageModel } from '../graph/coverage'
 import { DEFAULT_MAX_FILES, DEFAULT_MAX_FILE_BYTES, DEFAULT_MAX_TOTAL_BYTES } from '../ingest/ingest'
+import { buildCoverageReport } from '../report/model'
+import { EXPORT_DISABLED_SYNTHETIC, ExportMenu } from './ExportMenu'
 
 interface CoveragePanelProps {
   graph: RepositoryGraph
@@ -25,9 +27,17 @@ export function CoveragePanel({ graph }: CoveragePanelProps) {
   if (graph.repository.source === 'synthetic') {
     return (
       <section className="coverage-panel" data-testid="coverage-panel">
-        <h3>
-          Coverage <span className="tech-term">(what was analyzed)</span>
-        </h3>
+        <div className="panel-title-row">
+          <h3>
+            Coverage <span className="tech-term">(what was analyzed)</span>
+          </h3>
+          <ExportMenu
+            build={() => buildCoverageReport({ graph })}
+            testIdPrefix="coverage"
+            disabled
+            disabledReason={EXPORT_DISABLED_SYNTHETIC}
+          />
+        </div>
         <p className="coverage-demo-note" data-testid="coverage-synthetic-label">
           SYNTHETIC DEMO — this panel describes a hand-built illustrative fixture, not a real repository.
           Analyze a public GitHub repository to see real coverage numbers.
@@ -38,9 +48,12 @@ export function CoveragePanel({ graph }: CoveragePanelProps) {
 
   return (
     <section className="coverage-panel" data-testid="coverage-panel">
-      <h3>
-        Coverage <span className="tech-term">(what was analyzed)</span>
-      </h3>
+      <div className="panel-title-row">
+        <h3>
+          Coverage <span className="tech-term">(what was analyzed)</span>
+        </h3>
+        <ExportMenu build={() => buildCoverageReport({ graph })} testIdPrefix="coverage" />
+      </div>
       <p className="fineprint coverage-pinned" data-testid="coverage-pinned">
         Pinned revision <span className="mono">{graph.repository.revision ?? 'unpinned'}</span> · analyzed{' '}
         {new Date(graph.repository.analyzedAt).toLocaleString()} · source{' '}

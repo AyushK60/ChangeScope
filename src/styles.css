@@ -5006,3 +5006,72 @@ button {
     transition: none !important;
   }
 }
+
+/* =============================================================================
+   M8 export menu — shared by the Rehearsal, Compare and Coverage panels.
+   Same tokens; no new colors. The menu opens above panel content (z-index).
+   ========================================================================== */
+
+.export-menu {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.export-trigger {
+  white-space: nowrap;
+}
+
+.export-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  min-width: 200px;
+  background: var(--paper-raised);
+  border: 1px solid var(--rule-strong);
+  box-shadow: var(--shadow-close);
+}
+
+.export-list button {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.export-list button:hover,
+.export-list button:focus-visible {
+  background: var(--paper-deep);
+}
+
+.export-status,
+.export-disabled-note {
+  margin: 0;
+  max-width: 46ch;
+}
+
+.panel-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.compare-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

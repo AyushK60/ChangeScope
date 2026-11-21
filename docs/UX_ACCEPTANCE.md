@@ -370,3 +370,36 @@ details panel), counts (context card, inspector), cycles (cycles panel), hop
 evidence (rehearsal panel), diff counts (compare panel and readout), and the
 size meaning (footer). The map's shape itself remains visual-only; `README.md`
 states the same gap.
+
+## M8 additions — export controls — v1.0 (current)
+
+Applies on top of M7; Drafting Table art direction unchanged (no new hues, no
+new tokens). The Rehearsal, Compare and Coverage panels each carry a shared
+"Export" control (`src/components/ExportMenu.tsx`) offering JSON, CSV, HTML
+and Print (via the HTML file).
+
+- **Accessibility**: the trigger is a real button with `aria-haspopup="menu"`
+  and `aria-expanded`; the menu is `role="menu"` with focusable menuitem
+  buttons, so Tab/Shift+Tab and Enter operate it with the keyboard and focus
+  is never trapped. Escape closes the menu and restores focus to the trigger.
+- **Announcement**: export completion is announced exactly once in the
+  control's own polite status region (`role="status"`), replacing the previous
+  message rather than stacking lines. Errors (Blob/quota) are announced the
+  same calm way — never a crash.
+- **Disabled state**: when there is nothing to export the control is disabled
+  with a visible explanation. The Coverage panel shows this on the synthetic
+  demo session ("No coverage numbers to export for the synthetic demo —
+  analyze a public repository first."); the Rehearsal and Compare panels only
+  render when their data exists, so they have no empty state today.
+- **Strict mode**: the app renders under React `<StrictMode>`; the export
+  control downloads only on an explicit menu-item click (no effect-driven
+  work), so a StrictMode double-invocation can never download a file twice or
+  announce twice.
+- **Print honesty**: the app never opens new tabs or windows, so the browser
+  print dialog cannot be pointed at the generated report; printing the live
+  app view (canvas + floating cards) would be poor. The print entry therefore
+  downloads the HTML report — which carries its own `@page` print stylesheet —
+  and the status line says to open that file and print it.
+- **Responsive**: the title rows (`.panel-title-row`) and the compare header
+  actions wrap, so the control stays within the viewport at 1440, 900 and
+  390 px widths without horizontal overflow.

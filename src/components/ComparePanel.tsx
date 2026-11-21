@@ -11,6 +11,8 @@
 import { useMemo, useState } from 'react'
 import type { RepositoryGraph } from '../graph/types'
 import type { ComparisonInfo } from '../state/analysis'
+import { buildCompareReport } from '../report/model'
+import { ExportMenu } from './ExportMenu'
 import {
   addedEdgeRows,
   boundaryOptions,
@@ -158,9 +160,16 @@ export function ComparePanel({ graph, comparison, onOpenModule, onRehearseChange
             {comparison.meta.identical && <span className="compare-badge" data-testid="compare-identical-badge">{COMPARE_IDENTICAL_BADGE}</span>}
           </p>
         </div>
-        <button type="button" className="ghost-button" onClick={() => onRehearseChanged(changedForRehearsal)} data-testid="compare-rehearse-button">
-          {COMPARE_REHEARSE_BUTTON}
-        </button>
+        <div className="compare-head-actions">
+          <ExportMenu
+            build={() => buildCompareReport({ comparison, graph })}
+            slugParts={[comparison.beforeRef, comparison.afterRef]}
+            testIdPrefix="compare"
+          />
+          <button type="button" className="ghost-button" onClick={() => onRehearseChanged(changedForRehearsal)} data-testid="compare-rehearse-button">
+            {COMPARE_REHEARSE_BUTTON}
+          </button>
+        </div>
       </header>
 
       <p className="compare-announcer" role="status" aria-live="polite" data-testid="compare-announcer">

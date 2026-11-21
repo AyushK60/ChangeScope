@@ -16,6 +16,8 @@ import type { GraphIndex } from '../graph/graphUtils'
 import { moduleLabel } from '../graph/graphUtils'
 import type { RehearsalCandidate, RehearsalPlan, RehearsalPath } from '../graph/rehearsal'
 import { searchModules } from '../graph/search'
+import { buildRehearsalReport } from '../report/model'
+import { ExportMenu } from './ExportMenu'
 import {
   REHEARSAL_ADD_LABEL,
   REHEARSAL_ALL_PATHS_BUDGET_NOTE,
@@ -130,7 +132,10 @@ export function RehearsalPanel({
 
   return (
     <section className="inspector-section rehearsal-panel" data-testid="rehearsal-panel" aria-label={REHEARSAL_TITLE}>
-      <h2>{REHEARSAL_TITLE}</h2>
+      <div className="panel-title-row">
+        <h2>{REHEARSAL_TITLE}</h2>
+        <ExportMenu build={() => buildRehearsalReport({ graph, plan })} testIdPrefix="rehearsal" />
+      </div>
       <p className="fineprint">{REHEARSAL_INTRO}</p>
 
       <div className="rehearsal-changed" data-testid="rehearsal-changed">
