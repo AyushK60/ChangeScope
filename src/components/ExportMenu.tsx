@@ -129,6 +129,12 @@ export function ExportMenu({ build, slugParts = [], testIdPrefix, disabled = fal
         title={disabled ? (disabledReason ?? EXPORT_DISABLED_NOTE) : undefined}
         data-testid={`${testIdPrefix}-export-trigger`}
         onClick={() => setOpen((value) => !value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && open) {
+            event.stopPropagation()
+            closeAndRestore()
+          }
+        }}
       >
         Export
       </button>
@@ -138,7 +144,18 @@ export function ExportMenu({ build, slugParts = [], testIdPrefix, disabled = fal
         </span>
       ) : null}
       {open && (
-        <ul className="export-list" role="menu" aria-label={EXPORT_LABEL} data-testid={`${testIdPrefix}-export-menu`}>
+        <ul
+          className="export-list"
+          role="menu"
+          aria-label={EXPORT_LABEL}
+          data-testid={`${testIdPrefix}-export-menu`}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation()
+              closeAndRestore()
+            }
+          }}
+        >
           <li role="none">
             <button type="button" role="menuitem" data-testid={`${testIdPrefix}-export-json`} onClick={() => run('json')}>
               {EXPORT_MENU_ITEM_JSON}
