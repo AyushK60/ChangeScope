@@ -99,3 +99,27 @@ Also covered: 50k-module chains and 100k-edge stars stay iterative
 - **Token in the running React app**: the token lives in the analysis-store
   closure only; the tests cover the ingest/revision-pair/cache paths, not a
   browser heap inspection.
+
+## M8 export threat model
+
+Reports are built from data the app already holds and downloaded as local
+files. Nothing is uploaded; no format performs a network request (the CSP is
+unchanged: `connect-src 'self' https://api.github.com`). Untrusted inputs —
+file names, package names, specifiers, repository identity, refs — reach the
+exports only as data.
+
+| Untrusted input in exports | Control | Test file |
+|---|---|---|
+| Hostile names reaching HTML | one shared `escapeHtml` for every dynamic string; no dynamic attribute values are ever emitted; no `<script>`, no event-handler attributes, no links, no `javascript:`; zero network requests by construction | `reportSerializers.test.ts`, `e2e-m8.mjs` (standalone `file://` open with zero script elements, canary stays unset) |
+| Names that look like spreadsheet formulas | every CSV cell beginning with `=`, `+`, `-`, `@`, tab or CR is prefixed with a single quote before RFC 4180 quoting; quoting/escaping of commas, quotes and newlines verified by a parser written in the test | `reportSerializers.test.ts`, `e2e-m8.mjs` (CSV neutralisation in the browser) |
+| Hostile names in JSON | plain `JSON.stringify` output — hostile strings stay JSON-escaped text, never interpreted | `reportSerializers.test.ts` |
+| Export file names | sanitised slug: control characters removed, path separators and non-`[A-Za-z0-9._-]` become dashes, capped at 80 characters, empty-stem fallback | `reportExport.test.ts` |
+| Download mechanism | `Blob` + object URL + temporary anchor with `download`, URL revoked afterwards; quota or Blob failures surface as a calm status line, never a crash | `e2e-m8.mjs` (simulated Blob failure flow) |
+
+Additional properties asserted by tests and the browser E2E: the exported
+HTML contains a visible provenance block and no external URLs; JSON round
+trips to the exact report document; every number is re-derived independently
+from graph fixtures in tests; print styling exists only as CSS (`@page`,
+no-break rows) with no scripts involved. The print path downloads the HTML
+report rather than opening a tab — the app never opens new tabs or windows
+(banned API scan), and the CSP is not relaxed for exports.

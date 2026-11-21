@@ -86,6 +86,50 @@ labelled synthetic demo repository.
   rules are stored per repository in your browser and export/import as JSON.
   Repeating a comparison of two cached revisions makes zero API calls.
 
+## Reports (M8)
+
+The Rehearsal, Compare and Coverage panels each carry an **Export** control
+(JSON / CSV / HTML / Print). Every number in a report is lifted from results
+the app already holds — the rehearsal plan, the diff and guardrail results,
+or the graph's own coverage record — so each one is recomputable from the
+graph snapshot named in its provenance header. A committed example generated
+from the synthetic demo lives at `docs/examples/rehearsal-report-demo.html`
+(labelled `SYNTHETIC DEMO` in its provenance); `docs/REPORT_FORMAT.md` is the
+field-by-field schema.
+
+- **What each format contains.** JSON is the full document (plain
+  `JSON.stringify`, round-trips exactly). CSV is one file per table
+  (`dependents`, `evidence`, `tests` for a rehearsal; `changes`,
+  `guardrails` for a comparison; `coverage`), RFC 4180 with CRLF rows. HTML
+  is a single self-contained page — no scripts, no links, no external
+  requests — with the provenance block, caveats, reproduce inputs and every
+  table, plus a print stylesheet (`@page` margins, no-break table rows).
+- **Provenance travels with the file.** Tool name and version, generated-at
+  timestamp, repository identity, ref and pinned 40-hex SHA where known, the
+  data origin in the session chip's wording (SYNTHETIC DEMO / snapshot cached
+  locally / not cached locally), and the coverage statement (files analyzed,
+  skipped, capped, unresolved imports). Demo data is always labelled.
+- **Reproduce block.** Every report states the exact inputs needed to
+  regenerate its numbers: the changed module ids and path budget (rehearsal),
+  both pinned refs with SHAs and the boundary rules (comparison), or the
+  pinned revision (coverage).
+- **What a report does NOT claim.** It does not predict what a change does at
+  runtime, does not grade or combine anything, and carries the same caveats
+  the UI shows: static import analysis only, capped/skipped files, unresolved
+  imports, and the naming-only test-match caveat. Guardrail FAIL states only
+  that a rule's condition is met in the after-graph.
+- **Print/PDF.** The app never opens new tabs, and printing the live app view
+  (canvas + floating cards) would be poor, so the menu's print entry downloads
+  the HTML report — which carries its own print stylesheet — and says "open
+  the HTML file and print it". That is the honest path to PDF: your browser's
+  print-to-PDF on the standalone file.
+- **Privacy.** Reports are generated locally in the browser and downloaded
+  straight to your disk; nothing is uploaded anywhere, and the exported HTML
+  makes zero network requests. CSV cells beginning with `= + - @` or tab are
+  neutralised (leading quote) against spreadsheet formula injection, and all
+  dynamic text is escaped in HTML; hostile file names are part of the test
+  suites (unit and browser).
+
 ## Honest limits
 
 - **Size.** The ingest cap is 160 source files per run (per-file budget

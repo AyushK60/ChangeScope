@@ -1,8 +1,64 @@
 # ChangeScope changelog
 
-Plain-language history of the staged build (M0–M7). Every claim below points at
+Plain-language history of the staged build (M0–M8). Every claim below points at
 a real commit in this repository. The project was built milestone by milestone,
 with gates and evidence recorded in `STATUS.md` and `docs/` at each step.
+
+## 0.10.0 — M8 evidence-backed exportable reports (2026-11-21)
+
+Reports whose every number is recomputable from the graph, exported locally as
+JSON, CSV and HTML. Version 0.10.0 rather than 1.0.0: the same honest NOT RUN
+that held back 1.0.0 at M7 still stands (the M5 `pallets/itsdangerous`
+real-repository E2E flow has never run against live GitHub; owner decision
+pending). All M8 gate criteria themselves passed — see `STATUS.md` and
+`docs/screenshots/m8/e2e-results.json`.
+
+### M8 — reports, serializers, export controls, verification
+
+- **Report model** (`src/report/model.ts`): typed `ReportDocument` for
+  rehearsal, compare and coverage, built only from results the app already
+  holds — never a second analysis path. Every report carries a provenance
+  header (tool version from `package.json` via a typed import, injectable
+  clock, repository identity/ref/pinned SHA, data origin in the session
+  chip's wording, the coverage statement with honest nulls for pre-M4
+  snapshots) and a reproduce block (module ids + budget, pinned refs + SHAs +
+  boundary rules). Demo data is always labelled `SYNTHETIC DEMO`. 17 unit
+  tests including determinism and a banned-vocabulary audit extended to every
+  new file (`M8(1)`).
+- **Serializers** (`src/report/json.ts`, `csv.ts`, `html.ts`): plain JSON
+  that round-trips to the document; RFC 4180 CSV, one file per table, CRLF
+  rows, optional UTF-8 BOM, formula-injection defence (cells beginning with
+  `= + - @` tab or CR get a leading quote); a self-contained script-free HTML
+  page with one shared escape function, semantic tables, a visible provenance
+  block and a print stylesheet. Tests: golden checks, hostile-name suites
+  (`<img src=x onerror=...>`, `=HYPERLINK(...)`, RTL override, zero-width,
+  200-char, emoji), CSV round trip through a parser written in the test, and
+  re-derivation of every number from the graph fixtures (`M8(2)`).
+- **Export controls** (`src/components/ExportMenu.tsx`): a shared keyboard
+  operable menu (JSON / CSV / HTML / Print) on the Rehearsal, Compare and
+  Coverage panels; Blob + object URL + temporary anchor with the URL revoked;
+  file names from a sanitised identity-refs-kind-date slug; completion
+  announced once in a polite status region; Escape closes and restores focus;
+  disabled with an explanation when there is nothing to export (synthetic
+  coverage); calm error line instead of a crash on Blob/quota failure. The
+  print entry downloads the HTML report and says to open and print it — the
+  app never opens tabs and the CSP stays unchanged (`M8(3)`).
+- **Browser verification** (`scripts/e2e-m8.mjs`, 6 flows, 67 checks, all
+  PASS, SIMULATED GitHub responses): demo rehearsal exports parse and match
+  both the panel DOM and the pure engine on the same loaded graph;
+  keyboard-only export works; the exported HTML opens standalone from
+  `file://` with zero script elements and zero console errors; simulated-repo
+  coverage and comparison exports match engine truth; hostile names are
+  neutralised in CSV and escaped in HTML in the real browser; a simulated
+  Blob failure stays calm; no horizontal overflow at 1440 and 390 with the
+  menu open. Regressions re-run: e2e-m4 `--skip-real` 7/7, e2e-m5 10 pass /
+  1 PARTIAL (the standing itsdangerous NOT RUN), e2e-m6 13/13, e2e-m7 7/7
+  (`M8(4)`).
+- **Docs and example**: "Reports" section in `README.md`; field-by-field
+  `docs/REPORT_FORMAT.md`; export threat model in `docs/SECURITY.md`; an
+  example rehearsal report generated from the synthetic demo committed at
+  `docs/examples/rehearsal-report-demo.html` (plus `.json`), labelled
+  synthetic in its provenance (`M8(5)`).
 
 ## 0.9.0 — M7 local release (2026-11-19)
 

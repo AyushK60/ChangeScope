@@ -1,7 +1,7 @@
 {
   "name": "changescope",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "description": "ChangeScope — local-first, parse-only source cartography: explore JS/TS and Python import graphs, rehearse hypothetical changes, compare pinned revisions",
   "scripts": {
