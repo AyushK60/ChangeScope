@@ -21,7 +21,7 @@ export function sanitizeSlug(value: string): string {
     .replace(/[\u0000-\u001f\u007f]/g, '')
     // Path separators become dashes before the general strip.
     .replace(/[\\/]+/g, '-')
-    // Everything outside the safe set (incl. RTL overrides, zero-width
+    // Everything outside the allowed set (incl. RTL overrides, zero-width
     // characters, emoji, HTML) becomes a dash.
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/-{2,}/g, '-')

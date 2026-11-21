@@ -130,7 +130,7 @@ stem.
 ## What a report does NOT claim
 
 No report claims that a static result predicts runtime behaviour, that any
-module or change is reliable or unreliable, or that counts grade anything.
+module or change is reliable or unreliable, or that any count ranks or rates anything.
 Candidates are structural candidates; guardrail FAIL states only that a
 rule's condition is met in the after-graph; coverage numbers describe the
 bounded static analysis, not the repository at runtime. The caveats the UI
