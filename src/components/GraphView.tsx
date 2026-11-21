@@ -188,16 +188,41 @@ export function GraphView({
     const maxY = Math.max(margin, height - h - margin)
     const clampX = (x: number) => Math.min(Math.max(margin, x), maxX)
     const clampY = (y: number) => Math.min(Math.max(margin, y), maxY)
-    const candidates = [
-      { x: anchor.x + reach, y: anchor.y - h / 2 },
-      { x: anchor.x - reach - w, y: anchor.y - h / 2 },
-      { x: anchor.x - w / 2, y: anchor.y - reach - h },
-      { x: anchor.x - w / 2, y: anchor.y + reach },
-      { x: anchor.x + reach, y: anchor.y - reach - h },
-      { x: anchor.x - reach - w, y: anchor.y - reach - h },
-      { x: anchor.x + reach, y: anchor.y + reach },
-      { x: anchor.x - reach - w, y: anchor.y + reach },
-    ]
+    const candidates: { x: number; y: number }[] = []
+    // Near ring first, then a wider ring, so a crowded neighbourhood can still
+    // find paper that covers neither a node nor its label.
+    for (const r of [reach, reach + 28, reach + 64]) {
+      candidates.push(
+        { x: anchor.x + r, y: anchor.y - h / 2 },
+        { x: anchor.x - r - w, y: anchor.y - h / 2 },
+        { x: anchor.x - w / 2, y: anchor.y - r - h },
+        { x: anchor.x - w / 2, y: anchor.y + r },
+        { x: anchor.x + r, y: anchor.y - r - h },
+        { x: anchor.x - r - w, y: anchor.y - r - h },
+        { x: anchor.x + r, y: anchor.y + r },
+        { x: anchor.x - r - w, y: anchor.y + r },
+      )
+    }
+    // Every visible node is an obstacle rectangle: its dot plus the label drawn
+    // to its right. The hovered node counts too: clamping can otherwise slide
+    // the note back over the very node it describes.
+    const obstacles: { x0: number; y0: number; x1: number; y1: number; own: boolean }[] = []
+    for (const node of universe.nodes) {
+      const present = presentation.nodes.get(node.id)
+      if (!present?.visible) continue
+      const other = sigma.getNodeDisplayData(node.id)
+      if (!other) continue
+      const p = sigma.framedGraphToViewport({ x: other.x, y: other.y })
+      const radius = Math.max(4, (other.size ?? 4) * 0.75) + 5
+      const labelW = present.label ? Math.min(present.label.length * 7.4, 150) + 10 : 0
+      obstacles.push({
+        x0: p.x - radius,
+        y0: p.y - Math.max(radius, 9),
+        x1: p.x + radius + labelW,
+        y1: p.y + Math.max(radius, 9),
+        own: node.id === hoveredId,
+      })
+    }
     let best = { x: clampX(candidates[0].x), y: clampY(candidates[0].y), score: Number.POSITIVE_INFINITY }
     // The plate readout is an opaque overlay; do not park the annotation on it.
     const uiRects = [{ x: 14, y: 12, w: 286, h: 96 }]
@@ -213,18 +238,14 @@ export function GraphView({
           Math.max(0, Math.min(y + h, rect.y + rect.h) - Math.max(y, rect.y))
         score += overlap * 0.4
       }
-      for (const node of universe.nodes) {
-        if (node.id === hoveredId) continue
-        if (!presentation.nodes.get(node.id)?.visible) continue
-        const other = sigma.getNodeDisplayData(node.id)
-        if (!other) continue
-        const p = sigma.framedGraphToViewport({ x: other.x, y: other.y })
-        const radius = Math.max(4, (other.size ?? 4) * 0.75) + 7
-        const dx = Math.max(x - p.x, 0, p.x - (x + w))
-        const dy = Math.max(y - p.y, 0, p.y - (y + h))
-        const clearance = Math.hypot(dx, dy)
-        if (clearance < radius) score += 120 + (radius - clearance) * 40
+      for (const o of obstacles) {
+        const ox = Math.min(x + w, o.x1) - Math.max(x, o.x0)
+        const oy = Math.min(y + h, o.y1) - Math.max(y, o.y0)
+        if (ox > 0 && oy > 0) score += (o.own ? 4000 : 150) + ox * oy * 0.5
       }
+      // Prefer the nearer ring when two spots are otherwise equally clear.
+      score += (candidates.indexOf(candidate) / 8) | 0
+
       if (score < best.score) best = { x, y, score }
     }
     setTooltipPos((previous) =>
