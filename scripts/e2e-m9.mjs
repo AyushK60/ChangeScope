@@ -16,7 +16,7 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
 page.on('request',r=>requests.push(r.url()))
 const id = s=>page.getByTestId(s)
 const click = s=>id(s).click()
-const shot = name=>page.screenshot({path:'docs/screenshots/m9/'+name+'.png'})
+const shot = name=>page.screenshot({path:'docs/screenshots/'+(process.argv.includes('--m10')?'m10/':'m9/')+name+'.png'})
 page.setDefaultTimeout(12000)
 let calls=0
 await page.route('**/*',route=>{
@@ -129,11 +129,24 @@ async function local(){
  await id('loaded-chip').waitFor()
  assert.match(await id('loaded-chip').textContent(),/Local folder/)
  await click('back-to-landing')
+ if(process.argv.includes('--m10')){
+   await id('local-zip').setInputFiles(archive)
+   await click('tour-hint-dismiss')
+   await click('zoom-fit')
+   await click('back-to-landing')
+ }
  await page.setViewportSize({width:390,height:844})
  await page.locator('.local-survey').scrollIntoViewIfNeeded()
  await shot('mobile')
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=390))
- assert.equal(await storage(),before)
+ const after=JSON.parse(await storage())
+ if(process.argv.includes('--m10')){
+   const added=Object.keys(after).filter(key=>!(key in JSON.parse(before)))
+   assert.equal(added.length,1)
+   assert.match(added[0],/tour/i)
+   delete after[added[0]]
+ }
+ assert.deepEqual(after,JSON.parse(before))
  assert(requests.every(url=>/^http:\/\/127\.0\.0\.1:5173\/assets\//.test(url)))
  assert.equal(calls,4)
  console.log('Local requests',requests,'PASS')

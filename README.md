@@ -67,10 +67,12 @@ and forward slashes. Exclusions are comma-separated exact file or directory
 paths relative to that root, case-sensitive without globs. Choose exclusions
 before picking. They cannot re-enable policy exclusions. Retry by selecting again.
 
-Local limits are 160 source files, 256 KiB each and 6 MiB read including
+Local limits are 3,000 source files, 256 KiB each and 6 MiB read including
 root package.json and tsconfig.json. Those manifests come first, then sources
 in path order. Skips appear in Coverage. At most 12,000 entries, 16 MiB ZIP
-and 30 seconds for intake. Use a modern browser with workers. Directory drop
+and 30 seconds for worker intake and graph construction. A local run stops
+above 25,000 import records (including Python resolution expansions). The
+[scale report](docs/M10_ACCEPTANCE_REPORT.md) gives measured examples. Use a modern browser with workers. Directory drop
 requires the Entries API. Use the picker if unavailable. Use folders for
 unsupported ZIP variants. See [intake rules](docs/SECURITY.md).
 
@@ -154,9 +156,7 @@ field-by-field schema.
 
 - **Size.** The GitHub ingest cap is 160 source files per run (per-file budget
   256 KB, total decoded budget 6 MB) — enforced so coverage and API cost stay
-  honest. The engine handles more (see `docs/BENCHMARKS.md`: the full
-  pipeline stays interactive to roughly 3,000 modules on the measured
-  machine), but the product deliberately ingests less.
+  honest. Local folder and ZIP runs have their own measured limits above.
 - **GitHub quota.** Unauthenticated API access is 60 requests/hour — roughly
   one or two medium repositories per hour. A comparison costs about
   4 + 2×files requests. A token raises this to 5,000/hour.
