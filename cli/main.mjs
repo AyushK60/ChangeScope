@@ -66,7 +66,9 @@ async function main() {
   check(/^[a-z0-9][a-z0-9._ -]{0,63}$/i.test(label) && !/[. ]$/.test(label),'Choose a portable repository label.')
   const exclusions = (v.exclude??[]).flatMap(s=>s.split(',')).map(s=>relativeName(s.trim().replace(/\/$/,''))).join(',')
   const root = location(v.repo ?? (cmd==='analyze' ? args[0] : undefined) ?? '.')
-  const date = format==='json' && !history ? new Date(0) : new Date()
+  const epoch = process.env.SOURCE_DATE_EPOCH
+  const date = epoch === undefined ? (format==='json' && !history ? new Date(0) : new Date()) : new Date(Number(epoch)*1000)
+  check(Number.isFinite(date.getTime()),'Invalid SOURCE_DATE_EPOCH.')
   async function analyze({entries,skipped},sha=null) {
     const graph = await engine.analyze(entries,exclusions,skipped,label,sha,date)
     screen(graph)
@@ -113,5 +115,3 @@ main().catch(e=>{
     e instanceof Limit || e.message.startsWith('More than') ? 'Resource limit exceeded. Select a smaller input.' :
     'Could not complete analysis. Check local paths, permissions and Git object availability.')
 })
-
-

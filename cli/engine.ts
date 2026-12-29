@@ -67,7 +67,7 @@ export function compare(beforeGraph: RepositoryGraph, graph: RepositoryGraph, ru
   doc.reproduce.howTo = 'Compare the listed local commit IDs with the same rules and exclusions.'
   return {doc,failed,lines:[beforeSha+' → '+afterSha, ...compareSummaryLines(compareCounts(diff)),
     ...guardrails.flatMap(r=>[r.status+' '+r.ruleId+(enforced(r.ruleId)?' (enforced)':' (advisory)'),
-      ...r.evidence.slice(0,5).map(e=>'  '+e.source+' → '+e.target+' '+(e.line??''))])]}
+      ...r.evidence.slice(0,5).map(e=>'  '+(e.source && e.target ? e.source+' → '+e.target : e.file)+(e.line?':'+e.line:''))])]}
 }
 
 export function history(identity:string, frames:HistoryFrame[]):HistoryBundle {
