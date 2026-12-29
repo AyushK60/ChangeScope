@@ -45,7 +45,7 @@ export function LocalInput({api}:{api:AnalysisApi}) {
       <label>Skip exact paths or folders, separated by commas
         <input value={exclude} onChange={e=>setExclude(e.target.value)} placeholder="tests, src/generated" maxLength={512} disabled={busy}/>
       </label>
-      <p>Case-sensitive, relative to the selected root. 256 KiB per file, 12,000 entries, 16 MiB ZIP. Plain ZIP only. If drop or inflation is unavailable, use the folder picker.</p>
+      <p>Case-sensitive, relative to the selected root. 256 KiB per file, 12,000 entries, 16 MiB ZIP, 25,000 import records, 30 seconds. Plain ZIP only. If drop or inflation is unavailable, use the folder picker.</p>
     </details>
   </section>
 }

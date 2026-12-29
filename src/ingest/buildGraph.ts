@@ -81,6 +81,11 @@ export interface IntakeContext {
   includeTypeImports?: boolean
   /** Optional shared scan memo (see ScanMemo); omit for ordinary single-revision builds. */
   scanMemo?: ScanMemo
+  /** Local worker only. Leave GitHub and comparison limits unchanged. */
+  localWork?: {
+    progress: (done:number, total:number)=>void
+    maxRelations: number
+  }
 }
 
 export interface BuildResult {
@@ -244,12 +249,26 @@ export function buildRepositoryGraphFromFiles(
   }
 
   // ---- python context (roots need the first segments of all absolute imports) --
+  const work = intake.localWork
+  let relationCount = 0
+  function account(count:number) {
+    relationCount += count
+    if (work && relationCount > work.maxRelations) {
+      throw Error('More than '+work.maxRelations+' local import records. Exclude large or generated folders and retry.')
+    }
+  }
+  let processed = 0
+  function reportFile() {
+    if (work && processed++ % 32 === 0) work.progress(processed-1,nodePaths.length)
+  }
   const pyScans = new Map<string, RawPythonImport[]>()
   const pyFirstSegments = new Set<string>()
   for (const path of pyPaths) {
     const source = files.get(path)
     if (source == null) continue
+    reportFile()
     const raws = memoScanPy(intake.scanMemo, source)
+    account(raws.length)
     pyScans.set(path, raws)
     for (const rel of raws) {
       if (rel.level === 0 && rel.module !== '') pyFirstSegments.add(rel.module.split('.')[0] ?? rel.module)
@@ -282,7 +301,9 @@ export function buildRepositoryGraphFromFiles(
     const source = files.get(sourcePath)
     if (source == null) continue
     if (languageOf(sourcePath) === 'python') continue // scanned/resolved below
+    reportFile()
     const relations = memoScanJs(intake.scanMemo, source)
+    account(relations.length)
     for (const relation of relations) {
       if (relation.relationType === 'type-import' && intake.includeTypeImports === false) continue
       stats.analyzedImports += 1
@@ -332,7 +353,9 @@ export function buildRepositoryGraphFromFiles(
       if (relation.star) stats.starImports += 1
 
       const resolutions: PyResolvedRelation[] = resolvePythonImport(relation, sourcePath, pyCtx, pyRoots)
+      account(Math.max(0,resolutions.length-1))
       for (const resolution of resolutions) {
+        account(resolution.extraTargets.length)
         if (resolution.target != null) {
           attachEdge(edges, sourcePath, resolution.target, relation.relationType, {
             line: relation.line,
@@ -364,11 +387,20 @@ export function buildRepositoryGraphFromFiles(
   }
 
   const edgeList = [...edges.values()].sort(byEdgeSortKey)
+  for (const edge of edgeList) {
+    if (edge.evidence.length>1) edge.evidence.sort((a,b)=>(a.line??0)-(b.line??0)||(a.note??'').localeCompare(b.note??''))
+  }
 
   // ---- groups (directory semantics at the derived ring depth; explicit provenance)
+  const members = new Map<string,string[]>()
+  for (const node of nodes) {
+    const list = members.get(node.groupId)
+    if (list) list.push(node.id)
+    else members.set(node.groupId,[node.id])
+  }
   const keySet = new Set<string>(grouping.ringKeys)
   const groups: ModuleGroup[] = [ROOT_GROUP_ID, ...grouping.ringKeys].sort().map((key) => {
-    const nodeIds = nodePaths.filter((p) => grouping.prefixOf(p) === key)
+    const nodeIds = members.get(key) ?? []
     // Parent = the nearest ancestor directory that also forms a ring group.
     let parent: string | null = null
     if (key !== ROOT_GROUP_ID) {
@@ -475,7 +507,6 @@ function attachEdge(
   if (existing) {
     // Merge evidence for the same (source,target,relationType) from distinct statements.
     existing.evidence.push(item)
-    existing.evidence.sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.note ?? '').localeCompare(b.note ?? ''))
     return
   }
   edges.set(id, { id, source, target, relationType, evidence: [item] })

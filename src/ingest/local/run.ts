@@ -1,4 +1,4 @@
-import { buildLocal } from './build'
+import type { buildLocal } from './build'
 import { MAX_ENTRIES, TIMEOUT } from './paths'
 import type { Input, FolderFile, Progress } from './read'
 
@@ -41,15 +41,14 @@ export async function runLocal(request:LocalRequest, exclusions:string, id:numbe
         const input = request.kind==='drop' ? await dropped(request.entry,timer.signal) : request
         timer.signal.throwIfAborted()
         if (input.kind==='folder' && input.files.length>MAX_ENTRIES) throw Error('Too many files. Choose a smaller folder.')
+        if (typeof Worker==='undefined') throw Error('Local analysis needs browser workers. Use a supported browser or open the demo.')
         worker = new Worker(new URL('./reader.worker.ts',import.meta.url),{type:'module'})
         worker.onerror = worker.onmessageerror = ()=>reject(Error('Local worker unavailable. Check browser support and retry.'))
         worker.onmessage = ({data})=>{
           if (id!==data.id || timer.signal.aborted) return
           if (data.error) reject(Error(data.error))
-          else if (data.selection) {
-            progress('Building local graph…',0,null)
-            try { resolve(buildLocal(data.selection)) } catch { reject(Error('Could not build this graph.')) }
-          } else progress(data.message,data.done,data.total)
+          else if (data.result) resolve(data.result)
+          else progress(data.message,data.done,data.total)
         }
         worker.postMessage({id,input,exclusions})
       }

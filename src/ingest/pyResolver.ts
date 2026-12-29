@@ -135,8 +135,9 @@ export function detectPythonRoots(
       // paths ("../x.py", absolute paths) must not become roots.
       .filter((dir) => dir !== '' && dir !== '.' && dir !== '..' && !dir.startsWith('/') && !dir.includes('\\')),
   )
+  const paths = new Set(pyPaths)
   for (const dir of topDirs) {
-    const hasDirectInit = pyPaths.some((p) => p === `${dir}/__init__.py`)
+    const hasDirectInit = paths.has(`${dir}/__init__.py`)
     if (hasDirectInit) continue // a real top-level package, reachable via ''
     if (absoluteFirstSegments.has(dir)) continue // imported as `dir.…` → package at root
     roots.add(dir)

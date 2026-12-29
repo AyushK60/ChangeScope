@@ -3,7 +3,7 @@ import { isCodePath } from '../resolver'
 import { openArchive } from './archive'
 import { MAX_ARCHIVE, normalizeEntries, safePath } from './paths'
 
-export const LOCAL_FILES = 160
+export const LOCAL_FILES = 3000
 export type FolderFile = {path:string; file:File}
 export type Input = {kind:'folder'; files:FolderFile[]} | {kind:'ZIP'; file:File}
 export type Progress = (message:string,done:number,total:number|null)=>void
@@ -24,6 +24,23 @@ export async function readLocal(input: Input, exclusions: string, progress: Prog
   // Resolution context takes priority over sources within the same byte budget.
   const manifest = (path:string)=>path==='tsconfig.json'||path==='package.json'
   entries.sort((a,b)=>Number(manifest(b.path))-Number(manifest(a.path)))
+  // Reserve known sizes before launching at most eight reads. ZIP reads
+  // additionally enforce the reservation against every emitted chunk.
+  const batch:typeof entries = []
+  async function flush() {
+    const chunks = await Promise.all(batch.map(entry=>entry.read(entry.size)))
+    for (const [i,bytes] of chunks.entries()) {
+      const {path,size} = batch[i]
+      if (bytes.length!==size) throw Error('File size changed during analysis.')
+      if (bytes.some(b=>b<9 || (b>13 && b<32) || b===127)) { skip('binary'); continue }
+      try {
+        const text = decoder.decode(bytes)
+        if (manifest(path)) manifests.set(path,text)
+        else files.set(path,text)
+      } catch { skip('invalid UTF-8') }
+    }
+    batch.length = 0
+  }
   for (const [i,entry] of entries.entries()) {
     if (i%32===0) progress('Reading local '+input.kind+'…',i,entries.length)
     const {path,size} = entry
@@ -39,16 +56,11 @@ export async function readLocal(input: Input, exclusions: string, progress: Prog
     if (code && files.size>=LOCAL_FILES) { skip('file count cap'); continue }
     const remaining = DEFAULT_MAX_TOTAL_BYTES-used
     if (size>remaining) { skip('total byte cap'); continue }
-    const bytes = await entry.read(Math.min(DEFAULT_MAX_FILE_BYTES,remaining))
-    used += bytes.length
-    if (bytes.length!==size || used>DEFAULT_MAX_TOTAL_BYTES) throw Error('File size changed during analysis.')
-    if (bytes.some(b=>b<9 || (b>13 && b<32) || b===127)) { skip('binary'); continue }
-    try {
-      const text = decoder.decode(bytes)
-      if (code) files.set(path,text)
-      else manifests.set(path,text)
-    } catch { skip('invalid UTF-8') }
+    used += size
+    batch.push(entry)
+    if (batch.length===8 || files.size+batch.length>=LOCAL_FILES) await flush()
   }
+  await flush()
   if (!files.size) throw Error('No readable JS, TS or Python files within limits. Check exclusions and UTF-8 encoding.')
   return {kind:input.kind,files,total,skipped,used,packageJsonText:manifests.get('package.json')??null,tsconfigText:manifests.get('tsconfig.json')??null}
 }
