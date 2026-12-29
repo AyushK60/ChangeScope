@@ -59,7 +59,7 @@ export const REPORT_STATIC_CAVEAT =
 export const REPORT_NO_PREDICTION =
   'Every row is a structural fact about the analyzed graph — candidates, counts and rule outcomes. Nothing here predicts what a change does at runtime.'
 export const REPORT_EVIDENCE_NOTE =
-  'Evidence rows cover the shown shortest paths only; omitted shortest paths are counted exactly and reported per candidate.'
+  'Evidence rows cover the shown shortest paths only; each candidate’s total path count is capped at 100,000 before computing omissions.'
 
 export const REPORT_REPRODUCE_REHEARSAL =
   'Re-run the rehearsal on the graph identified below for exactly the listed changed module ids with the same path budget: every number in this report is then recomputed from that graph.'

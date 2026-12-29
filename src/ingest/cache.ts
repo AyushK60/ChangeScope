@@ -69,7 +69,7 @@ export class StorageUnavailableError extends Error {
  * "not cached locally" in the provenance line.
  */
 export function safeLocalStorage(): StorageLike {
-  let backend: Storage | null = null
+  let backend: Storage | null
   try {
     const candidate = window.localStorage
     const probe = '__changescope:probe__'
@@ -139,7 +139,7 @@ export function saveGraphSnapshot(
 }
 
 function updateIndex(storage: StorageLike, graph: RepositoryGraph, savedAt: string, key: string): void {
-  let previous: CacheEntryMeta[] = []
+  let previous: CacheEntryMeta[]
   try {
     previous = readIndex(storage).filter((entry) => entry.key !== key)
   } catch {

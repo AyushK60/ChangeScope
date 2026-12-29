@@ -15,7 +15,7 @@
  *    origin). A hop that is not an edge in the graph can never be produced,
  *    because paths are enumerated along `dependencies()` only.
  *  - Path enumeration is bounded by the same PathBudget as simplePathsTo;
- *    truncation is reported with the exact number of omitted shortest paths
+ *    truncation is reported with the omitted count subject to COUNT_CAP
  *    (computed by counting the shortest-path DAG, not guessed).
  *  - Cycles are safe by construction: shortest paths strictly decrease the
  *    distance-to-changed, so a loop can never be enumerated twice.

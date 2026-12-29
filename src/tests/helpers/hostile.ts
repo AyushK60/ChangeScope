@@ -73,7 +73,7 @@ export function fuzzEach(
     try {
       check(text, label)
     } catch (error) {
-      throw new Error(`fuzz failure (${label}, length=${text.length}): ${(error as Error).message}`)
+      throw new Error(`fuzz failure (${label}, length=${text.length}): ${(error as Error).message}`, { cause: error })
     }
   }
 }

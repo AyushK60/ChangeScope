@@ -15,9 +15,7 @@ Thumbs.db
 *.zip
 
 # Local QA captures and generated history exports
-docs/screenshots/*/
-!docs/screenshots/readme/
-docs/screenshots/readme/*.json
+docs/screenshots/
 *.history.json
 !scripts/fixtures/sample.history.json
 !scripts/m14-demo.history.json

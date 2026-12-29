@@ -299,7 +299,7 @@ function parseFromStatement(segment: string, line: number, typeImport: boolean, 
   while (segment[i] === '.') { level += 1; i += 1 }
   while (i < segment.length && /\s/.test(segment[i])) i += 1
 
-  let module = ''
+  let module: string
   if (level >= 1 && isWordAt(segment, i, 'import')) {
     module = '' // `from . import x` (also tolerates `from .import x`)
   } else {

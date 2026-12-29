@@ -5,15 +5,16 @@
  * returning to the explorer is instant and the landing stays interactive.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { routeFromHash } from './routes'
 import { Landing } from './components/Landing'
 import { CompareLaunch } from './components/CompareLaunch'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import App from './App'
-import { TimeMachine } from './history/TimeMachine'
 import { useAnalysisSession } from './state/analysis'
 import type { CompareRequest } from './state/analysis'
+
+const App = lazy(() => import('./App'))
+const TimeMachine = lazy(async () => ({ default: (await import('./history/TimeMachine')).TimeMachine }))
 
 export default function Root() {
   const [route, setRoute] = useState(() => routeFromHash(window.location.hash))
