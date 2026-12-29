@@ -17,7 +17,7 @@ const retry=resolve(dir,'retry')
 mkdirSync(retry,{recursive:true})
 writeFileSync(resolve(retry,'retry.ts'),'export const retry=1')
 const server=await preview({preview:{host:'127.0.0.1',port:5173,strictPort:true}})
-const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({...(process.env.E2E_BROWSER ? {executablePath:process.env.E2E_BROWSER} : {channel:'msedge'}),args:['--enable-unsafe-swiftshader']})
 const page=await browser.newPage({reducedMotion:'reduce'})
 const errors=[],runs=[]
 page.on('pageerror',e=>errors.push(e.message))

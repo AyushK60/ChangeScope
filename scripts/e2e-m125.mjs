@@ -15,7 +15,7 @@ const origin = 'http://127.0.0.1:4197'
 const evidence = {errors:[], external:[], sourceFiles:files.length}
 let browser
 try {
-  browser = await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+  browser = await chromium.launch({...(process.env.E2E_BROWSER ? {executablePath:process.env.E2E_BROWSER} : {channel:'msedge'}),args:['--enable-unsafe-swiftshader']})
   for (const kind of ['folder','zip']) {
     const page = await browser.newPage({viewport:{width:1440,height:1000}, reducedMotion:'reduce'})
     page.on('pageerror',e=>evidence.errors.push(e.message))

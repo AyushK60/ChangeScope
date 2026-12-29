@@ -20,7 +20,7 @@ const {planRehearsal}=await ssr.ssrLoadModule('/src/graph/rehearsal.ts')
 await ssr.close()
 assert.equal(LOCAL_FILES,baseline?160:3000)
 const server=await preview({preview:{host:'127.0.0.1',port:5173,strictPort:true}})
-const browser=await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader']})
+const browser=await chromium.launch({...(process.env.E2E_BROWSER ? {executablePath:process.env.E2E_BROWSER} : {channel:'msedge'}),args:['--enable-unsafe-swiftshader']})
 const results={commit:execFileSync('git',['rev-parse','HEAD']).toString().trim(),cpu:cpus()[0].model,threads:cpus().length,ram:totalmem(),os:platform(),node:process.version,edge:browser.version(),cap:LOCAL_FILES,rows:[],errors:[]}
 const file=out+'/'+(baseline?'baseline':'scale')+'.json'
 const save=()=>writeFileSync(file,JSON.stringify(results,null,2)+'\n')

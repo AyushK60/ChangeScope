@@ -10,7 +10,7 @@ const out = 'docs/screenshots/m13'
 mkdirSync(out,{recursive:true})
 const samplePath = 'parallel/wave2/sample.history.json'
 const sample = JSON.parse(readFileSync(samplePath,'utf8'))
-const browser = await chromium.launch({channel:'msedge',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
+const browser = await chromium.launch({...(process.env.E2E_BROWSER ? {executablePath:process.env.E2E_BROWSER} : {channel:'msedge'}),args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 const evidence = {port,browser:browser.version(),cpu:cpus()[0].model,ram:totalmem(),os:release(),errors:[],unexpected:[],runs:[]}
 try {
   for(const width of [1440,390]) {
