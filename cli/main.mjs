@@ -35,7 +35,7 @@ function parse() {
 
 // Fail closed instead of changing the identity of edges or collapsing unresolved evidence.
 function screen(value) {
-  const sensitive = /[\p{Cc}\p{Cf}<\\]|:\/\/|(?:^|[\s"'(=])(?:[a-z]:)?\/(?=\S)|(?:gh[pousr]_|github_pat_|AKIA|sk-)[\w-]{12,}|(?:password|token|secret|api[_-]?key)\s*[:=]|[^/\s]+:[^/\s]+@/iu
+  const sensitive = /[\p{Cc}\p{Cf}<\\]|:\/\/|(?:^|[\s"'(=])(?:[a-z]:)?\/(?=\S)|(?:gh[pousr]_|github_pat_|AKIA|sk-)[\w-]{12,}|(?:password|token|secret|api[_-]?key)\s*[:=]|:[^/\s:@]+@/iu
   JSON.stringify(value,(key,v)=>{
     check(!sensitive.test(key) && !(typeof v==='string' && sensitive.test(v)),
       'Unsafe path or sensitive evidence. Exclude the affected files.')
@@ -46,7 +46,10 @@ function screen(value) {
 function render(result,format,table) {
   if (format==='text') return result.lines.join('\n')+'\n'
   if (format==='json') return JSON.stringify(result.graph ?? result.doc)+'\n'
+  // The shared HTML template has two browser-only provenance strings.
   if (format==='html') return engine.serializeReportHtml(result.doc)
+    .replace('<footer><p class="fineprint">Generated locally in the browser on','<footer><p class="fineprint">Generated locally by the CLI on')
+    .replace('not recorded (comparison assembled from cached snapshots)','not applicable (local Git objects)')
   const tables = engine.reportTables(result.doc)
   const selected = table ? tables.find(t=>t.name===table) : tables[0]
   check(selected,'Choose a CSV table from '+tables.map(t=>t.name).join(', ')+'.')
@@ -64,6 +67,7 @@ async function main() {
     (cmd==='rehearse' && args.length===1) || (cmd==='report' && !args.length),'Invalid command or arguments. See --help.')
   const label = v.label ?? (history || compare ? 'Local Git' : 'Local folder')
   check(/^[a-z0-9][a-z0-9._ -]{0,63}$/i.test(label) && !/[. ]$/.test(label),'Choose a portable repository label.')
+  screen(label)
   const exclusions = (v.exclude??[]).flatMap(s=>s.split(',')).map(s=>relativeName(s.trim().replace(/\/$/,''))).join(',')
   const root = location(v.repo ?? (cmd==='analyze' ? args[0] : undefined) ?? '.')
   const epoch = process.env.SOURCE_DATE_EPOCH
@@ -101,7 +105,10 @@ async function main() {
     'Skipped '+JSON.stringify(skips))
   result.lines.push('Static import evidence only. Runtime effects are unverified.')
   output(v.out,render(result,format,v.table))
-  if (result.failed) process.exitCode=1
+  if (result.failed) {
+    console.error('Enforced guardrail failed. Review the comparison evidence.')
+    process.exitCode=1
+  }
 }
 
 main().catch(e=>{

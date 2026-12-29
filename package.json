@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "build:cli": "tsc -p cli && node cli/build.mjs",
-    "cli": "node cli/bin.mjs"
+    "cli": "node cli/bin.mjs",
+    "test:cli": "npm run build:cli && node scripts/m14-test.mjs"
   },
   "dependencies": {
     "graphology": "^0.26.0",

@@ -1,6 +1,6 @@
 import { readLocal } from '../src/ingest/local/read'
 import { buildLocal } from '../src/ingest/local/build'
-import { buildGraphIndex } from '../src/graph/graphUtils'
+import { buildGraphIndex, validateRepositoryGraph } from '../src/graph/graphUtils'
 import { planRehearsal } from '../src/graph/rehearsal'
 import { diffGraphs } from '../src/graph/diff'
 import { compareCounts, compareSummaryLines } from '../src/graph/compare'
@@ -35,6 +35,7 @@ export async function analyze(entries: Entry[], exclusions: string, skipped: Rec
   }
   if (date.getTime() === 0) graph.coverage.notes.push('Reproducible output uses the Unix epoch for omitted analysis and report times.')
   if (Object.keys(skipped).length) graph.coverage.notes.push('Counts exclude skipped links, special files and pruned directories.')
+  if (validateRepositoryGraph(graph).length) throw Error('Graph integrity check failed.')
   return graph
 }
 
@@ -57,8 +58,10 @@ export function compare(beforeGraph: RepositoryGraph, graph: RepositoryGraph, ru
   const failed = guardrails.some(r => enforced(r.ruleId) && r.status === 'fail')
   const beforeSha = beforeGraph.repository.revision!
   const afterSha = graph.repository.revision!
+  const baseStats = beforeGraph.coverage.stats
   const notes = ['Local Git. Each tree selected independently. Check skips before interpreting additions and removals.',
-    'Base coverage '+JSON.stringify(beforeGraph.coverage.stats),
+    'Base coverage '+beforeGraph.nodes.length+' analyzed of '+baseStats?.repositoryCodeFiles+
+      ' observed code files. Skipped '+JSON.stringify(baseStats?.filesSkippedByReason),
     'Enforced rules: '+(guardrails.filter(r=>enforced(r.ruleId)).map(r=>r.ruleId).join(', ') || 'none')]
   const comparison = {fullName:graph.repository.identity, beforeRef:beforeSha, afterRef:afterSha,
     beforeSha, afterSha, beforeGraph, diff, guardrails, boundaries, rulesNote:null,
