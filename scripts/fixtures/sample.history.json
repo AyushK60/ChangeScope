@@ -1,0 +1,304 @@
+{
+  "format": "changescope.history.v1",
+  "identity": "demo/parcel",
+  "origin": "synthetic",
+  "frames": [
+    {
+      "status": "ready",
+      "revision": "sample-1",
+      "committedAt": null,
+      "graph": {
+        "schemaVersion": "0.1",
+        "repository": {
+          "source": "synthetic",
+          "identity": "demo/parcel",
+          "revision": "sample-1",
+          "analyzedAt": "2026-01-01T00:00:00.000Z",
+          "languages": [
+            "typescript"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "app.ts",
+            "path": "app.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          },
+          {
+            "id": "core.ts",
+            "path": "core.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          }
+        ],
+        "edges": [
+          {
+            "id": "dep:app.ts=>core.ts:import",
+            "source": "app.ts",
+            "target": "core.ts",
+            "relationType": "import",
+            "evidence": [
+              {
+                "file": "app.ts",
+                "line": 1,
+                "origin": "js-ts-importer@0.1",
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "(root)",
+            "label": "repository root",
+            "parentId": null,
+            "nodeIds": [
+              "app.ts",
+              "core.ts"
+            ],
+            "method": "directory",
+            "note": "directory grouping (structural containers, not runtime architecture)"
+          }
+        ],
+        "unresolved": [],
+        "coverage": {
+          "supportedFiles": 2,
+          "skippedFiles": 0,
+          "notes": [
+            "overview groups use the first directory level",
+            "1 import statements scanned across all analyzed files.",
+            "0 references to external packages (never graph nodes)."
+          ],
+          "stats": {
+            "filesAnalyzedByLanguage": {
+              "typescript": 2
+            },
+            "filesSkippedByReason": {},
+            "repositoryCodeFiles": 2,
+            "importsAnalyzed": 1,
+            "externalImports": 0,
+            "externalImportsByReason": {},
+            "unresolved": 0,
+            "dynamicImports": 0,
+            "requireSyntaxImports": 0
+          }
+        }
+      }
+    },
+    {
+      "status": "ready",
+      "revision": "sample-2",
+      "committedAt": null,
+      "graph": {
+        "schemaVersion": "0.1",
+        "repository": {
+          "source": "synthetic",
+          "identity": "demo/parcel",
+          "revision": "sample-2",
+          "analyzedAt": "2026-01-01T00:00:00.000Z",
+          "languages": [
+            "typescript"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "app.ts",
+            "path": "app.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          },
+          {
+            "id": "core.ts",
+            "path": "core.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          },
+          {
+            "id": "test.ts",
+            "path": "test.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          }
+        ],
+        "edges": [
+          {
+            "id": "dep:app.ts=>core.ts:import",
+            "source": "app.ts",
+            "target": "core.ts",
+            "relationType": "import",
+            "evidence": [
+              {
+                "file": "app.ts",
+                "line": 1,
+                "origin": "js-ts-importer@0.1",
+                "note": ""
+              }
+            ]
+          },
+          {
+            "id": "dep:core.ts=>app.ts:import",
+            "source": "core.ts",
+            "target": "app.ts",
+            "relationType": "import",
+            "evidence": [
+              {
+                "file": "core.ts",
+                "line": 1,
+                "origin": "js-ts-importer@0.1",
+                "note": ""
+              }
+            ]
+          },
+          {
+            "id": "dep:test.ts=>core.ts:import",
+            "source": "test.ts",
+            "target": "core.ts",
+            "relationType": "import",
+            "evidence": [
+              {
+                "file": "test.ts",
+                "line": 1,
+                "origin": "js-ts-importer@0.1",
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "(root)",
+            "label": "repository root",
+            "parentId": null,
+            "nodeIds": [
+              "app.ts",
+              "core.ts",
+              "test.ts"
+            ],
+            "method": "directory",
+            "note": "directory grouping (structural containers, not runtime architecture)"
+          }
+        ],
+        "unresolved": [],
+        "coverage": {
+          "supportedFiles": 3,
+          "skippedFiles": 0,
+          "notes": [
+            "overview groups use the first directory level",
+            "3 import statements scanned across all analyzed files.",
+            "0 references to external packages (never graph nodes)."
+          ],
+          "stats": {
+            "filesAnalyzedByLanguage": {
+              "typescript": 3
+            },
+            "filesSkippedByReason": {},
+            "repositoryCodeFiles": 3,
+            "importsAnalyzed": 3,
+            "externalImports": 0,
+            "externalImportsByReason": {},
+            "unresolved": 0,
+            "dynamicImports": 0,
+            "requireSyntaxImports": 0
+          }
+        }
+      }
+    },
+    {
+      "status": "missing",
+      "revision": "sample-3",
+      "committedAt": null,
+      "reason": "unavailable"
+    },
+    {
+      "status": "ready",
+      "revision": "sample-4",
+      "committedAt": null,
+      "graph": {
+        "schemaVersion": "0.1",
+        "repository": {
+          "source": "synthetic",
+          "identity": "demo/parcel",
+          "revision": "sample-4",
+          "analyzedAt": "2026-01-01T00:00:00.000Z",
+          "languages": [
+            "typescript"
+          ]
+        },
+        "nodes": [
+          {
+            "id": "app.ts",
+            "path": "app.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          },
+          {
+            "id": "core.ts",
+            "path": "core.ts",
+            "language": "typescript",
+            "groupId": "(root)",
+            "kind": "module"
+          }
+        ],
+        "edges": [
+          {
+            "id": "dep:app.ts=>core.ts:import",
+            "source": "app.ts",
+            "target": "core.ts",
+            "relationType": "import",
+            "evidence": [
+              {
+                "file": "app.ts",
+                "line": 1,
+                "origin": "js-ts-importer@0.1",
+                "note": ""
+              }
+            ]
+          }
+        ],
+        "groups": [
+          {
+            "id": "(root)",
+            "label": "repository root",
+            "parentId": null,
+            "nodeIds": [
+              "app.ts",
+              "core.ts"
+            ],
+            "method": "directory",
+            "note": "directory grouping (structural containers, not runtime architecture)"
+          }
+        ],
+        "unresolved": [],
+        "coverage": {
+          "supportedFiles": 2,
+          "skippedFiles": 0,
+          "notes": [
+            "overview groups use the first directory level",
+            "1 import statements scanned across all analyzed files.",
+            "0 references to external packages (never graph nodes)."
+          ],
+          "stats": {
+            "filesAnalyzedByLanguage": {
+              "typescript": 2
+            },
+            "filesSkippedByReason": {},
+            "repositoryCodeFiles": 2,
+            "importsAnalyzed": 1,
+            "externalImports": 0,
+            "externalImportsByReason": {},
+            "unresolved": 0,
+            "dynamicImports": 0,
+            "requireSyntaxImports": 0
+          }
+        }
+      }
+    }
+  ]
+}

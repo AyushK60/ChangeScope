@@ -1,0 +1,32 @@
+# ChangeScope CI — verification only (file committed as a definition; not
+# activated by any remote push). Runs the same gates as local development.
+# Node Active LTS; no deployment, no secrets, no repository code executed
+# beyond this repo's own build and tests.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # Active LTS at the time of writing
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # The build output is a static site; uploading it makes a broken or
+      # CSP-regressed dist visible without deploying anything anywhere.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7

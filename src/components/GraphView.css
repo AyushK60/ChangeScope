@@ -1,0 +1,79 @@
+.graph-pane.expanded {
+  position: fixed;
+  z-index: 100;
+  overscroll-behavior: contain;
+}
+.graph-pane.expanded::after { display: none; }
+.graph-pane .graph-controls .sheet-tool {
+  width: auto;
+  padding-inline: 12px;
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.graph-pane .graph-controls [aria-expanded=true] {
+  background: var(--ink);
+  color: var(--paper-raised);
+}
+.graph-pane .locator {
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: -1px;
+  width: 160px;
+  height: 100px;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-raised);
+  pointer-events: none;
+}
+.graph-pane:not(.expanded):has(~ .tour-hint) .graph-controls { bottom: 148px; }
+.graph-pane .canvas-readout {
+  max-width: min(55%, 390px);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .graph-pane .graph-controls { bottom: 38px; }
+  .graph-pane .graph-controls .locator,
+  .graph-pane .graph-controls .locator-toggle { display: none; }
+  .graph-pane:not(.expanded):has(~ .rehearsal-card, ~ .tour-hint) .graph-controls {
+    bottom: auto;
+    top: 124px;
+  }
+  .graph-pane .canvas-direction { left: auto; right: 14px; transform: none; bottom: 38px; }
+  .breadcrumbs[data-testid=breadcrumbs] { min-width: 76px; }
+  .breadcrumbs[data-testid=breadcrumbs] + .nav-actions {
+    flex: 0 1 auto;
+    overflow-x: auto;
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+  .breadcrumbs[data-testid=breadcrumbs] + .nav-actions > * { flex: none; white-space: nowrap; }
+}
+@media (max-width: 900px) {
+  .graph-pane:not(.expanded):has(~ .rehearsal-card) {
+    bottom: min(var(--card-space, 300px), 55%);
+  }
+  .graph-pane:not(.expanded):has(~ .rehearsal-card) .graph-controls {
+    top: auto;
+    bottom: 8px;
+  }
+}
+.graph-pane .plate-caption {
+  position: absolute;
+  inset: 20px auto auto 22px;
+  z-index: 6;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-width: min(480px, 55%);
+  pointer-events: none;
+}
+.graph-pane .plate-caption .canvas-readout,
+.graph-pane .plate-caption .graph-watermark {
+  position: static;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .graph-pane .plate-caption { inset: 14px auto auto 14px; max-width: 75%; }
+  .graph-pane .plate-caption .canvas-readout { max-width: 54vw; }
+}

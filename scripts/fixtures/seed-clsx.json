@@ -1,0 +1,270 @@
+{
+ "capturedAt": "2026-11-18T21:11:40.006Z",
+ "capturedFrom": "real cold ingest of lukeed/clsx (24 unauthenticated GitHub API calls)",
+ "fullName": "lukeed/clsx",
+ "headSha": "925494cf31bcd97d3337aacd34e659e80cae7fe2",
+ "notes": [
+  "Analyzed pinned revision 925494cf31bc (default branch)."
+ ],
+ "graph": {
+  "schemaVersion": "0.1",
+  "repository": {
+   "source": "github",
+   "identity": "lukeed/clsx",
+   "revision": "925494cf31bcd97d3337aacd34e659e80cae7fe2",
+   "analyzedAt": "2026-11-18T21:11:39.416Z",
+   "languages": [
+    "javascript",
+    "typescript"
+   ]
+  },
+  "nodes": [
+   {
+    "id": "bench/index.js",
+    "path": "bench/index.js",
+    "language": "javascript",
+    "groupId": "bench",
+    "kind": "module"
+   },
+   {
+    "id": "bin/index.js",
+    "path": "bin/index.js",
+    "language": "javascript",
+    "groupId": "bin",
+    "kind": "module"
+   },
+   {
+    "id": "clsx.d.ts",
+    "path": "clsx.d.ts",
+    "language": "typescript",
+    "groupId": "(root)",
+    "kind": "module"
+   },
+   {
+    "id": "src/index.js",
+    "path": "src/index.js",
+    "language": "javascript",
+    "groupId": "src",
+    "kind": "entrypoint"
+   },
+   {
+    "id": "src/lite.js",
+    "path": "src/lite.js",
+    "language": "javascript",
+    "groupId": "src",
+    "kind": "module"
+   },
+   {
+    "id": "test/classnames.js",
+    "path": "test/classnames.js",
+    "language": "javascript",
+    "groupId": "test",
+    "kind": "test"
+   },
+   {
+    "id": "test/index.js",
+    "path": "test/index.js",
+    "language": "javascript",
+    "groupId": "test",
+    "kind": "test"
+   },
+   {
+    "id": "test/lite.js",
+    "path": "test/lite.js",
+    "language": "javascript",
+    "groupId": "test",
+    "kind": "test"
+   }
+  ],
+  "edges": [
+   {
+    "id": "dep:test/classnames.js=>src/index.js:import",
+    "source": "test/classnames.js",
+    "target": "src/index.js",
+    "relationType": "import",
+    "evidence": [
+     {
+      "file": "test/classnames.js",
+      "line": 7,
+      "origin": "js-ts-importer@0.1",
+      "note": ""
+     }
+    ]
+   },
+   {
+    "id": "dep:test/index.js=>src/index.js:import",
+    "source": "test/index.js",
+    "target": "src/index.js",
+    "relationType": "import",
+    "evidence": [
+     {
+      "file": "test/index.js",
+      "line": 4,
+      "origin": "js-ts-importer@0.1",
+      "note": ""
+     }
+    ]
+   },
+   {
+    "id": "dep:test/lite.js=>src/lite.js:import",
+    "source": "test/lite.js",
+    "target": "src/lite.js",
+    "relationType": "import",
+    "evidence": [
+     {
+      "file": "test/lite.js",
+      "line": 4,
+      "origin": "js-ts-importer@0.1",
+      "note": ""
+     }
+    ]
+   }
+  ],
+  "groups": [
+   {
+    "id": "(root)",
+    "label": "repository root",
+    "parentId": null,
+    "nodeIds": [
+     "clsx.d.ts"
+    ],
+    "method": "directory",
+    "note": "directory grouping (structural containers, not runtime architecture)"
+   },
+   {
+    "id": "bench",
+    "label": "bench",
+    "parentId": null,
+    "nodeIds": [
+     "bench/index.js"
+    ],
+    "method": "directory",
+    "note": "directory grouping (structural containers, not runtime architecture)"
+   },
+   {
+    "id": "bin",
+    "label": "bin",
+    "parentId": null,
+    "nodeIds": [
+     "bin/index.js"
+    ],
+    "method": "directory",
+    "note": "directory grouping (structural containers, not runtime architecture)"
+   },
+   {
+    "id": "src",
+    "label": "src",
+    "parentId": null,
+    "nodeIds": [
+     "src/index.js",
+     "src/lite.js"
+    ],
+    "method": "directory",
+    "note": "directory grouping (structural containers, not runtime architecture)"
+   },
+   {
+    "id": "test",
+    "label": "test",
+    "parentId": null,
+    "nodeIds": [
+     "test/classnames.js",
+     "test/index.js",
+     "test/lite.js"
+    ],
+    "method": "directory",
+    "note": "directory grouping (structural containers, not runtime architecture)"
+   }
+  ],
+  "unresolved": [
+   {
+    "file": "bench/index.js",
+    "specifier": "../dist/clsx",
+    "reason": "relative specifier not found in analyzed tree: ../dist/clsx",
+    "evidence": [
+     {
+      "file": "bench/index.js",
+      "line": 4,
+      "origin": "js-ts-importer@0.1",
+      "note": "CommonJS require syntax"
+     }
+    ]
+   },
+   {
+    "file": "bench/index.js",
+    "specifier": "clsx",
+    "reason": "self-package import but no matching file: clsx",
+    "evidence": [
+     {
+      "file": "bench/index.js",
+      "line": 5,
+      "origin": "js-ts-importer@0.1",
+      "note": "CommonJS require syntax"
+     }
+    ]
+   },
+   {
+    "file": "bench/index.js",
+    "specifier": "../dist/lite",
+    "reason": "relative specifier not found in analyzed tree: ../dist/lite",
+    "evidence": [
+     {
+      "file": "bench/index.js",
+      "line": 6,
+      "origin": "js-ts-importer@0.1",
+      "note": "CommonJS require syntax"
+     }
+    ]
+   },
+   {
+    "file": "bin/index.js",
+    "specifier": "../package.json",
+    "reason": "non-code asset (.json) is not part of the dependency graph",
+    "evidence": [
+     {
+      "file": "bin/index.js",
+      "line": 5,
+      "origin": "js-ts-importer@0.1",
+      "note": "CommonJS require syntax"
+     }
+    ]
+   }
+  ],
+  "coverage": {
+   "supportedFiles": 8,
+   "skippedFiles": 0,
+   "notes": [
+    "overview groups use the first 1 directory level (4 code clusters)",
+    "19 import statements scanned across all analyzed files.",
+    "12 references to external packages (never graph nodes).",
+    "10 CommonJS require() syntax occurrences translated as import edges.",
+    "4 relations did not resolve to an analyzed file (see unresolved list).",
+    "Most referenced externals: external package \"uvu\" (3), external package \"uvu\" (entry \"assert\") (3), external package \"benchmark\" (1), external package \"classnames\" (1), external package \"classcat\" (1), external package \"fs\" (1), external package \"zlib\" (1), external package \"terser\" (1).",
+    "Analyzed pinned revision 925494cf31bc (default branch)."
+   ],
+   "stats": {
+    "filesAnalyzedByLanguage": {
+     "javascript": 7,
+     "typescript": 1
+    },
+    "filesSkippedByReason": {},
+    "repositoryCodeFiles": 8,
+    "importsAnalyzed": 19,
+    "externalImports": 12,
+    "externalImportsByReason": {
+     "external package \"benchmark\"": 1,
+     "external package \"classcat\"": 1,
+     "external package \"classnames\"": 1,
+     "external package \"fs\"": 1,
+     "external package \"terser\"": 1,
+     "external package \"uvu\"": 3,
+     "external package \"uvu\" (entry \"assert\")": 3,
+     "external package \"zlib\"": 1
+    },
+    "unresolved": 4,
+    "dynamicImports": 0,
+    "requireSyntaxImports": 10
+   }
+  }
+ },
+ "savedAt": "2026-11-18T21:11:40.008Z"
+}

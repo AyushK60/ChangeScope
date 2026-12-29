@@ -1,0 +1,2 @@
+class SmallThing:
+    pass
