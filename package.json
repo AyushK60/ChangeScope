@@ -7,11 +7,14 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p cli",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:cli": "tsc -p cli && node cli/build.mjs",
+    "cli": "node cli/bin.mjs",
+    "test:cli": "npm run build:cli && node scripts/m14-test.mjs"
   },
   "dependencies": {
     "graphology": "^0.26.0",
@@ -31,5 +34,8 @@
     "typescript-eslint": "^8.72.0",
     "vite": "^7.3.7",
     "vitest": "^3.2.7"
+  },
+  "bin": {
+    "changescope": "cli/bin.mjs"
   }
 }

@@ -1,0 +1,46 @@
+# Manual example only. Dispatch exclusively on a reviewed tooling revision.
+name: ChangeScope read-only example
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Full base commit ID in this repository
+        required: true
+        type: string
+      candidate:
+        description: Full candidate commit ID in this repository
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tooling
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build reviewed tooling
+        working-directory: tooling
+        run: |
+          npm ci --ignore-scripts
+          npm run build:cli
+      - uses: actions/checkout@v4
+        with:
+          path: subject
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Inspect local objects without checking out either input
+        env:
+          BASE: ${{ inputs.base }}
+          CANDIDATE: ${{ inputs.candidate }}
+        shell: bash
+        run: |
+          [[ "$BASE" =~ ^[a-f0-9]{40}$ && "$CANDIDATE" =~ ^[a-f0-9]{40}$ ]] || exit 2
+          node tooling/cli/bin.mjs compare "$BASE" "$CANDIDATE" --repo subject --fail-new-cycles --format html --out changes.html
