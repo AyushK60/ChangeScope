@@ -63,13 +63,13 @@ interface GraphViewProps {
   highlight: LegendHighlight
   reducedMotion: boolean
   /**
-   * M5 rehearsal emphasis: changed modules (vermilion — the reserved impact +
+   * Rehearsal emphasis: changed modules (vermilion — the reserved impact +
    * selection hue), candidates by hop distance (undimmed; 1-hop candidates
    * keep labels), everything else dimmed. Derived from the pure engine plan.
    */
   rehearsalView: { changed: string[]; candidateHops: Map<string, number> } | null
   /**
-   * M6 comparison marks, drawn on the cartography layer: added nodes (moss ring
+   * Comparison marks, drawn on the cartography layer: added nodes (moss ring
    * + "+"), content-modified nodes (ochre dashed ring + "~"), added import
    * edges (moss dashed arrow) and removed import edges (ghosted ink dashes with
    * an arrowhead on the before side). Ghosts are overlay only — they are not
@@ -901,7 +901,7 @@ export function GraphView({
       const v = sigma.framedGraphToViewport({ x: display.x, y: display.y })
       return { x: v.x, y: v.y, size: display.size ?? 6 }
     }
-    /** M6 diff marks. Overlay only: nothing here changes graph structure. */
+    /** Diff marks. Overlay only: nothing here changes graph structure. */
     const arrowHead = (
       ctx: CanvasRenderingContext2D,
       x: number,
@@ -1752,7 +1752,7 @@ export function GraphView({
     }
   }, [hoveredId, reducedMotion])
 
-  // M6: redraw the cartography layer when the comparison marks change. The
+  // Redraw the cartography layer when the comparison marks change. The
   // marks live on the 2D overlay (drawDiffOverlay), so a Sigma refresh plus an
   // overlay tick is enough; graph structure is untouched.
   useEffect(() => {

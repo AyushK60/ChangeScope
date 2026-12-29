@@ -1,5 +1,5 @@
 /**
- * Change Rehearsal UI (M5) — the floating rehearsal card (replaces the
+ * Change Rehearsal UI — the floating rehearsal card (replaces the
  * selection card while a rehearsal is active) and the full rehearsal panel
  * rendered in the details section.
  *

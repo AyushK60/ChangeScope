@@ -40,7 +40,7 @@ interface InspectorProps {
   groupColorOf: (id: string) => string
   onOpenModule: (id: string) => void
   onOpenGroup: (id: string) => void
-  /** M5: start a change rehearsal for the focused module. */
+  /** Start a change rehearsal for the focused module. */
   onRehearse?: (id: string) => void
 }
 
@@ -550,7 +550,7 @@ function NeighborRow({
   direction: 'dependent' | 'dependency'
 }) {
   const node = index.nodeById.get(id)
-  // Evidence traceability (M4): the actual edges between the focused module and
+  // Evidence traceability: the actual edges between the focused module and
   // this neighbour — importing file, real line, relation type, parser origin.
   const edges = (
     direction === 'dependency' ? index.edgesOut.get(moduleId) : index.edgesIn.get(moduleId)

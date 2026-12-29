@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest an improvement to a developer workflow
+body:
+  - type: markdown
+    attributes:
+      value: Keep private source, credentials and identifying details out of examples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed improvement
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example use case
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

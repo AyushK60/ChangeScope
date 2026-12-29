@@ -19,7 +19,7 @@ interface ContextCardProps {
   index: GraphIndex
   view: View
   onOpenDetails: () => void
-  /** M5: start a change rehearsal for the focused module. */
+  /** Start a change rehearsal for the focused module. */
   onRehearse?: (id: string) => void
 }
 

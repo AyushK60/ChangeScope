@@ -1,10 +1,10 @@
 import { LOCAL_FILES } from '../ingest/local/read'
 /**
- * Coverage panel (M4) — the honest accounting of what the analysis covered
+ * Coverage panel — a record of what the analysis covered
  * and what it skipped, for REAL sessions. Reachable two ways: the "Coverage"
  * toggle in the details header and the provenance chip in the top bar.
  * Every figure comes from the graph's coverage record or ingest stats; a
- * pre-M4 cached snapshot without the structured record renders "not recorded"
+ * legacy cached snapshot without the structured record renders "not recorded"
  * rather than zeros. The synthetic demo is labelled instead of measured.
  */
 

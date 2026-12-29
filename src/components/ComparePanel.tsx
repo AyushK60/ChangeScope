@@ -1,5 +1,5 @@
 /**
- * Compare panel (M6) — the revision comparison rendered in the explorer's
+ * Compare panel — the revision comparison rendered in the explorer's
  * details section. The map above it is the AFTER revision; this panel states
  * exactly what differs, with evidence, the pinned SHAs, the coverage of the
  * compared subset, and deterministic guardrail results.

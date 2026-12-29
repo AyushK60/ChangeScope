@@ -1,5 +1,5 @@
 /**
- * Compare entry page (M6) — the `#/compare?...` route when no comparison is
+ * Compare entry page — the `#/compare?...` route when no comparison is
  * loaded. It restores the inputs and asks the store for a CACHED comparison
  * only. If both pinned snapshots are not cached it shows a Run button; it
  * never spends GitHub quota on its own.

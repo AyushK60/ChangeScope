@@ -24,7 +24,7 @@ interface DetailsPanelProps {
   groupColorOf: (id: string) => string
   /** Non-null while a change rehearsal is active: the panel shows it instead of the level inspector. */
   rehearsalPlan: RehearsalPlan | null
-  /** M6: non-null when the loaded session is a revision comparison. */
+  /** Non-null when the loaded session is a revision comparison. */
   comparison: ComparisonInfo | null
   onRehearseChanged: (ids: string[]) => void
   onApplyRules: (rules: GuardrailRuleSet) => void

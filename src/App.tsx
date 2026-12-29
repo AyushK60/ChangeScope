@@ -82,7 +82,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
   const [coverageOpen, setCoverageOpen] = useState(false)
   const [technical, setTechnical] = useState(false)
   const [highlight, setHighlight] = useState<LegendHighlight>(null)
-  /** M5 rehearsal: the hypothetical change (module ids); null = not rehearsing.
+  /** Rehearsal: the hypothetical change (module ids); null = not rehearsing.
    *  Demo deep-links restore from #/demo?rehearse=<ids> on first render; ids
    *  that no longer exist are dropped rather than breaking the session. */
   const [rehearsal, setRehearsal] = useState<string[] | null>(() => {
@@ -91,13 +91,13 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
     const valid = ids?.filter((id) => index.nodeById.has(id)) ?? null
     return valid != null && valid.length > 0 ? valid : null
   })
-  /** M5 guided tour: current step index; null = closed. */
+  /** Guided tour: current step index; null = closed. */
   const [tourStep, setTourStep] = useState<number | null>(null)
-  /** M6 compare entry dialog (hidden in the demo with an honest note). */
+  /** Compare entry dialog (hidden in the demo with an honest note). */
   const [compareDialog, setCompareDialog] = useState(false)
   const compareDialogRef = useRef<HTMLDivElement>(null)
   // Modal focus management: focus moves into the dialog on open, Tab cycles
-  // inside it, and focus returns to the trigger on close (M7 a11y audit).
+  // inside it, and focus returns to the trigger on close.
   useDialogFocus(compareDialog, compareDialogRef)
   const [tourHintDismissed, setTourHintDismissed] = useState<boolean>(() => {
     // Guarded storage: a browser that blocks localStorage entirely cannot crash
@@ -119,7 +119,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
   )
   const validationErrors = useMemo(() => validateRepositoryGraph(graph), [graph])
 
-  // M5: rehearsal plan + tour model, both pure functions of the loaded graph.
+  // Rehearsal plan + tour model, both pure functions of the loaded graph.
   const rehearsalPlan: RehearsalPlan | null = useMemo(() => {
     if (rehearsal == null || rehearsal.length === 0) return null
     try {
@@ -129,7 +129,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
     }
   }, [graph, index, rehearsal])
   const tour = useMemo<TourModel>(() => buildTour(graph, index), [graph, index])
-  // M6: diff marks for the cartography layer. Overlay only — the graph shown
+  // Diff marks for the cartography layer. Overlay only — the graph shown
   // (and every traversal) remains the AFTER revision.
   const diffOverlay = useMemo(() => (comparison ? overlayForDiff(comparison.diff) : null), [comparison])
 
@@ -200,7 +200,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
     setTourStep(null)
     // The tour-start trigger is unmounted while the tour is open and remounts
     // when it closes, so focus must be restored to the remounted button
-    // explicitly (M7 a11y audit: overlays restore focus on close).
+    // explicitly to restore focus on close.
     window.setTimeout(() => document.querySelector<HTMLElement>('[data-testid=tour-start]')?.focus(), 0)
   }
   const tourStepIndex = tourStep != null ? Math.min(tourStep, tour.steps.length - 1) : null
@@ -259,7 +259,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
       const target = event.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         // Inputs inside the compare dialog still close it on Escape — the
-        // dialog must never trap the key (M7 a11y audit).
+        // dialog must never trap the key.
         if (compareDialog && target.closest('[data-testid=compare-dialog]')) {
           setCompareDialog(false)
         }
@@ -289,7 +289,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
     if (session.comparison) setDetailsOpen(true)
   }, [session.key, session.comparison])
 
-  // M6 rehearsal handoff: the changed set is added + modified modules of the
+  // Rehearsal handoff: the changed set is added + modified modules of the
   // comparison (all present in the after graph).
   const rehearseChangedModules = (ids: string[]) => {
     const valid = ids.filter((id) => index.nodeById.has(id))
@@ -317,7 +317,7 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
     }
   }, [])
 
-  // Dev-only instrumentation (M5 E2E): expose the SAME loaded graph object so
+  // Dev-only instrumentation (browser tests): expose the SAME loaded graph object so
   // the harness can compare displayed figures against the pure engine without
   // re-analyzing anything. Never set in production builds.
   useEffect(() => {

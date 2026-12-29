@@ -1,5 +1,5 @@
 /**
- * Guided tour UI (M5) — a non-blocking overlay card at the bottom-left of the
+ * Guided tour UI — a non-blocking overlay card at the bottom-left of the
  * graph pane. Steps come from buildTour (pure, graph-derived); each step
  * change navigates the REAL graph (overview / group / focus) through the
  * existing semantic machinery, so the tour shows the actual map, never a
@@ -37,7 +37,7 @@ export interface TourOverlayProps {
 
 export function TourOverlay({ step, stepIndex, totalSteps, isSynthetic, onBack, onNext, onClose }: TourOverlayProps) {
   const overlayRef = useRef<HTMLDivElement>(null)
-  // Modal focus management (M7 a11y): focus moves into the overlay on mount,
+  // Modal focus management: focus moves into the overlay on mount,
   // Tab cycles inside it, and focus returns to the trigger on unmount.
   useDialogFocus(true, overlayRef)
   // Arrow-key navigation while the tour is open; Escape is handled centrally

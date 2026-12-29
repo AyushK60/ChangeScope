@@ -1,5 +1,5 @@
 /**
- * Compare entry form (M6) — shared by the landing page, the explorer dialog
+ * Compare entry form — shared by the landing page, the explorer dialog
  * and the compare deep-link page. Accepts owner/repo + two refs, or a
  * github.com/.../compare/<before>...<after> URL through the Part A parser.
  * Parsing is local only: submitting never spends API calls by itself.

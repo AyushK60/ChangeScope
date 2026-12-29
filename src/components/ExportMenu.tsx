@@ -1,5 +1,5 @@
 /**
- * M8 export menu — the shared Export control for the Rehearsal, Compare and
+ * Export menu — the shared Export control for the Rehearsal, Compare and
  * Coverage panels. Pure builders + serializers produce the file contents at
  * click time from what the panel already holds; a Blob + object URL + a
  * temporary anchor downloads it (URL revoked afterwards).
