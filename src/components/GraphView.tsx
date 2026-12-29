@@ -2100,8 +2100,8 @@ export function GraphView({
         )}
         {diffOverlay != null && (
           <span className="readout-scale compare-readout" data-testid="compare-readout">
-            COMPARE · {diffOverlay.addedNodes.length} ADDED · {diffOverlay.modifiedNodes.length} MODIFIED ·{' '}
-            {diffOverlay.addedEdges.length} IMPORTS ADDED · {diffOverlay.removedEdges.length} REMOVED
+            {providedUniverse ? <>SAMPLE · FILES +{diffOverlay.addedNodes.length} −{diffOverlay.removedNodeIds.length} · EDGES +{diffOverlay.addedEdges.length} −{diffOverlay.removedEdges.length + diffOverlay.removedEdgesUnplaceable}</> : <>COMPARE · {diffOverlay.addedNodes.length} ADDED · {diffOverlay.modifiedNodes.length} MODIFIED ·{' '}
+            {diffOverlay.addedEdges.length} IMPORTS ADDED · {diffOverlay.removedEdges.length} REMOVED</>}
           </span>
         )}
       </div>

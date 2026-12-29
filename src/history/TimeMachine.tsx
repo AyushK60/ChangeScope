@@ -7,6 +7,9 @@ import type { View } from '../state/navigation'
 import { githubHistory, parseRequest, type HistoryCache, type Sequence, type Slot } from './github'
 import { align, referenceLayout } from './layout'
 import { HistoryError, readHistory } from './reader'
+import { adjacent, measure } from './evolution'
+import { Evidence } from './Evidence'
+import { overlayForDiff } from '../graph/compare'
 import './history.css'
 
 const origins = {git:'Local Git',github:'Public GitHub',synthetic:'Synthetic'}
@@ -81,6 +84,11 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
   const [playing,play] = useState(false)
   const [speed,setSpeed] = useState(1)
   const selection = useRef<View>({kind:'overview'})
+  const [open,show] = useState(false)
+  const [epoch,refresh] = useState(0)
+  const trend = useMemo(()=>frames.map(measure),[frames])
+  const diff = useMemo(()=>adjacent(series,at),[series,at])
+  const overlay = useMemo(()=>diff && overlayForDiff(diff),[diff])
   const frame = frames[at]
   const last = frames.length-1
   const graph = frame.status === 'ready' ? frame.graph : null
@@ -121,7 +129,7 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
       <div className="tm-track">
         <div className="tm-read" role="status"><b>{at+1} / {frames.length}</b>
           <span title={name(frame)}>{name(frame).slice(0,12)}</span>
-          <span>{graph ? graph.nodes.length+' files · '+graph.edges.length+' edges' : 'Gap'}</span>
+          <span>{trend[at]?.coverage==='Partial' && 'Partial · '}{graph ? graph.nodes.length+' files · '+graph.edges.length+' edges' : 'Gap'}</span>
         </div>
         <div className="tm-axis">
           {frames.map((f,i)=><i key={i} className={(f.status==='ready'?'':'gap ')+(i===at?'current':'')} />)}
@@ -131,12 +139,21 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
           onChange={e=>move(Number(e.target.value))} />
       </div>
       <div className="tm-actions">
+        <button className="tm-evolve" aria-haspopup="dialog" onClick={()=>{play(false);show(true)}}>Evolution</button>
         <button onClick={replace}>New history</button>
       </div>
     </section>
-    {session ? <App key={at} session={session} isDemo={false} onExit={home}
+    {open && <Evidence series={series} at={at} trend={trend} diff={diff} close={()=>show(false)} visit={(i,id)=>{
+      show(false)
+      if(id) {
+        selection.current={kind:'focus',moduleId:id}
+        refresh(epoch+1)
+      }
+      move(i)
+    }} />}
+    {session ? <App key={at+'-'+epoch} session={session} isDemo={false} onExit={home}
       onCompare={()=>{}} onApplyRules={()=>{}}
-      timeline={{initial:keep?selected:{kind:'overview'},changed:view=>{selection.current=view},universe:session.universe}} />
+      timeline={{overlay,initial:keep?selected:{kind:'overview'},changed:view=>{selection.current=view},universe:session.universe}} />
       : <main className="tm-gap"><section>
         <small>{identity} · {name(frame)}</small>
         <h1>{graph?'No analyzed modules':'Snapshot unavailable'}</h1>

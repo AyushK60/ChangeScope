@@ -84,3 +84,33 @@
   .tm-player { height:auto }
   .tm-player .app-shell { flex:none; height:720px }
 }
+.tm-strip .tm-evolve { color:var(--blueprint); border-color:var(--blueprint) }
+.tm-dialog {
+  background:var(--paper-raised); color:var(--ink); padding:0 26px 18px; border:1px solid;
+  max-height:88dvh; width:min(680px,96vw); box-shadow:var(--shadow-sheet); overflow-wrap:anywhere;
+}
+.tm-dialog::backdrop { background:rgb(29 26 21 / .44) }
+.tm-dialog header { position:sticky; top:0; background:var(--paper-raised); z-index:1;
+  display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 0; border-bottom:1px solid var(--ink) }
+.tm-dialog table { border-collapse:collapse; width:100%; font:13px var(--mono); text-align:right }
+.tm-dialog caption,.tm-dialog h3 { font:600 15px var(--sans); text-align:left; padding:8px 0; margin:0 }
+.tm-dialog th,.tm-dialog td { position:relative; padding:4px; border-top:1px solid var(--rule); min-width:14% }
+.tm-dialog td span { position:absolute; left:0; bottom:0; height:3px; background:var(--blueprint) }
+.tm-dialog tr[aria-current] { background:var(--paper-deep); color:var(--vermilion-deep); font-weight:bold }
+.tm-dialog tr[aria-current] span { background:var(--vermilion) }
+.tm-dialog tr > :first-child { text-align:left }
+.tm-dialog .tm-path { background:none; border:0; color:var(--blueprint); text-decoration:underline; padding:2px; font:inherit; min-height:30px }
+.tm-dialog ul { list-style:none; padding:0; margin:0; font:13px/1.6 var(--mono) }
+.tm-dialog li { border-top:1px solid var(--rule); padding:4px 0 }
+.tm-dialog code { font:12px var(--mono); color:var(--ink-2) }
+.tm-totals { display:flex; justify-content:space-between; gap:6px; font:14px var(--mono); padding:12px 0; border-block:1px solid var(--rule-strong) }
+.tm-totals b { display:block; font-size:19px; color:var(--vermilion-deep) }
+@media(max-width:520px){
+  .tm-dialog { padding:0 12px 10px }
+  .tm-dialog table { font-size:11px }
+  .tm-actions button { font-size:12px; padding:5px }
+  .tm-title small { font-size:9px }
+  .tm-read { font-size:10px }
+  .tm-link { letter-spacing:0; text-align:center }
+  .landing-nav-meta:has(.tm-link) { gap:10px }
+}
