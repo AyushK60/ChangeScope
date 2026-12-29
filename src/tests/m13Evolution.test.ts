@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { summary } from '../history/summary'
 import sample from '../../parallel/wave2/sample.history.json'
 import { readHistory } from '../history/reader'
 import { measure, adjacent } from '../history/evolution'
@@ -33,4 +34,20 @@ it('keeps shared coordinates stable without importing future modules or edges',a
   expect(layouts[0].nodes.some(n=>n.id==='test.ts')).toBe(false)
   expect(layouts.map(l=>l.edges.length)).toEqual([1,3,1])
   expect(series).toEqual(sample)
+})
+
+it('exports a deterministic projection with directed evidence and no free text or gap deltas',async()=>{
+  const series = await fixture()
+  const b = series.frames[1]
+  if(b.status!=='ready') throw Error()
+  b.graph.edges[1].evidence[0].note='private detail'
+  b.graph.coverage.notes.push('private detail')
+  const report = summary(series)
+  expect(summary(series)).toEqual(report)
+  expect(JSON.stringify(report)).not.toContain('private detail')
+  expect(report.frames[1].changes?.edges.added[0]).toMatchObject({
+    source:'core.ts',target:'app.ts',evidence:[{file:'core.ts',line:1}]
+  })
+  expect(report.frames[2]).toMatchObject({status:'missing',changes:null,reason:'unavailable'})
+  expect(report.frames[3].changes).toBeNull()
 })

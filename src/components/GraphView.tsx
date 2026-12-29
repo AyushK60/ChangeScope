@@ -541,8 +541,8 @@ export function GraphView({
     ;(sigma as unknown as { render: () => void }).render()
   }
 
-  // Mount once per explorer session: build the universe and the renderer.
-  useEffect(() => {
+  // Disconnect Sigma before React detaches the canvas on revision changes.
+  useLayoutEffect(() => {
     const container = containerRef.current
     if (!container) return
     // A browser can refuse WebGL entirely (disabled, blocklisted driver,
@@ -1655,7 +1655,7 @@ export function GraphView({
     })
     resizeObserver.observe(container)
 
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__sigma = sigma
+    if (import.meta.env.DEV && !providedUniverse) (window as unknown as Record<string, unknown>).__sigma = sigma
 
     return () => {
       resizeObserver.disconnect()

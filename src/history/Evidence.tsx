@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { downloadSummary } from './summary'
 import type { Sequence } from './github'
 import { limitations, revisionOf, type adjacent, type measure } from './evolution'
 
@@ -21,6 +22,7 @@ function Rows<T>({items,title,row}:{items:T[];title:string;row:(item:T)=>ReactNo
 }
 
 export function Evidence({series,at,trend,diff,close,visit}:Props) {
+  const [message,announce] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(()=>{
     const el = dialog.current!
@@ -53,6 +55,15 @@ export function Evidence({series,at,trend,diff,close,visit}:Props) {
       })}</tbody>
     </table>
     <p>{limitations}</p>
+    <button onClick={()=>{
+      try {
+        downloadSummary(series)
+        announce('JSON download requested.')
+      } catch {
+        announce('Could not export this history.')
+      }
+    }}>Export summary · JSON</button>
+    <p role="status">{message || 'Includes revisions, relative paths and import evidence. Review before sharing.'}</p>
     <h3>{diff?'Changes since '+revisionOf(frames[at-1]).slice(0,12):at===0 && facts?'Baseline sample':'No comparison across a gap'}</h3>
     {diff && <>
       <div className="tm-totals">

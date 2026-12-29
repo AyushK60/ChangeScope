@@ -129,7 +129,7 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
       <div className="tm-track">
         <div className="tm-read" role="status"><b>{at+1} / {frames.length}</b>
           <span title={name(frame)}>{name(frame).slice(0,12)}</span>
-          <span>{trend[at]?.coverage==='Partial' && 'Partial · '}{graph ? graph.nodes.length+' files · '+graph.edges.length+' edges' : 'Gap'}</span>
+          <span>{trend[at]?.coverage==='Partial' && 'Partial · '}{graph ? graph.nodes.length+(graph.nodes.length===1?' file':' files')+' · '+graph.edges.length+(graph.edges.length===1?' edge':' edges') : 'Gap'}</span>
         </div>
         <div className="tm-axis">
           {frames.map((f,i)=><i key={i} className={(f.status==='ready'?'':'gap ')+(i===at?'current':'')} />)}
