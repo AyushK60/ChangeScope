@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite'
+import { type Plugin } from 'vite'
+import { defineConfig as defineTestConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { stripCspForDev } from './src/security/csp'
 
@@ -20,10 +21,12 @@ function devCspRelaxation(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineTestConfig({
   plugins: [react(), devCspRelaxation()],
   // Relative asset URLs so dist/ works from any static host root, including a
   // GitHub Pages project site (https://owner.github.io/repo/). Routing is
   // hash-based, so no server rewrites are needed anywhere.
   base: './',
+  // Avoid CPU contention between the bounded scanner and large graph tests.
+  test: { maxWorkers: 2, minWorkers: 1 },
 })

@@ -199,12 +199,6 @@ function isIdentBoundaryAfter(code: string, at: number): boolean {
   return at >= code.length || !/[A-Za-z0-9_$]/.test(code[at])
 }
 
-/** 1-based line number for a 0-based char offset. */
-function lineAt(code: string, index: number): number {
-  let line = 1
-  for (let i = 0; i < index; i += 1) if (code[i] === '\n') line += 1
-  return line
-}
 
 /**
  * Read a quoted specifier starting no later than `from` (whitespace allowed
@@ -240,6 +234,17 @@ function readSpecifier(original: string, from: number): { specifier: string; end
  */
 export function scanJsTsImports(source: string): RawImportRelation[] {
   const { code } = scrub(source)
+  // Each keyword pass advances monotonically. Rewind only between passes.
+  let cursor = 0
+  let currentLine = 1
+  function lineAt(index: number) {
+    if (index < cursor) {
+      cursor = 0
+      currentLine = 1
+    }
+    while (cursor < index) if (code[cursor++] === '\n') currentLine++
+    return currentLine
+  }
   const out: RawImportRelation[] = []
 
   const push = (h: { specifier: string; line: number; relationType: RelationType; requireSyntax: boolean }) => {
@@ -263,7 +268,7 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
     ) {
       continue
     }
-    const line = lineAt(code, at)
+    const line = lineAt(at)
     let j = at + 6
     let isType = false
     for (let guard = 0; guard < 8; guard += 1) {
@@ -297,7 +302,7 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
 
   for (let at = code.indexOf('export'); at !== -1; at = code.indexOf('export', at + 6)) {
     if (!isIdentBoundaryBefore(code, at) || !isIdentBoundaryAfter(code, at + 6)) continue
-    const line = lineAt(code, at)
+    const line = lineAt(at)
     let j = at + 6
     let isType = false
     for (let guard = 0; guard < 8; guard += 1) {
@@ -320,7 +325,7 @@ export function scanJsTsImports(source: string): RawImportRelation[] {
     let j = at + 7
     while (j < code.length && /\s/.test(code[j])) j += 1
     if (code[j] !== '(') continue // require.resolve etc. — skip deliberately
-    const line = lineAt(code, at)
+    const line = lineAt(at)
     const spec = readSpecifier(source, j + 1)
     if (spec) push({ specifier: spec.specifier, line, relationType: 'import', requireSyntax: true })
   }
