@@ -26,7 +26,7 @@ export function LocalInput({api}:{api:AnalysisApi}) {
       {api.analysis.kind==='loading' && api.analysis.mode==='local' &&
         <button type="button" onClick={api.exit} data-testid="local-stop">Stop</button>}
     </div>
-    <input hidden type="file" ref={folder} data-testid="local-folder" multiple {...{webkitdirectory:''}}
+    <input hidden type="file" aria-label="Choose local source folder" ref={folder} data-testid="local-folder" multiple {...{webkitdirectory:''}}
       onChange={e=>{
         const list=e.target.files
         if (list?.length) api.local({kind:'folder',files:Array.from({length:Math.min(list.length,MAX_ENTRIES+1)},(_,i)=>({
@@ -34,7 +34,7 @@ export function LocalInput({api}:{api:AnalysisApi}) {
         }))},exclude)
         e.target.value=''
       }}/>
-    <input hidden type="file" ref={zip} data-testid="local-zip" accept=".zip" onChange={e=>{
+    <input hidden type="file" aria-label="Choose local ZIP archive" ref={zip} data-testid="local-zip" accept=".zip" onChange={e=>{
       const file=e.target.files?.[0]
       if (file) api.local({kind:'ZIP',file},exclude)
       e.target.value=''

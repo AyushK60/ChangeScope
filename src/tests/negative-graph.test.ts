@@ -101,7 +101,7 @@ describe('degenerate graphs', () => {
 })
 
 describe('adversarial sizes stay iterative and bounded', () => {
-  it('walks a 50,000-node chain for SCC, impact, rehearsal, diff and guardrails', () => {
+  it('walks a 50,000-node chain for SCC, impact and rehearsal', () => {
     const graph = chainGraph(50_000)
     const index = buildGraphIndex(graph)
     timed('validate 50k chain', () => expect(validateRepositoryGraph(graph)).toEqual([]))
@@ -122,6 +122,10 @@ describe('adversarial sizes stay iterative and bounded', () => {
       const result = simplePathsTo(index, 'm0.ts', 'm49999.ts', { maxPaths: 3, maxDepth: 6 })
       expect(result.paths).toEqual([])
     })
+  })
+
+  it('diffs and checks guardrails on a 50,000-node chain', () => {
+    const graph = chainGraph(50_000)
     const mutated = chainGraph(50_000)
     mutated.edges[0] = makeEdge('m0.ts', 'm2.ts')
     timed('diff 50k chain', () => {

@@ -2,11 +2,10 @@
 
 **Understand the architecture before you change the code.**
 
-ChangeScope surveys a public GitHub repository into a directed map of areas,
-files and imports — then shows, with evidence, which parts may need checking
-when one of them changes. It runs entirely in your browser: nothing to
-install, nothing leaves your machine, and repository source is parsed, never
-executed.
+ChangeScope maps imports in a local folder, ZIP archive or public GitHub
+repository. Pick a file to see which modules depend on it and follow the
+evidence for each connection. Local analysis stays in the browser. GitHub
+imports contact the GitHub API. ChangeScope never runs the code it analyzes.
 
 ## What it is — and what it is not
 
@@ -77,6 +76,17 @@ requires the Entries API. Use the picker if unavailable. Use folders for
 unsupported ZIP variants. See [intake rules](docs/SECURITY.md).
 
 ## What you can do
+
+- **Navigate the map** — expand the graph, use Inset on wider screens to
+  follow the viewport and press Escape to restore the page.
+- **Inspect structure** — open Details → Structural insights to see direct
+  importers, dependencies, cross-directory links and evidence for import
+  cycles. Select a file to explore it. Zero known importers can also mean an
+  entry point or a gap in static analysis.
+- **Understand coverage** — the Python scanner reads logical statements and
+  import syntax without executing Python or constructing a full syntax tree.
+  See [integration results](docs/M12_5_ACCEPTANCE_REPORT.md) for measured
+  limits and tests on ChangeScope's own source.
 
 - **Import a repository** — paste a public GitHub URL (or `owner/repo`) on
   the landing page. ChangeScope fetches the tree and source blobs through the

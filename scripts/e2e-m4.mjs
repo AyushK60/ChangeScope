@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { summarizeFlows } from './flow-summary.mjs'
 /**
  * M4 repeatable browser E2E — real DOM interaction over CDP, Node built-ins
  * only (no Playwright, no new npm dependencies), headless Edge or Chrome on
@@ -12,7 +13,7 @@
  *     node details, edge evidence, search, group drill, zero console errors,
  *     no horizontal overflow at 1440 and 390 wide;
  *   - negative flows (quota-free except one 404): invalid text, non-GitHub
- *     URL, nonexistent repo (1 real call), simulated rate limit, simulated
+ *     URL, nonexistent repo (simulated with --skip-real), simulated rate limit, simulated
  *     network failure, simulated truncated tree (CDP Fetch interception);
  *   - demo flow: synthetic labelled in chip + watermark + coverage panel,
  *     then a real session replaces it completely.
@@ -271,6 +272,7 @@ async function fulfillJson(params, status, headers, bodyObject) {
 }
 
 async function stopInterception() {
+  if (SKIP_REAL) return
   try { await cdp.send('Fetch.disable') } catch { /* already disabled */ }
 }
 
@@ -339,12 +341,15 @@ try {
   await cdp.send('Log.enable')
 
   // Paused-request plumbing for the simulated-failure flows.
+  // Intercept throughout offline runs, including gaps between fixtures.
   let respondToPaused = null
   cdp.on(async (message) => {
     if (message.method !== 'Fetch.requestPaused') return
     if (respondToPaused) await respondToPaused(message.params)
+    else if (SKIP_REAL) await cdp.send('Fetch.failRequest', { requestId: message.params.requestId, errorReason: 'BlockedByClient' })
     else await cdp.send('Fetch.continueRequest', { requestId: message.params.requestId }).catch(() => undefined)
   })
+  if (SKIP_REAL) await startInterception()
 
   const freshLanding = async (clearStorage = false) => {
     await goto('#/')
@@ -371,6 +376,7 @@ try {
   // ------------------------------------------------ real cold ingest flows
   for (const repo of SELECTED) {
     if (SKIP_REAL) {
+      results.push({name: 'real cold ingest — '+repo.url, status: 'SKIP', checks: []})
       console.log(`SKIP   real cold ingest — ${repo.url} (--skip-real)`)
       continue
     }
@@ -500,11 +506,13 @@ try {
     check('zero console errors', consoleErrors.length === 0, consoleErrors.join(' | '))
   })
 
-  await flow('negative — nonexistent owner/repo (1 real API call)', async (snap) => {
+  await flow(SKIP_REAL ? 'negative — simulated repository 404' : 'negative — nonexistent owner/repo (1 real API call)', async () => {
     await freshLanding()
+    if (SKIP_REAL) respondToPaused = params => fulfillJson(params, 404, [], { message: 'Not Found' })
     await type('[data-testid=landing-url-input]', 'octo/definitely-not-a-real-repo-e2e')
     await click('[data-testid=landing-url-submit]')
     await errorCardShows('Repository not found')
+    respondToPaused = null
     await assertNoSession()
     check('zero console errors', consoleErrors.length === 0, consoleErrors.join(' | '))
   })
@@ -581,29 +589,13 @@ try {
 
   // ------------------------------------------------------------ demo flow
   if (SKIP_DEMO) {
+    results.push({name: 'demo flow', status: 'SKIP', checks: []})
     console.log('SKIP   demo flow (--skip-demo)')
   } else
   await flow('demo flow — synthetic labels everywhere, then real session replaces it', async (snap) => {
     await freshLanding()
-    await click('[data-testid=explore-demo]')
-    await waitFor(`!!document.querySelector('[data-testid=loaded-chip]')`)
-    const chip = await textOf('[data-testid=loaded-chip]')
-    check('demo chip says SYNTHETIC DEMO', chip.includes('SYNTHETIC DEMO'), chip)
-    const watermark = await textOf('[data-testid=synthetic-watermark]')
-    check('demo watermark says SYNTHETIC FIXTURE', watermark.includes('SYNTHETIC FIXTURE'), watermark)
-    await click('[data-testid=details-toggle]')
-    await click('[data-testid=coverage-toggle]')
-    await waitFor(`!!document.querySelector('[data-testid=coverage-panel]')`)
-    const coverageNote = await textOf('[data-testid=coverage-synthetic-label]')
-    check('demo coverage panel is labelled synthetic', coverageNote.includes('SYNTHETIC DEMO'), coverageNote.slice(0, 120))
-    await snap('demo-synthetic-labelled')
-    check('zero console errors in demo', consoleErrors.length === 0, consoleErrors.join(' | '))
-
-    // A real session replaces the demo completely: reopen the cached clsx
-    // analysis from the landing recents (quota-free; the fresh cold analysis
-    // of the same repository already happened above in this profile).
-    await click('[data-testid=back-to-landing]')
-    await waitFor(`!!document.querySelector('[data-testid=landing]')`)
+    // Recents are read when the session starts. Seed before opening the demo
+    // so the cached replacement is exercised in the same running session.
     let hasRecent = await evaluate(`!!document.querySelector('[data-testid="landing-recent-lukeed/clsx"]')`)
     if (!hasRecent) {
       // M5-era quota-safe fallback: no cached snapshot in this fresh profile
@@ -627,14 +619,35 @@ try {
           localStorage.setItem('changescope:index:v1', JSON.stringify(next))
         })()`)
         flowData.demoReplacement = 'seeded snapshot from docs/screenshots/m5/seed-clsx.json (captured from a real cold ingest; zero API calls)'
+        await freshLanding()
         hasRecent = await evaluate(`!!document.querySelector('[data-testid="landing-recent-lukeed/clsx"]')`)
       } catch (seedError) {
         flowData.demoReplacement = 'seed unavailable: ' + String(seedError.message ?? seedError)
       }
     }
+    await click('[data-testid=explore-demo]')
+    await waitFor(`!!document.querySelector('[data-testid=loaded-chip]')`)
+    const chip = await textOf('[data-testid=loaded-chip]')
+    check('demo chip says SYNTHETIC DEMO', chip.includes('SYNTHETIC DEMO'), chip)
+    const watermark = await textOf('[data-testid=synthetic-watermark]')
+    check('demo watermark says SYNTHETIC FIXTURE', watermark.includes('SYNTHETIC FIXTURE'), watermark)
+    await click('[data-testid=details-toggle]')
+    await click('[data-testid=coverage-toggle]')
+    await waitFor(`!!document.querySelector('[data-testid=coverage-panel]')`)
+    const coverageNote = await textOf('[data-testid=coverage-synthetic-label]')
+    check('demo coverage panel is labelled synthetic', coverageNote.includes('SYNTHETIC DEMO'), coverageNote.slice(0, 120))
+    await snap('demo-synthetic-labelled')
+    check('zero console errors in demo', consoleErrors.length === 0, consoleErrors.join(' | '))
+
+    // A real session replaces the demo completely: reopen the cached clsx
+    // analysis from the landing recents (quota-free; the fresh cold analysis
+    // of the same repository already happened above in this profile).
+    await click('[data-testid=back-to-landing]')
+    await waitFor(`!!document.querySelector('[data-testid=landing]')`)
     if (hasRecent) {
       await click('[data-testid="landing-recent-lukeed/clsx"]')
     } else {
+      if (SKIP_REAL) throw Error('Missing offline recent: '+flowData.demoReplacement)
       // No cached snapshot in this profile: replace the demo with a fresh
       // real analysis of the same repository (spends GitHub quota honestly).
       await type('[data-testid=landing-url-input]', 'lukeed/clsx')
@@ -654,17 +667,17 @@ try {
 
   // ------------------------------------------------------------- finalize
   const failed = results.filter((entry) => entry.status === 'FAIL')
-  const partial = results.filter((entry) => entry.status === 'PARTIAL')
   const report = {
     generatedAt: new Date().toISOString(),
     devServer: DEV_URL,
     browser: BROWSER,
     repos: SELECTED,
+    offline: SKIP_REAL,
     flows: results,
-    summary: { pass: results.length - failed.length - partial.length, fail: failed.length, partial: partial.length },
+    summary: summarizeFlows(results),
   }
   writeFileSync(join(SHOTS, 'e2e-results.json'), JSON.stringify(report, null, 2))
-  console.log(`\nresults: ${report.summary.pass} pass, ${report.summary.fail} fail, ${report.summary.partial} partial → ${join(SHOTS, 'e2e-results.json')}`)
+  console.log(`\nresults: ${report.summary.pass} pass, ${report.summary.fail} fail, ${report.summary.partial} partial, ${report.summary.skip} skipped → ${join(SHOTS, 'e2e-results.json')}`)
   if (failed.length > 0) exitCode = 1
 } catch (fatal) {
   console.error('FATAL:', fatal)

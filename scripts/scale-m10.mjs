@@ -8,9 +8,10 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 
 const baseline=process.argv.includes('--m9')
-const out='docs/screenshots/m10'
+const integration=process.argv.includes('--integration')
+const out=integration?'docs/screenshots/m12.5':'docs/screenshots/m10'
 mkdirSync(out,{recursive:true})
-const base=resolve('test-results/track-a-scale')
+const base=resolve(integration?'test-results/integration-scale':'test-results/track-a-scale')
 const ssr=await createServer({configFile:false,server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true}})
 const {buildLocal}=await ssr.ssrLoadModule('/src/ingest/local/build.ts')
 const {LOCAL_FILES}=await ssr.ssrLoadModule('/src/ingest/local/read.ts')
@@ -53,7 +54,10 @@ function fixture(n){
    // next tenth forms a cycle, remaining files are disconnected.
    const to=i<n/2 ? i-1 : i<3*n/4 ? 0 : i<.85*n ? (i+1===.85*n ? .75*n : i+1) : -1
    const path=name(i)
-   const text=(to>=0?"import '../"+name(to).slice(0,-3)+"'\n":'')+'export const n='+i+'\n'
+   const body=integration?Array.from({length:16},(_,j)=>
+     'export function value'+j+'(items: number[]) { return items.filter(x => x > '+(i+j)+').reduce((a,b) => a+b, 0) }\n'
+   ).join(''):''
+   const text=(to>=0?"import '../"+name(to).slice(0,-3)+"'\n":'')+'export const n='+i+'\n'+body
    const absolute=resolve(root,path)
    mkdirSync(dirname(absolute),{recursive:true})
    if(!existsSync(absolute)||readFileSync(absolute,'utf8')!==text)writeFileSync(absolute,text)
@@ -71,7 +75,7 @@ function fixture(n){
 try{
  await page.goto('http://127.0.0.1:5173/')
  assert(await page.locator('meta[http-equiv="Content-Security-Policy"]').count())
- for(const n of [100,500,1000,3000,5000,10000]){
+ for(const n of (integration?[1000,3000]:[100,500,1000,3000,5000,10000])){
   const {root,archive,bytes,zipBytes,selection}=fixture(n)
   const t=now()
   const {graph}=buildLocal(selection)
@@ -108,6 +112,19 @@ try{
     assert((await id('graph-pane').getAttribute('aria-label')).includes(graph.nodes.length+' modules and '+graph.edges.length+' imports'))
     const displayed=await id('coverage-rows').locator('dd').first().textContent()
     assert.equal(Number(displayed.replaceAll(',','')),graph.nodes.length)
+    if(integration){
+      for(const phase of ['first','cached']){
+        const stamp=now()
+        await click('insights-toggle')
+        await id('insights-in').waitFor()
+        await frame()
+        row[kind+phase]=now()-stamp
+        const data=await id('insights').innerText()
+        if(!row.insights)row.insights=data
+        assert.equal(data,row.insights)
+        await click('insights-toggle')
+      }
+    }
     if(n>LOCAL_FILES)await id('coverage-truncation').waitFor()
     await click('details-toggle')
     if(!results.fitHit)results.fitHit=await id('zoom-fit').evaluate(button=>{

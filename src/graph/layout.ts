@@ -371,7 +371,12 @@ export function focusLayout(neighborhood: Neighborhood, scale = 1): PositionMap 
       ids.forEach((id, i) => {
         const t = ids.length === 1 ? 0.5 : i / (ids.length - 1)
         const angle = arc.from + (arc.to - arc.from) * t
-        positions.set(id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) })
+        // Interleave busy arcs. Every spoke retains a distinct angle and
+        // the hop bands stay disjoint even at maximum spread.
+        const lanes = ids.length <= 16 ? 1 : Math.min(16, Math.ceil(Math.sqrt(ids.length / 3)))
+        const offset = lanes === 1 ? 0 : (i % lanes) / (lanes - 1) - 0.5
+        const r = radius + scale * offset * 0.48
+        positions.set(id, { x: r * Math.cos(angle), y: r * Math.sin(angle) })
       })
     }
   }

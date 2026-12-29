@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { summarizeFlows } from './flow-summary.mjs'
 /**
  * M5 browser E2E — real DOM interaction over CDP, Node built-ins only
  * (no Playwright, no new npm dependencies), headless Edge or Chrome driving
@@ -273,6 +274,7 @@ async function startInterception() {
 }
 
 async function stopInterception() {
+  if (SKIP_REAL) return
   simulating = false
   try { await cdp.send('Fetch.disable') } catch { /* already disabled */ }
 }
@@ -1137,28 +1139,18 @@ flows['m4-regression'] = async () => {
   } catch { m4 = null }
   const summary = m4?.summary ?? null
   const failedFlows = (m4?.flows ?? []).filter((entry) => entry.status === 'FAIL')
-  const quotaBlocked =
-    failedFlows.length > 0 &&
-    failedFlows.every((entry) =>
-      entry.name.startsWith('demo flow') &&
-      /Every source download failed|rate limit/i.test(entry.error ?? '') &&
-      (entry.checks ?? []).every((c) => c.ok),
-    )
   flowData.m4 = {
     exitCode: run.status,
     durationMs: Date.now() - started,
     summary,
     failedFlowNames: failedFlows.map((entry) => entry.name),
-    quotaBlocked,
     outputTail: output.split('\n').slice(-8).join('\n'),
-    note: 'The demo-replacement fallback needs a live clsx ingest (the profile is fresh under --skip-real). GitHub quota exhausted earlier this hour (the M4 evidence run + the M5 seed capture) blocks it; the M5 flow "reset-on-switch" proves the same demo→real-replacement sequence, including the no-SYNTHETIC-wording assertion, against the seeded snapshot.',
+    offline: m4?.offline,
   }
-  if (run.status === 0 && summary !== null && summary.fail === 0) {
-    check('M4 E2E all flows passing', true, JSON.stringify(summary))
-  } else if (quotaBlocked) {
-    flowData.partial = `M4 E2E: ${summary.pass}/${(m4?.flows ?? []).length} flows PASS; the only failing flow is the demo-replacement fallback, blocked by GitHub quota exhaustion (all its pre-fallback checks passed). Not a code regression — re-run when quota is available.`
+  if (run.status === 0 && m4?.offline && summary !== null && summary.fail === 0 && summary.partial === 0 && summary.pass > 0) {
+    check('M4 offline checks passed', true, JSON.stringify(summary))
   } else {
-    check('M4 E2E all flows passing', false, JSON.stringify({ exitCode: run.status, summary, failed: failedFlows.map((f) => `${f.name}: ${f.error}`) }))
+    check('M4 offline checks passed', false, JSON.stringify({ exitCode: run.status, summary, failed: failedFlows.map((f) => `${f.name}: ${f.error}`) }))
   }
 }
 
@@ -1197,15 +1189,18 @@ try {
 
   // Paused-request plumbing: while interception is on, every api.github.com
   // request goes to the active handler (the simulated fixture responder);
-  // anything paused with no handler continues through to the network.
+  // Intercept throughout offline runs, including gaps between fixtures.
   let respondToPaused = null
   cdp.on(async (message) => {
     if (message.method !== 'Fetch.requestPaused') return
     if (respondToPaused) await respondToPaused(message.params).catch(() => undefined)
+    else if (SKIP_REAL) await cdp.send('Fetch.failRequest', { requestId: message.params.requestId, errorReason: 'BlockedByClient' })
     else await cdp.send('Fetch.continueRequest', { requestId: message.params.requestId }).catch(() => undefined)
   })
+  if (SKIP_REAL) await startInterception()
   setPausedHandler = (handler) => { respondToPaused = handler }
 
+  if (CAPTURE_SEED && SKIP_REAL) throw Error('Cannot capture a live seed offline')
   if (CAPTURE_SEED) {
     // One-off: capture a real cold ingest into a committed seed file, then stop.
     const target = process.argv.find((arg) => arg.startsWith('--seed-repo='))?.slice(12) ?? 'lukeed/clsx'
@@ -1246,7 +1241,6 @@ try {
       await flow(name, fn)
     }
     const failed = results.filter((entry) => entry.status === 'FAIL')
-    const partial = results.filter((entry) => entry.status === 'PARTIAL')
     const report = {
       generatedAt: new Date().toISOString(),
       devServer: DEV_URL,
@@ -1255,10 +1249,10 @@ try {
       realApiCallsUsed: realApiCalls,
       simulatedLabel: 'The simulated large graph flow uses SIMULATED GitHub responses (not a real repo); real-repo flows label their data source (cold ingest / cached snapshot / seeded snapshot) in flow data.',
       flows: results,
-      summary: { pass: results.length - failed.length - partial.length, fail: failed.length, partial: partial.length },
+      summary: summarizeFlows(results),
     }
     writeFileSync(join(SHOTS, 'e2e-results.json'), JSON.stringify(report, null, 2))
-    console.log(`\\nresults: ${report.summary.pass} pass, ${report.summary.fail} fail, ${report.summary.partial} partial · real API calls used: ${realApiCalls}/${REAL_CALL_BUDGET} → ${join(SHOTS, 'e2e-results.json')}`)
+    console.log(`\\nresults: ${report.summary.pass} pass, ${report.summary.fail} fail, ${report.summary.partial} partial, ${report.summary.skip} skipped · real API calls used: ${realApiCalls}/${REAL_CALL_BUDGET} → ${join(SHOTS, 'e2e-results.json')}`)
     if (failed.length > 0) exitCode = 1
   }
 } catch (fatal) {
