@@ -55,7 +55,7 @@ const TRUST = [
   {
     index: 'III',
     title: 'Kept on the desk',
-    body: 'Parsed graphs are cached locally, so reopening a survey costs no requests and works offline.',
+    body: 'GitHub snapshots can be cached in this browser. Folder and ZIP surveys stay in memory only.',
   },
 ]
 
@@ -64,7 +64,7 @@ const TICKER = [
   'NO REPOSITORY CODE EXECUTED',
   'A → B MEANS A IMPORTS B',
   '60 REQUESTS/HOUR · 5,000 WITH YOUR TOKEN',
-  'GRAPHS CACHED LOCALLY',
+  'GITHUB SNAPSHOTS CACHED LOCALLY',
   'SYNTHETIC DEMO LABELLED AS SUCH',
   'SIZE = CONNECTION COUNT, NOT QUALITY',
 ]

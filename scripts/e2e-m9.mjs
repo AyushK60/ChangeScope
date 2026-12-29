@@ -6,7 +6,8 @@ import { resolve, dirname } from 'node:path'
 import assert from 'node:assert/strict'
 
 const server = await preview({preview:{host:'127.0.0.1', port:5173, strictPort:true}})
-const dir = mkdtempSync(resolve('tmp/a-'))
+mkdirSync('test-results',{recursive:true})
+const dir = mkdtempSync(resolve('test-results/a-'))
 const browser = await chromium.launch({channel:'msedge',downloadsPath:dir,args:['--enable-unsafe-swiftshader']})
 const page = await browser.newPage({viewport:{width:1440,height:950},reducedMotion:'reduce'})
 const errors=[], requests=[]
