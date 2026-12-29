@@ -67,7 +67,7 @@ export interface RehearsalCandidate {
   inCycle: boolean
   /** Shortest paths back to a changed module, bounded by the path budget. */
   paths: RehearsalPath[]
-  /** Exact number of shortest paths that exist in the graph (before any budget). */
+  /** Number of shortest paths before display limits, saturating at COUNT_CAP. */
   totalShortestPaths: number
   /** True when the budget cut the shortest-path list (omittedShortestPaths > 0). */
   pathsTruncated: boolean

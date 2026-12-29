@@ -128,6 +128,10 @@ The terminal view reproduces actual CLI output for the same folder, with the com
 
 Use search and the toolbar to focus and rehearse a file. Scroll the action row if needed. The captures use a 430 × 932 browser viewport. The graph is the built-in demo. Rehearsal and history use Parcel.
 
-| Landing | Graph | Rehearsal | History |
-| --- | --- | --- | --- |
-| ![Mobile intake](images/mobile-landing.webp) | ![Mobile demo graph](images/mobile-graph.webp) | ![Mobile rehearsal counts](images/mobile-rehearsal.webp) | ![Mobile timeline](images/mobile-history.webp) |
+| Landing | Graph |
+| --- | --- |
+| [![Mobile intake](images/mobile-landing.webp)](images/mobile-landing.webp) | [![Mobile demo graph](images/mobile-graph.webp)](images/mobile-graph.webp) |
+
+| Rehearsal | History |
+| --- | --- |
+| [![Mobile rehearsal counts](images/mobile-rehearsal.webp)](images/mobile-rehearsal.webp) | [![Mobile timeline](images/mobile-history.webp)](images/mobile-history.webp) |
