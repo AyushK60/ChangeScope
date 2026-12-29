@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest'
+import { buildRepositoryGraphFromFiles } from '../ingest/buildGraph'
 import sample from '../../parallel/wave2/sample.history.json'
 import { readHistory } from '../history/reader'
 import { githubHistory, parseRequest } from '../history/github'
@@ -30,7 +31,7 @@ it('fails closed on provenance, paths, evidence, graph, coverage and limit viola
   for (const patch of [{repository:{...g.repository,revision:'other'}}, {source:'secret'}, {nodes:[null]},
     {nodes:[{...g.nodes[0],path:'../app.ts'}]}, {groups:[{...g.groups[0],parentId:'(root)'}]},
     {edges:[edge,edge]}, {edges:[{...edge,target:'unknown'}]}, {edges:[{...edge,evidence:[]}]},
-    ...[{line:0},{file:edge.target},{origin:'<img>'},{column:1.5}].map(change=>({edges:[{...edge,evidence:[{...edge.evidence[0],...change}]}]})),
+    ...[{line:0},{file:edge.target},{origin:'<img>'},{origin:'C:\\Users\\person\\repo'},{origin:'/tmp/local'},{column:1.5}].map(change=>({edges:[{...edge,evidence:[{...edge.evidence[0],...change}]}]})),
     {unresolved:[{}]}, {coverage:{...g.coverage,stats:{...g.coverage.stats,externalImports:-1}}}])
     await expect(read({...sample,frames:[{...f,graph:{...g,...patch}}]})).rejects.toThrow()
 })
@@ -64,4 +65,42 @@ it('rejects bad requests, stops for rate limits and discards cancellation',async
   expect(fetcher).toHaveBeenCalledTimes(1)
   abort.abort()
   await expect(run()).rejects.toThrow()
+})
+
+it('reads mixed-language graph builder output and rejects reserved map IDs',async()=>{
+  const revision = 'd'.repeat(40), identity = 'A project'
+  const {graph} = buildRepositoryGraphFromFiles({
+    source:'local', revision, identity, languages:[], analyzedAt:'2026-01-01T00:00:00Z',
+  }, new Map([
+    ['src/a.ts',"import '../lib/b'; import './missing'"],
+    ['lib/b.ts','export {}'],
+    ['tools/test.py','import sys'],
+  ]), {packageJsonText:null,tsconfigText:null})
+  const bundle = {format:sample.format,identity,origin:'git',frames:[{revision,committedAt:null,status:'ready',graph}]}
+  expect(await read(bundle)).toEqual(bundle)
+  expect(graph.unresolved).toHaveLength(1)
+  for(const id of ['agg:src->lib','/tmp/local','C:/local']) {
+    graph.edges[0].id=id
+    await expect(read(bundle)).rejects.toThrow(/edge ID/)
+  }
+})
+
+it('retries incomplete blob downloads instead of replaying a transient partial result',async()=>{
+  const sha='d'.repeat(40)
+  const cache=new Map()
+  let fail = true
+  const fetcher=async (url:string)=>{
+    if(url.includes('commits')) return Response.json({sha})
+    if(url.includes('trees')) return Response.json({truncated:false,tree:['a','b'].map(c=>({
+      type:'blob',mode:'100644',path:c+'.ts',size:10,sha:c.repeat(40),
+    }))})
+    if(fail && url.endsWith('b')) return Response.json({}, {status:502})
+    return Response.json({content:btoa('export {}'),encoding:'base64'})
+  }
+  const run=()=>githubHistory(parseRequest('x/y',sha),cache,new AbortController().signal,vi.fn(),fetcher)
+  expect((await run()).frames[0]).toMatchObject({status:'ready',graph:{coverage:{supportedFiles:1}}})
+  expect(cache.size).toBe(0)
+  fail=false
+  expect((await run()).frames[0]).toMatchObject({status:'ready',graph:{coverage:{supportedFiles:2}}})
+  expect(cache.size).toBe(1)
 })

@@ -75,6 +75,12 @@ try {
     await shot('overview')
     assert.match(await text(p.locator('.tm-read')), /2 files · 1 edges?/)
     if(width===390) assert.equal(await test('graph-pane').evaluate(el=>getComputedStyle(el).animationName),'none')
+    const [x,y] = width===390 ? [195,554] : [583,490]
+    await p.mouse.move(x,y)
+    await test('graph-tooltip').waitFor()
+    await p.mouse.click(x,y)
+    await p.locator('.crumb-current',{hasText:'repository root'}).waitFor()
+    await test('back-button').click()
     await test('search-input').fill('app.ts')
     await test('search-results').locator('li').first().click()
     await test('hop-2').click()
@@ -82,6 +88,7 @@ try {
     await next()
     assert.equal(await text(crumb),'app')
     assert.match(await text(test('compare-readout')),/FILES \+1 −0 · EDGES \+2 −0/)
+    assert(await p.locator('.nav-actions').evaluate(el=>el.getBoundingClientRect().right<=innerWidth))
     await shot('focus')
     await click('Evolution')
     assert.match(await text(dialog),/Cycles \+1 −0/)
@@ -96,7 +103,10 @@ try {
     assert.equal(summary.frames[3].changes,null)
     await dialog.getByRole('button',{name:'test.ts'}).first().click()
     assert.equal(await text(crumb),'test')
+    await test('rehearse-nav').click()
+    await test('rehearsal-card').waitFor()
     await prev()
+    assert.equal(await test('rehearsal-card').count(),0)
     assert.equal(await text(crumb),'demo/parcel')
     await slider.press('ArrowRight')
     assert.equal(await slider.inputValue(),'1')
@@ -113,14 +123,17 @@ try {
     await slider.press('Home')
     await p.getByLabel('Playback speed').selectOption('2')
     await click('Play')
-    await p.waitForFunction(()=>document.querySelector('input[type=range]').value==='1')
+    await p.locator('.tm-read b',{hasText:'2 / 4'}).waitFor()
     await click('Pause')
     await p.waitForTimeout(1300)
     assert.equal(await slider.inputValue(),'1')
     await click('Play')
-    await p.waitForFunction(()=>document.querySelector('input[type=range]').value==='3')
+    await p.locator('.tm-read b',{hasText:'4 / 4'}).waitFor()
     await btn('Play').waitFor()
     run.afterHeap=await mem()
+    const bounds = await slider.boundingBox()
+    await p.mouse.click(bounds.x + bounds.width*.34,bounds.y+10)
+    assert.equal(await slider.inputValue(),'1')
     await click('New history')
     const git = structuredClone(sample)
     git.frames=git.frames.slice(0,1)
@@ -132,6 +145,52 @@ try {
     assert(await slider.isDisabled() && await btn('Play').isDisabled())
     assert.match(await text(p.locator('.tm-title')),/Local Git/)
     await click('New history')
+    const empty = structuredClone(sample.frames[0])
+    Object.assign(empty.graph,{nodes:[],groups:[],edges:[],coverage:{supportedFiles:0,skippedFiles:0,notes:[]}})
+    empty.graph.repository.languages=[]
+    await upload(JSON.stringify({...sample,frames:[empty]}))
+    await p.getByText('No analyzed modules').waitFor()
+    await click('New history')
+    await upload(JSON.stringify({...sample,frames:[sample.frames[1],sample.frames[0]]}))
+    await next()
+    await click('Evolution')
+    assert.match(await text(dialog),/Cycles \+0 −1/)
+    await dialog.getByRole('button',{name:'test.ts'}).first().click()
+    assert.equal(await slider.inputValue(),'0')
+    assert.equal(await text(crumb),'test')
+    await click('New history')
+    if(width===1440) {
+      const frames = Array.from({length:20},(_,i)=>{
+        const revision='generated-'+i
+        const graph=structuredClone(sample.frames[0].graph)
+        graph.repository.revision=revision
+        graph.nodes=Array.from({length:100+i},(_,j)=>({
+          ...graph.nodes[0],id:'module'+j+'.ts',path:'module'+j+'.ts'
+        }))
+        graph.groups[0].nodeIds=graph.nodes.map(n=>n.id)
+        graph.edges=graph.nodes.slice(1).map(({id},j)=>({
+          id:'edge'+j,source:id,target:graph.nodes[j].id,relationType:'import',
+          evidence:[{file:id,origin:'synthetic-fixture',line:1}]
+        }))
+        graph.coverage={supportedFiles:graph.nodes.length,skippedFiles:0,notes:[]}
+        return {status:'ready',revision,committedAt:null,graph}
+      })
+      const payload=JSON.stringify({...sample,frames})
+      const then=Date.now()
+      await upload(payload)
+      await test('graph-cartography').waitFor()
+      run.generated={bytes:payload.length,toCanvasMs:Date.now()-then}
+      const tick=Date.now()
+      for(let i=1;i<20;i++) {
+        await slider.press('ArrowRight')
+        await p.locator('.tm-read b',{hasText:new RegExp('^'+(i+1)+' / 20$')}).waitFor()
+        await test('graph-cartography').waitFor()
+      }
+      run.generated.stepsMs=Date.now()-tick
+      run.generated.heap=await mem()
+      assert.match(await text(p.locator('.tm-read')),/119 files · 118 edges/)
+      await click('New history')
+    }
     assert.equal(await p.evaluate(()=>JSON.stringify(localStorage)),storage)
     assert.equal(run.requests,0)
     local=false

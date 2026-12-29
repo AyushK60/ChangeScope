@@ -47,6 +47,7 @@ function evidence(raw: unknown, file: string) {
     record(item, 'file origin line column note')
     check(item.file === file, 'evidence source')
     label(item.origin, 128)
+    check(/^[a-z0-9@][a-z0-9_@.+:-]*$/i.test(item.origin), 'parser origin')
     if ('note' in item) label(item.note, 4096, true)
     if ('line' in item) count(item.line, 1)
     if ('column' in item) count(item.column, 1)
@@ -125,6 +126,7 @@ export function validateSnapshot(raw: unknown, source: string, identity: string,
   for (const edge of list(raw.edges, 30000)) {
     record(edge, 'id source target relationType evidence')
     label(edge.id, 2200)
+    check(!/^(?:agg:|\/)|\\|:\/|(?:^|\/)\.\.(?:\/|$)/i.test(edge.id), 'edge ID')
     relative(edge.source)
     relative(edge.target)
     label(edge.relationType)
@@ -155,10 +157,11 @@ function validate(raw: unknown): asserts raw is HistoryBundle {
   const { identity, origin } = raw
   relative(identity)
   check(raw.format === HISTORY_FORMAT && (origin === 'git' || origin === 'github' || origin === 'synthetic'), 'format or origin')
-  if (origin === 'github') check(/^[\w-]+\/[\w.-]+$/.test(identity), 'GitHub identity')
+  if (origin === 'github') check(/^[a-z0-9-]{1,39}\/[\w.-]{1,100}$/i.test(identity), 'GitHub identity')
   const seen = new Set<string>()
   for (const f of list(raw.frames, MAX_HISTORY_FRAMES)) {
-    record(f, 'revision committedAt status ' + (typeof f === 'object' && f && 'graph' in f ? 'graph' : 'reason'))
+    record(f, 'revision committedAt status graph reason')
+    check(f.status === 'ready' ? !('reason' in f) : !('graph' in f), 'frame shape')
     label(f.revision, 128)
     check(origin === 'synthetic' ? /^[\w.-]+$/.test(f.revision) && !sha.test(f.revision) : sha.test(f.revision), 'revision')
     check(!seen.has(f.revision) && (f.committedAt === null || utc(f.committedAt)), 'sequence or date')

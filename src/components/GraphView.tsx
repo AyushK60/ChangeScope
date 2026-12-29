@@ -926,7 +926,8 @@ export function GraphView({
       const diff = diffRef.current
       const presentation = presentationRef.current
       if (!diff || !presentation) return
-      const visible = (id: string) => presentation.nodes.get(id)?.visible === true
+      const visible = (id: string) => presentation.nodes.get(id)?.visible === true &&
+        (!providedUniverse || !presentation.nodes.get(id)?.dimmed)
 
       // Removed imports: a ghost rule with an arrowhead pointing at the module
       // the before revision imported. Drawn under the after graph's own marks.

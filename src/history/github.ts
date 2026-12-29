@@ -16,9 +16,9 @@ type Ready = Extract<HistoryFrame, {status:'ready'}>
 export type HistoryCache = Map<string, Ready>
 
 export function parseRequest(repo: string, input: string) {
-  const refs = input.trim().split(/[\s,]+/)
+  const refs = input.trim().split(/[\s,]+/).map(ref => /^[a-f0-9]{40}$/i.test(ref) ? ref.toLowerCase() : ref)
   if (!/^(?:https:\/\/github\.com\/)?[\w-]+\/[\w.-]+$/.test(repo) || repo.endsWith('/.') || repo.endsWith('/..') ||
-    refs.length > 6 || new Set(refs).size !== refs.length || /github_pat_|gh[pousr]_/i.test(input))
+    refs.length > 6 || new Set(refs).size !== refs.length || /github_pat_|gh[pousr]_/i.test(input+repo))
     throw new HistoryError('Use a public owner/repository and 1–6 distinct refs.')
   try {
     const [{owner,repo: name}] = refs.map(ref => parseRevisionPairInput({repo, before:ref, after:ref}))
@@ -73,6 +73,7 @@ export async function githubHistory(request: ReturnType<typeof parseRequest>, ca
       pins.add(revision)
       const cached = cache.get(key(revision))
       let ready = cached
+      let retryable = false
       if (!ready) {
         // Reuse the validated pin for both identical sides of the M6 reader.
         const sha = revision
@@ -80,14 +81,15 @@ export async function githubHistory(request: ReturnType<typeof parseRequest>, ca
           ? Promise.resolve(Response.json({sha})) : network(url, init)
         const result = await ingestRevisionPair({repo:identity, before:sha, after:sha}, {signal,fetchLike})
         const graph = result.after.graph
-        if (limited && result.comparison.droppedForDownloadCount) throw new Error()
+        retryable = result.comparison.droppedForDownloadCount > 0
+        if (limited && retryable) throw new Error()
         validateSnapshot(graph,'github',identity,sha)
         ready = {status:'ready', revision:sha, committedAt, graph}
       }
       signal.throwIfAborted()
       bytes += new TextEncoder().encode(JSON.stringify(ready)).length
       if (bytes > MAX_HISTORY_BYTES) throw new RepoTooLargeError('History budget')
-      if (!cached) {
+      if (!cached && !retryable) {
         if (cache.size >= 6) cache.delete(cache.keys().next().value!)
         cache.set(key(revision), ready)
       }

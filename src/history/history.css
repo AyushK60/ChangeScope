@@ -114,3 +114,19 @@
   .tm-link { letter-spacing:0; text-align:center }
   .landing-nav-meta:has(.tm-link) { gap:10px }
 }
+.tm-dialog summary { cursor:pointer; font-weight:600; color:var(--blueprint) }
+@media(max-width:1180px){ .tm-read time { display:none } }
+@media(max-width:720px){
+  .tm-start em { white-space:nowrap }
+  .tm-player .nav-strip:has(.hop-toggle) { height:auto; padding:6px 12px; flex-wrap:wrap; gap:4px }
+  .tm-player .nav-strip:has(.hop-toggle) .breadcrumbs { flex-basis:100% }
+  .tm-player .nav-actions { gap:5px; flex-wrap:wrap; max-width:100% }
+  .tm-player .nav-actions .ghost-button,.tm-player .hop-toggle button { padding:7px 6px }
+  .tm-player:has(.hop-toggle) .graph-hero { height:calc(100dvh - 330px) }
+  .tm-read { flex-wrap:wrap; overflow:hidden; height:20px }
+}
+@media(max-width:360px){
+  .tm-actions { gap:3px }
+  .tm-actions button { font-size:11px }
+  .tm-title small { letter-spacing:0 }
+}

@@ -115,7 +115,11 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
   const selected = selection.current
   const keep = selected.kind==='focus' ? session?.index.nodeById.has(selected.moduleId) :
     selected.kind==='group' && session?.index.groupById.has(selected.groupId)
-  return <div className="tm-player">
+  return <div className="tm-player" onPointerDownCapture={event=>{
+    if (playing && (event.target as Element).closest('.app-shell')) play(false)
+  }} onFocusCapture={event=>{
+    if (playing && event.target.closest('.app-shell')) play(false)
+  }}>
     <section className="tm-strip" aria-label="Architecture timeline">
       <div className="tm-title"><strong>Time Machine</strong><small>{origins[origin]} · sampled</small></div>
       <div className="tm-controls">
@@ -129,6 +133,7 @@ function Player({series,replace}:{series:Sequence;replace:()=>void}) {
       <div className="tm-track">
         <div className="tm-read" role="status"><b>{at+1} / {frames.length}</b>
           <span title={name(frame)}>{name(frame).slice(0,12)}</span>
+          {frame.status!=='unresolved' && frame.committedAt && <time dateTime={frame.committedAt}>{frame.committedAt.slice(0,10)}</time>}
           <span>{trend[at]?.coverage==='Partial' && 'Partial · '}{graph ? graph.nodes.length+(graph.nodes.length===1?' file':' files')+' · '+graph.edges.length+(graph.edges.length===1?' edge':' edges') : 'Gap'}</span>
         </div>
         <div className="tm-axis">

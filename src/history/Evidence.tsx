@@ -41,7 +41,12 @@ export function Evidence({series,at,trend,diff,close,visit}:Props) {
     <p>{f.status!=='unresolved' && f.requested && <>Requested {f.requested} · {f.cached?'Memory cache':'GitHub API'} · </>}
       {f.status==='unresolved'?'Unpinned':f.committedAt ?? 'Commit time unknown'}
       {f.status!=='ready' && ' · '+f.reason}</p>
-    {facts && <p><b>{facts.coverage} coverage</b> · {facts.modules} of {facts.total ?? 'unknown'} code files · {facts.skippedFiles} skipped per snapshot · {facts.unresolved} unresolved</p>}
+    {facts && <p><b>{facts.coverage} coverage</b> · {facts.modules} of {facts.total ?? 'unknown'} code files · {facts.skippedFiles} parser skips · {facts.unresolved} unresolved</p>}
+    {f.status==='ready' && f.graph.coverage.stats && <details>
+      <summary>Coverage and analysis details</summary>
+      <p>Analyzed {f.graph.repository.analyzedAt} · {f.graph.coverage.stats.importsAnalyzed} import statements · {f.graph.coverage.stats.externalImports} external imports</p>
+      {Object.entries(f.graph.coverage.stats.filesSkippedByReason).map(([why,n])=><p key={why}>{why} · {n}</p>)}
+    </details>}
     <table>
       <caption>Sampled history · bars show module count</caption>
       <thead><tr><th>Revision</th><th>Files</th><th>Edges</th><th>Cycles</th></tr></thead>
