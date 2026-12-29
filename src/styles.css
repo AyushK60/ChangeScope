@@ -551,7 +551,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding: 9px 16px;
   border-bottom: 1px solid var(--ink);
   background: var(--paper-deep);
@@ -563,7 +564,12 @@ button {
 }
 
 .console-scale {
-  color: var(--ink-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 10px;
+  color: var(--ink-2);
   letter-spacing: 0.08em;
   text-align: right;
 }
@@ -699,6 +705,19 @@ button {
   line-height: 1.65;
   color: var(--ink-2);
 }
+
+.console-scale button, .quota-fallback button {
+  color: var(--ink);
+  background: transparent;
+  font: 600 11px var(--mono);
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  padding: 4px 0;
+  cursor: pointer;
+}
+.quota-fallback button { margin-top: 6px; }
+.console-scale button:disabled { opacity: .65; cursor: default; }
+.console-scale button:hover, .quota-fallback button:hover { color: var(--vermilion-deep); }
 
 /* Advanced token drawer. */
 .landing-advanced {
@@ -3389,7 +3408,7 @@ button {
     font-size: 7.5px;
   }
 
-  .console-scale {
+  .console-instrument {
     display: none;
   }
 

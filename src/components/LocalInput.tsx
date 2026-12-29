@@ -1,12 +1,11 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { AnalysisApi } from '../state/analysis'
 import { MAX_ENTRIES } from '../ingest/local/paths'
 import { LOCAL_FILES } from '../ingest/local/read'
 import './local.css'
 
-export function LocalInput({api}:{api:AnalysisApi}) {
+export function LocalInput({api,zip}:{api:AnalysisApi;zip:RefObject<HTMLInputElement | null>}) {
   const folder = useRef<HTMLInputElement>(null)
-  const zip = useRef<HTMLInputElement>(null)
   const [exclude,setExclude] = useState('')
   const busy = api.analysis.kind==='loading'
   const supported = 'webkitdirectory' in document.createElement('input')

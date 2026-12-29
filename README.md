@@ -91,8 +91,17 @@ unsupported ZIP variants. See [intake rules](docs/SECURITY.md).
 - **Import a repository** — paste a public GitHub URL (or `owner/repo`) on
   the landing page. ChangeScope fetches the tree and source blobs through the
   public REST API, parses the imports and builds the graph. Unauthenticated
-  visitors get GitHub's 60 requests/hour; you can optionally paste your own
-  token (5,000/hour, kept in memory only, never stored or logged).
+  visitors can use **Check quota** before surveying. This contacts GitHub
+  only on request. The counter shows the latest reported allowance. A
+  countdown never starts a new survey automatically. When GitHub supplies no
+  retry time, the app suggests waiting one minute. Optional tokens stay in memory.
+- **Save requests** — repeated surveys recheck the repository and commit.
+  An unchanged commit can reuse a complete cached survey. Open a recent
+  snapshot directly to make no requests. Each distinct source or manifest
+  blob is fetched once per survey. If GitHub reports too little quota for
+  the selected blobs, the survey stops before downloading them. Choose
+  **Code → Download ZIP** on GitHub and **Open local ZIP** in ChangeScope
+  to analyze offline.
 - **Explore** — the overview shows directories as colored areas; zoom or
   click to descend into files. Search (`/`), inspect any module, and read the
   evidence for every edge: importing file, real line number, relation type

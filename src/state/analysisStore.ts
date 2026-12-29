@@ -30,6 +30,7 @@ import { runLocal, type LocalRequest } from '../ingest/local/run'
  *     zero API calls.
  */
 
+import type { Quota } from '../ingest/quota'
 import type { RepositoryGraph } from '../graph/types'
 import { buildGraphIndex, validateRepositoryGraph, type GraphIndex } from '../graph/graphUtils'
 import { ingestPublicRepo, type IngestProgress, type IngestResult } from '../ingest/ingest'
@@ -147,7 +148,7 @@ export interface AnalysisStore {
   subscribe(listener: () => void): () => void
   local(request:LocalRequest, exclusions:string): void
   loadDemo(): void
-  analyze(url: string, token?: string): void
+  analyze(url: string, token?: string, onQuota?: (value: Quota) => void): void
   loadCached(key: string): void
   clearRecent(key: string): void
   exit(): void
@@ -224,6 +225,7 @@ function describeError(error: unknown, mode: 'analyze' | 'compare'): { title: st
     if (known.name === 'DiffIdentityError') title = 'Different repositories'
     if (known.name === 'RepoTooLargeError') title = 'Comparison too large for bounded analysis'
   }
+  if (known.name === 'GitHubBudgetError') title = 'Not enough GitHub requests'
   if (known.name === 'GitHubRateLimitError') {
     title = 'GitHub rate limit reached'
     // GitHub's x-ratelimit-reset is epoch SECONDS; a bare numeric string
@@ -245,7 +247,19 @@ function fullNameOf(parsed: { owner: string; repo: string }): string {
 
 export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
   const storage = deps.storage
-  const ingest = deps.ingest ?? ((url, token, onProgress) => ingestPublicRepo(url, { token, onProgress }))
+  const lookup = (identity: string, sha: string) => {
+    try {
+      const hit = loadGraphSnapshot(comparisonSnapshotKey(identity, sha), storage)
+      if (!hit) return null
+      const {repository, coverage} = hit.graph
+      // Comparison snapshots may have different file selections. Retry transient omissions.
+      if (repository.source !== 'github' || repository.identity !== identity || repository.revision !== sha ||
+          !hit.notes.some(n => n.startsWith('Analyzed pinned revision ')) ||
+          hit.notes.some(n => n.startsWith('Repository configuration download incomplete')) ||
+          coverage.stats?.filesSkippedByReason['download failed']) return null
+      return {graph:hit.graph, notes:hit.notes}
+    } catch { return null }
+  }
   const ingestPair = deps.ingestPair ?? ((request, options) =>
     ingestRevisionPair(request, { token: options.token, onProgress: options.onProgress }))
   let snapshot: AnalysisSnapshot = { analysis: { kind: 'idle' }, recents: listSnapshotMeta(storage) as Snapshot[] }
@@ -309,7 +323,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     setState({ kind: 'ready', session: sessionFor(key, loaded.graph, loaded.notes, true) })
   }
 
-  const analyze = (url: string, token?: string) => {
+  const analyze = (url: string, token?: string, onQuota?: (value: Quota) => void) => {
     const runId = supersede()
     setState({ kind: 'loading', stage: 'meta', message: 'Preparing analysis…', done: 0, total: null })
     const onProgress = (progress: IngestProgress) => {
@@ -324,12 +338,22 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     }
     void (async () => {
       try {
-        const result = await ingest(url, token?.trim() ? token.trim() : null, onProgress)
+        const credential = token?.trim() || null
+        const result = deps.ingest
+          ? await deps.ingest(url, credential, onProgress)
+          : await ingestPublicRepo(url, {
+              token: credential, onProgress, lookup,
+              onQuota: value => { if (runId === runToken) onQuota?.(value) },
+            })
         if (runToken !== runId) return
         const validationErrors = validateRepositoryGraph(result.graph)
         if (validationErrors.length > 0) {
           if (runToken !== runId) return
           setState({ kind: 'error', title: 'Graph contract violation', message: `Internal inconsistency: ${validationErrors[0]}` })
+          return
+        }
+        if (result.reused) {
+          setState({kind:'ready',session:sessionFor(comparisonSnapshotKey(result.fullName,result.headSha),result.graph,result.notes,true)})
           return
         }
         const save = saveGraphSnapshot(result.graph, result.notes, storage)

@@ -1,3 +1,4 @@
+import { useQuota } from './useQuota'
 import { LocalInput } from './LocalInput'
 /**
  * Landing page — "Drafting Table": a survey plate for a codebase.
@@ -78,6 +79,9 @@ export function Landing({ onExplore, analysis }: LandingProps) {
   const [url, setUrl] = useState('')
   const [token, setToken] = useState('')
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const zip = useRef<HTMLInputElement>(null)
+  const credential = advancedOpen ? token.trim() : ''
+  const quota = useQuota(credential)
   const parallaxRef = useRef<HTMLDivElement | null>(null)
   const reducedMotion = useRef(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const loading = analysis.analysis.kind === 'loading'
@@ -99,8 +103,8 @@ export function Landing({ onExplore, analysis }: LandingProps) {
 
   const submitUrl = (event: React.FormEvent) => {
     event.preventDefault()
-    if (loading) return
-    analysis.analyze(url, advancedOpen ? token : undefined)
+    if (loading || quota.checking || quota.blocked) return
+    analysis.analyze(url, credential, quota.observer())
   }
 
   // When the session becomes ready while the user is still HERE (analyze just
@@ -165,9 +169,13 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           </p>
 
           <div className="hero-console">
-            <div className="hero-console-bar" aria-hidden>
-              <span>Field instrument</span>
-              <span className="console-scale">60 req/hr · 5,000 with token</span>
+            <div className="hero-console-bar">
+              <span className="console-instrument">Field instrument</span>
+              <div className="console-scale">
+                <span data-testid="github-quota">{quota.label}</span>
+                <button type="button" onClick={quota.check} disabled={loading || quota.checking || quota.blocked}
+                  title="Ask GitHub for the current request allowance">Check quota</button>
+              </div>
             </div>
             <div className="hero-console-body">
               <form className="landing-url" onSubmit={submitUrl} data-testid="landing-url-form">
@@ -189,7 +197,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                     disabled={loading}
                     data-testid="landing-url-input"
                   />
-                  <button type="submit" disabled={loading || url.trim().length === 0} data-testid="landing-url-submit">
+                  <button type="submit" disabled={loading || quota.checking || quota.blocked || url.trim().length === 0} data-testid="landing-url-submit">
                     {loading ? 'Surveying…' : 'Survey'}
                   </button>
                 </div>
@@ -212,14 +220,25 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                 <div className="landing-error" role="alert" id="landing-url-error" data-testid="landing-error">
                   <strong>{error.title}</strong>
                   <p>{error.message}</p>
+                  {(error.title === 'GitHub rate limit reached' || error.title === 'Not enough GitHub requests') && (
+                    <div className="quota-fallback">
+                      <p>On GitHub, choose Code → Download ZIP. Open it here without using API requests.</p>
+                      <button type="button" onClick={() => zip.current?.click()}>Open local ZIP</button>
+                    </div>
+                  )}
                 </div>
               )}
-              <LocalInput api={analysis} />
+              {!error && quota.blocked && <p className="landing-url-hint">GitHub requests are paused. Open a local ZIP, a cached survey or use a different token.</p>}
+              <LocalInput api={analysis} zip={zip} />
               <div className="landing-advanced">
                 <button
                   type="button"
                   className="landing-advanced-toggle"
-                  onClick={() => setAdvancedOpen((open) => !open)}
+                  disabled={loading}
+                  onClick={() => {
+                    quota.switchAccount(advancedOpen ? '' : token)
+                    setAdvancedOpen(!advancedOpen)
+                  }}
                   aria-expanded={advancedOpen}
                   data-testid="landing-advanced-toggle"
                 >
@@ -232,7 +251,11 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                       placeholder="ghp_… (optional)"
                       aria-label="GitHub API token (optional)"
                       value={token}
-                      onChange={(event) => setToken(event.target.value)}
+                      disabled={loading}
+                      onChange={(event) => {
+                        quota.switchAccount(event.target.value)
+                        setToken(event.target.value)
+                      }}
                       autoComplete="off"
                       data-testid="landing-token-input"
                     />

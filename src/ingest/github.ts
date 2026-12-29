@@ -12,6 +12,8 @@
  * so this works from a static host as well as from local development.
  */
 
+import { quotaHeaders, type Quota } from './quota'
+
 const API_ORIGIN = 'https://api.github.com'
 
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
@@ -102,7 +104,7 @@ export class GitHubRateLimitError extends Error {
 }
 
 export interface FetchLike {
-  (input: string, init?: { headers?: Record<string, string>; signal?: AbortSignal }): Promise<{
+  (input: string, init?: { headers?: Record<string, string>; signal?: AbortSignal; cache?: RequestCache; redirect?: RequestRedirect; credentials?: RequestCredentials }): Promise<{
     ok: boolean
     status: number
     headers: { get(name: string): string | null }
@@ -119,9 +121,12 @@ export interface FetchJsonResult {
 export function createGitHubClientOptions(
   token: string | null | undefined,
   fetchLike: FetchLike = globalThis.fetch.bind(globalThis) as unknown as FetchLike,
+  onQuota?: (quota: Quota) => void,
 ): { fetchJson: (path: string) => Promise<FetchJsonResult> } {
-  let remainingCalls: number | null = null
+  let stopped: GitHubRateLimitError | undefined
+  let latest: Quota | undefined
   const fetchJson = async (path: string): Promise<FetchJsonResult> => {
+    if (stopped) throw stopped
     const url = `${API_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
@@ -130,15 +135,34 @@ export function createGitHubClientOptions(
     if (token && token.trim() !== '') headers.Authorization = `Bearer ${token.trim()}`
     let response
     try {
-      response = await fetchLike(url, { headers })
+      response = await fetchLike(url, { headers, credentials: 'omit', redirect: 'error', cache: 'no-store' })
     } catch (error) {
       throw new GitHubError(`Network request to api.github.com failed: ${String(error)}`, 0)
     }
-    remainingCalls = parseNumber(response.headers.get('x-ratelimit-remaining'))
-    if (response.status === 403 || response.status === 429) {
-      const resetAt = response.headers.get('x-ratelimit-reset')
-      if (remainingCalls === 0) throw new GitHubRateLimitError('GitHub API rate limit exhausted; analysis aborted (no partial fake data).', resetAt)
+    const quota = quotaHeaders(response.headers)
+    const { remaining, reset, retry } = quota
+    let limited = response.status === 429 || (response.status === 403 && (remaining === 0 || retry !== null))
+    if (!limited && response.status === 403) {
+      // Permission failures are distinct. Never echo an untrusted API response.
+      try {
+        const body = await response.json() as { message?: unknown }
+        limited = typeof body?.message === 'string' && /rate limit|abuse detection/i.test(body.message)
+      } catch { /* keep the original permission error */ }
     }
+    if (stopped) throw stopped
+    if (limited || remaining === 0) {
+      const until = remaining === 0 ? Math.max(retry ?? 0, reset ?? 0) : retry ?? (remaining === null ? reset : null)
+      quota.retry = until && until > Date.now() ? until : Date.now() + 60_000
+      stopped = new GitHubRateLimitError(
+        remaining === 0 ? 'GitHub has no requests left for this connection.' : 'GitHub is temporarily limiting requests.',
+        until && until > Date.now() ? String(Math.ceil(until / 1000)) : null)
+    }
+    // Concurrent downloads may return out of order within one reset window.
+    if (limited || (remaining !== null && (!latest || latest.reset !== reset || remaining <= (latest.remaining ?? Infinity)))) {
+      latest = quota
+      onQuota?.(quota)
+    }
+    if (limited) throw stopped
     if (!response.ok) throw new GitHubError(`GitHub API returned ${response.status} for ${new URL(url).pathname}`, response.status)
     let data: unknown
     try {
@@ -148,16 +172,11 @@ export function createGitHubClientOptions(
       // is a malformed API response, not a JSON parser crash leaking upward.
       throw new GitHubError(`GitHub API returned an unreadable body for ${new URL(url).pathname}`, response.status)
     }
-    return { data, remaining: remainingCalls }
+    return { data, remaining }
   }
   return { fetchJson }
 }
 
-function parseNumber(headerValue: string | null): number | null {
-  if (headerValue == null) return null
-  const parsed = Number(headerValue)
-  return Number.isFinite(parsed) ? parsed : null
-}
 
 // ---- shape parsers -------------------------------------------------------------------------
 

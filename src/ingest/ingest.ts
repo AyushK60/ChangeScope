@@ -8,12 +8,14 @@
  * partial/quiet degradation never fabricates a graph.
  */
 
+import type { Quota } from './quota'
 import type { RepositoryGraph } from '../graph/types'
 import { buildRepositoryGraphFromFiles, type BuildResult } from './buildGraph'
 import { isCodePath } from './resolver'
 import {
   createGitHubClientOptions,
   GitHubError,
+  GitHubRateLimitError,
   parseCommitSha,
   parseBlobBase64,
   parseRepoMeta,
@@ -45,10 +47,12 @@ export interface IngestOptions {
   maxFileBytes?: number
   maxTotalBytes?: number
   fetchLike?: FetchLike
+  onQuota?: (quota: Quota) => void
+  lookup?: (identity: string, sha: string) => BuildResult | null
   onProgress?: (progress: IngestProgress) => void
 }
 
-export type IngestResult = BuildResult & { headSha: string; fullName: string; defaultBranch: string }
+export type IngestResult = BuildResult & { reused?: boolean; headSha: string; fullName: string; defaultBranch: string }
 
 export async function ingestPublicRepo(input: string, options: IngestOptions = {}): Promise<IngestResult> {
   const refInput = parseGitHubUrl(input)
@@ -56,7 +60,7 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES
   const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES
-  const { fetchJson } = createGitHubClientOptions(options.token, options.fetchLike)
+  const { fetchJson } = createGitHubClientOptions(options.token, options.fetchLike, options.onQuota)
   const onProgress = options.onProgress ?? (() => undefined)
 
   onProgress({ stage: 'meta', done: 0, total: 4, message: 'Looking up repository metadata…' })
@@ -71,6 +75,10 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const commitResult = await fetchJson(commitPath)
   const commit = parseCommitSha(commitResult.data)
   if (!commit) throw new GitHubError('Could not pin an exact commit SHA for analysis.', 0)
+
+  // Mutable refs always get pinned again. Only reuse a graph for that exact commit.
+  const cached = options.lookup?.(meta.fullName, commit.sha)
+  if (cached) return { ...cached, reused: true, headSha: commit.sha, fullName: meta.fullName, defaultBranch: meta.defaultBranch }
 
   onProgress({ stage: 'tree', done: 1, total: 4, message: 'Fetching repository file tree…' })
   const treeResult = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}/git/trees/${commit.sha}?recursive=1`)
@@ -112,6 +120,27 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const finalSelection = selected.slice(0, maxFiles)
   const skippedByLimit = selected.length - finalSelection.length
 
+  const rootPkg = tree.entries.find(e => e.path === 'package.json' && e.blobSha)
+  const rootTs = tree.entries.find(e => e.path === 'tsconfig.json' && e.blobSha)
+  const needed = new Set([...finalSelection, rootPkg, rootTs].map(e => e?.blobSha).filter(Boolean)).size
+  if (treeResult.remaining !== null && needed > treeResult.remaining) {
+    const error = new Error('This survey needs ' + needed + ' more GitHub requests. Only ' + treeResult.remaining +
+      ' remain. No source downloads started.')
+    error.name = 'GitHubBudgetError'
+    throw error
+  }
+  // Identical Git blobs share one in-flight request. Keep each path in the graph.
+  const blobs = new Map<string, Promise<string | null>>()
+  const blobPath = '/repos/' + refInput.owner + '/' + refInput.repo + '/git/blobs/'
+  function readBlob(sha: string) {
+    let pending = blobs.get(sha)
+    if (!pending) {
+      pending = fetchJson(blobPath + sha)
+        .then(({data}) => parseBlobBase64(data))
+      blobs.set(sha, pending)
+    }
+    return pending
+  }
   onProgress({ stage: 'blobs', done: 1, total: 4, message: `Downloading ${finalSelection.length} files…` })
   const files = new Map<string, string>()
   let failures = 0
@@ -119,8 +148,7 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   let decodedTotal = 0
   await runWithConcurrency(finalSelection, CONCURRENCY, async (entry) => {
     try {
-      const blobResult = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}/git/blobs/${entry.blobSha}`)
-      const text = parseBlobBase64(blobResult.data)
+      const text = await readBlob(entry.blobSha!)
       if (text == null) failures += 1
       else if (text.length > maxFileBytes) contentOversized += 1 // enforce budget on the real decoded bytes
       else if (decodedTotal + text.length > maxTotalBytes) contentOversized += 1 // declared sizes are untrusted; the running decoded budget is authoritative
@@ -128,7 +156,8 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
         decodedTotal += text.length
         files.set(entry.path, text)
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof GitHubRateLimitError) throw error
       failures += 1 // a failed blob fetch omits that file; coverage reflects it
     }
     onProgress({ stage: 'blobs', done: files.size + failures, total: finalSelection.length, message: 'Downloading sources…' })
@@ -148,22 +177,20 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
     languages: [],
   }
   let packageJsonText: string | null = null
-  const rootPkg = tree.entries.find((entry) => entry.path === 'package.json' && entry.blobSha)
   if (rootPkg?.blobSha) {
     try {
-      const blob = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}/git/blobs/${rootPkg.blobSha}`)
-      packageJsonText = parseBlobBase64(blob.data)
-    } catch {
+      packageJsonText = await readBlob(rootPkg.blobSha)
+    } catch (error) {
+      if (error instanceof GitHubRateLimitError) throw error
       packageJsonText = null // analyzed without package context; noted in coverage
     }
   }
   let tsconfigText: string | null = null
-  const rootTs = tree.entries.find((entry) => entry.path === 'tsconfig.json' && entry.blobSha)
   if (rootTs?.blobSha) {
     try {
-      const blob = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}/git/blobs/${rootTs.blobSha}`)
-      tsconfigText = parseBlobBase64(blob.data)
-    } catch {
+      tsconfigText = await readBlob(rootTs.blobSha)
+    } catch (error) {
+      if (error instanceof GitHubRateLimitError) throw error
       tsconfigText = null
     }
   }
@@ -179,6 +206,9 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
     ...(failures > 0 ? [`${failures} file downloads failed and are missing from the graph.`] : []),
     `Analyzed pinned revision ${commit.sha.slice(0, 12)}${refInput.ref ? ` (ref: ${refInput.ref})` : ' (default branch)'}.`,
   ]
+  if ((rootPkg && packageJsonText === null) || (rootTs && tsconfigText === null)) {
+    additionalNotes.push('Repository configuration download incomplete. Retry for full resolution.')
+  }
   const notes = [...additionalNotes]
   build.graph.coverage.notes.push(...additionalNotes)
 

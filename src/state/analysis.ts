@@ -30,7 +30,7 @@ export interface AnalysisApi {
   local: (request:LocalRequest, exclusions:string)=>void
   loadDemo: () => void
   /** Analyze a public GitHub repository URL. */
-  analyze: (url: string, token?: string) => void
+  analyze: import('./analysisStore').AnalysisStore['analyze']
   /** Open one of the cached recent analyses. */
   loadCached: (key: string) => void
   clearRecent: (key: string) => void
