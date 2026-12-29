@@ -50,6 +50,12 @@ function useReducedMotion(): boolean {
 }
 
 interface AppProps {
+  timeline?: {
+    initial: View
+    changed: (view: View) => void
+    universe: ReturnType<typeof buildUniverse>
+    overlay?: ReturnType<typeof overlayForDiff> | null
+  }
   session: LoadedSession
   isDemo: boolean
   onExit: () => void
@@ -57,7 +63,7 @@ interface AppProps {
   onApplyRules: (rules: GuardrailRuleSet) => void
 }
 
-export default function App({ session, isDemo, onExit, onCompare, onApplyRules }: AppProps) {
+export default function App({ timeline, session, isDemo, onExit, onCompare, onApplyRules }: AppProps) {
   const { graph, index, provenance } = session
   const comparison = session.comparison ?? null
   const reducedMotion = useReducedMotion()
@@ -69,7 +75,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
       if (action.type === 'back') return goBack(state)
       return resetNavigation()
     },
-    { current: { kind: 'overview' } as View, history: [] },
+    timeline ? navigate(resetNavigation(), timeline.initial) : resetNavigation(),
   )
   const [hops, setHops] = useState<1 | 2>(1)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -101,10 +107,11 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   const mainRef = useRef<HTMLElement | null>(null)
   const detailsRef = useRef<HTMLDivElement | null>(null)
 
-  const groupColors = useMemo(() => buildGroupColorMap(graph.groups.map((g) => g.id)), [graph])
+  const groupColors = useMemo(() => timeline ? session.groupColors : buildGroupColorMap(graph.groups.map((g) => g.id)), [graph, timeline, session.groupColors])
   const groupColorOf = (id: string) => colorOf(groupColors, id)
-  const universe = useMemo(() => buildUniverse(graph, index), [graph, index])
+  const universe = useMemo(() => timeline?.universe ?? buildUniverse(graph, index), [graph, index, timeline])
   const view = nav.current
+  useEffect(() => { timeline?.changed(view) }, [timeline, view])
   const presentation = useMemo(() => presentUniverse(view, hops, universe, index), [view, hops, universe, index])
   const legend = useMemo(
     () => buildLegendModel(graph, { edges: [...presentation.edges.values()] }, groupColors),
@@ -314,10 +321,10 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
   // the harness can compare displayed figures against the pure engine without
   // re-analyzing anything. Never set in production builds.
   useEffect(() => {
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && !timeline) {
       ;(window as unknown as Record<string, unknown>).__changescope = { graph, index, comparison }
     }
-  }, [graph, index, comparison])
+  }, [graph, index, comparison, timeline])
 
   return (
     <div className="app-shell">
@@ -417,7 +424,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
               {REHEARSAL_CLEAR_LABEL}
             </button>
           )}
-          {provenance.source !== 'local' && <button
+          {!timeline && provenance.source !== 'local' && <button
             type="button"
             className="ghost-button"
             onClick={() => setCompareDialog(true)}
@@ -455,7 +462,8 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
               highlight={highlight}
               reducedMotion={reducedMotion}
               rehearsalView={rehearsalPlan ? { changed: rehearsalPlan.changed.map((m) => m.id), candidateHops: new Map(rehearsalPlan.candidates.map((c) => [c.id, c.hopDistance])) } : null}
-              diffOverlay={diffOverlay}
+              providedUniverse={timeline?.universe}
+              diffOverlay={timeline?.overlay ?? diffOverlay}
               onNodeClick={handleNodeClick}
               onBack={() => dispatchNav({ type: 'back' })}
             />
@@ -477,7 +485,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
               onClose={closeTour}
             />
           )}
-          {tourStepIndex == null && !tourHintDismissed && (
+          {!timeline && tourStepIndex == null && !tourHintDismissed && (
             <TourHint onStart={startTour} onDismiss={dismissTourHint} />
           )}
         </section>

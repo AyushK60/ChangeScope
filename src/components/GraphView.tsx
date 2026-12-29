@@ -54,6 +54,7 @@ const FRAME_PAD_PHONE = { left: 10, right: 10, top: 116, bottom: 84 }
 const NARROW_BREAKPOINT = 900
 
 interface GraphViewProps {
+  providedUniverse?: UniverseBuild
   graph: RepositoryGraph
   index: GraphIndex
   groupColorMap: Map<string, string>
@@ -86,6 +87,7 @@ interface FocusRings {
 }
 
 export function GraphView({
+  providedUniverse,
   graph,
   index,
   groupColorMap,
@@ -550,7 +552,7 @@ export function GraphView({
       setRendererUnavailable(webglUnavailableMessage())
       return
     }
-    const universe = buildUniverse(graph, index)
+    const universe = providedUniverse ?? buildUniverse(graph, index)
     universeRef.current = universe
 
     const g = new Graph({ multi: true })
@@ -1684,7 +1686,7 @@ export function GraphView({
       hoveredIdRef.current = null
       setHoveredId(null)
     }
-  }, [graph, index, groupColorMap, computeFittedCamera, setEnclosureAlphas])
+  }, [graph, index, groupColorMap, computeFittedCamera, setEnclosureAlphas, providedUniverse])
 
   // Semantic navigation: present the new level and travel the fitted camera.
   // Direction-aware choreography: descending accelerates then settles; retreat

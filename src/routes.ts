@@ -11,6 +11,7 @@
 
 export type AppRoute =
   | { name: 'landing' }
+  | { name: 'history' }
   | { name: 'demo' }
   | { name: 'compare'; repo: string | null; before: string | null; after: string | null }
 
@@ -21,6 +22,7 @@ function queryOf(hash: string): URLSearchParams {
 
 export function routeFromHash(hash: string): AppRoute {
   const path = hash.replace(/^#\/?/, '').split('?')[0].toLowerCase()
+  if (path === 'history') return { name: 'history' }
   if (path === 'demo') return { name: 'demo' }
   if (path === 'compare') {
     const params = queryOf(hash)
@@ -34,6 +36,7 @@ export function routeFromHash(hash: string): AppRoute {
 }
 
 export function hashForRoute(route: AppRoute): string {
+  if (route.name === 'history') return '#/history'
   if (route.name === 'demo') return '#/demo'
   if (route.name === 'compare') return hashForCompare(route.repo, route.before, route.after)
   return '#/'

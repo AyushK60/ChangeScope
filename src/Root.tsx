@@ -11,6 +11,7 @@ import { Landing } from './components/Landing'
 import { CompareLaunch } from './components/CompareLaunch'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import App from './App'
+import { TimeMachine } from './history/TimeMachine'
 import { useAnalysisSession } from './state/analysis'
 import type { CompareRequest } from './state/analysis'
 
@@ -47,6 +48,8 @@ export default function Root() {
         : null
     return <CompareLaunch analysis={analysis} request={request} />
   }
+
+  if (route.name === 'history') return <ErrorBoundary label="Time Machine"><TimeMachine /></ErrorBoundary>
 
   if (route.name === 'landing') {
     return (

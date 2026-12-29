@@ -137,7 +137,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
           </span>
         </div>
         <div className="landing-nav-meta">
-          <span className="landing-nav-note">Plate 00 · the synthetic survey</span>
+          <a className="landing-nav-action tm-link" href="#/history">Time Machine</a>
           <button type="button" className="landing-nav-action" onClick={onExplore} data-testid="landing-nav-demo">
             Open the demo <span aria-hidden>→</span>
           </button>

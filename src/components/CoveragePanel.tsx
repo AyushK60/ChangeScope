@@ -77,7 +77,7 @@ export function CoveragePanel({ graph }: CoveragePanelProps) {
       </dl>
 
       <p className="fineprint" data-testid="coverage-limits">
-        {graph.repository.source==='local' ? <>Local limits · {LOCAL_FILES} code files, 256 KiB each, 6 MiB total including root manifests, 25,000 import records, 30 seconds. No Git history or persistent cache. Languages resolve independently.</> : <>Honest limits: at most {DEFAULT_MAX_FILES} code files per analysis (DEFAULT_MAX_FILES), {kb(DEFAULT_MAX_FILE_BYTES)}{' '}
+        {graph.repository.source==='local' && graph.repository.revision ? <>Git history · coverage supplied by the imported snapshot. File selection may vary between revisions.</> : graph.repository.source==='local' ? <>Local limits · {LOCAL_FILES} code files, 256 KiB each, 6 MiB total including root manifests, 25,000 import records, 30 seconds. No Git history or persistent cache. Languages resolve independently.</> : <>Honest limits: at most {DEFAULT_MAX_FILES} code files per analysis (DEFAULT_MAX_FILES), {kb(DEFAULT_MAX_FILE_BYTES)}{' '}
         per file, {kb(DEFAULT_MAX_TOTAL_BYTES)} total decoded source; vendored/built directories are skipped by policy;
         the repository tree itself must fit GitHub's untruncated listing. Languages resolve independently — no edge
         crosses between them.</>}
