@@ -23,7 +23,7 @@ function b64(text: string): string {
 
 function singleRoutes() {
   return {
-    '/repos/acme/widget': { body: { full_name: 'acme/widget', default_branch: 'main' } },
+    '/repos/acme/widget': { body: { full_name: 'acme/widget', default_branch: 'main', private: false } },
     '/repos/acme/widget/commits/main': { body: { sha: SHA } },
     [`/repos/acme/widget/git/trees/${SHA}`]: { body: { tree: [{ path: 'src/a.ts', type: 'blob', sha: 'blob-a', size: 20 }] } },
     '/repos/acme/widget/git/blobs/blob-a': { body: { encoding: 'base64', content: b64('export const a = 1\n') } },
@@ -82,6 +82,7 @@ describe('visitor token never leaves the Authorization header', () => {
 
   it('does not leak on the revision-pair path either', async () => {
     const routes = {
+      '/repos/acme/widget': { body: { private: false, visibility: 'public' } },
       '/repos/acme/widget/commits/v1': { body: { sha: SHA } },
       '/repos/acme/widget/commits/v2': { body: { sha: SHA2 } },
       [`/repos/acme/widget/git/trees/${SHA}`]: { body: { tree: [{ path: 'src/a.ts', type: 'blob', sha: 'b1', size: 20 }] } },
@@ -101,4 +102,15 @@ describe('visitor token never leaves the Authorization header', () => {
     await ingestPublicRepo('acme/widget', { fetchLike })
     for (const headers of fetchLike.log.headers) expect(headers?.Authorization).toBeUndefined()
   })
+})
+
+it('checks visibility before any authenticated survey or comparison reads source', async () => {
+  for (const body of [{ private: true }, { private: false, visibility: 'internal' }, {}]) {
+    const fetchLike = fakeFetch({ '/repos/acme/widget': { body } })
+    const options = { fetchLike, token: TOKEN }
+    await expect(ingestPublicRepo('acme/widget', options)).rejects.toThrow(/Only public/)
+    await expect(ingestRevisionPair({ repo: 'acme/widget', before: 'v1', after: 'v2' }, options))
+      .rejects.toThrow(/Only public/)
+    expect(fetchLike.log.urls.map(url => new URL(url).pathname)).toEqual(['/repos/acme/widget', '/repos/acme/widget'])
+  }
 })

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createGitHubClientOptions, GitHubError, GitHubRateLimitError } from '../ingest/github'
+import { ingestRevisionPair } from '../ingest/revisionPair'
 import { ingestPublicRepo } from '../ingest/ingest'
 import { coreQuota, quotaHeaders } from '../ingest/quota'
 import { createAnalysisStore } from '../state/analysisStore'
@@ -77,4 +78,65 @@ it('rechecks the branch, reuses an unchanged pin and fetches a changed pin',asyn
   revision=next
   await survey()
   expect(fetchLike.log.urls).toHaveLength(10)
+})
+
+it('accepts successful in-flight responses after consuming the last request', async () => {
+  const transport = fakeFetch({
+    '/slow': { body: 1, headers: { 'x-ratelimit-remaining': '1' }, delayMs: 20 },
+    '/last': { body: 2, headers: { 'x-ratelimit-remaining': '0' } },
+  })
+  const { fetchJson } = createGitHubClientOptions(null, transport)
+  const results = await Promise.all([fetchJson('/slow'), fetchJson('/last')])
+  expect(results.map(r => r.data)).toEqual([1, 2])
+  await expect(fetchJson('/extra')).rejects.toBeInstanceOf(GitHubRateLimitError)
+  expect(transport.log.urls).toHaveLength(2)
+})
+
+it('aborts superseded survey and comparison requests before fetching any further objects', async () => {
+  const signals: AbortSignal[] = []
+  vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+    const signal = init.signal!
+    signals.push(signal)
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  })
+  const store = createAnalysisStore({ storage: fakeStorage() })
+  store.analyze('team/demo')
+  store.compare({ repo: 'team/demo', before: 'main', after: 'next' })
+  store.loadDemo()
+  expect(signals.map(signal => signal.aborted)).toEqual([true, true])
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(store.getSnapshot().analysis.kind).toBe('ready')
+})
+
+it('keeps transport exception details out of user-visible errors', async () => {
+  const client = createGitHubClientOptions('example', async () => { throw Error('private request context') })
+  await expect(client.fetchJson(repo)).rejects.toThrow('Network request to api.github.com failed. Check the connection and retry.')
+})
+
+it('checks comparison quota before downloading distinct source and configuration objects', async () => {
+  const fetchLike = fakeFetch({ ...routes, [repo + '/git/trees/' + sha]: {
+    body: { tree: [...tree.tree, { path: 'tsconfig.json', type: 'blob', sha: 'other', size: 2 }] },
+    headers: { 'x-ratelimit-remaining': '1' },
+  } })
+  await expect(ingestRevisionPair({ repo: 'team/demo', before: 'main', after: 'main' }, { fetchLike }))
+    .rejects.toMatchObject({ name: 'GitHubBudgetError' })
+  expect(fetchLike.log.urls.some(url => url.includes('/blobs/'))).toBe(false)
+})
+
+it('does not present a comparison when resolver configuration failed to download', async () => {
+  const fetchLike = fakeFetch({ ...routes, [repo + '/git/trees/' + sha]: {
+    body: { tree: [...tree.tree, { path: 'package.json', type: 'blob', sha: 'missing', size: 2 }] },
+  } })
+  await expect(ingestRevisionPair({ repo: 'team/demo', before: 'main', after: 'main' }, { fetchLike }))
+    .rejects.toThrow(/configuration download incomplete/)
+})
+
+it('enforces decoded byte limits for multibyte sources in surveys and comparisons', async () => {
+  const fetchLike = fakeFetch({ ...routes, [repo + '/git/trees/' + sha]: {
+    body: { tree: [tree.tree[0], { path: 'large.ts', type: 'blob', sha: 'large', size: 1 }] },
+  }, [repo + '/git/blobs/large']: { body: { encoding: 'base64', content: btoa('\xc3\xa9'.repeat(16)) } } })
+  const options = { fetchLike, maxFileBytes: 20 }
+  const survey = await ingestPublicRepo('team/demo', options)
+  const pair = await ingestRevisionPair({ repo: 'team/demo', before: 'main', after: 'main' }, options)
+  for (const graph of [survey.graph, pair.after.graph]) expect(graph.nodes.map(n => n.id)).toEqual(['a.ts'])
 })

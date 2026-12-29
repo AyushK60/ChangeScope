@@ -1,8 +1,6 @@
 /**
- * Guided tour model (M5) — a short, deterministic, graph-derived tour.
- * Each sentence is a template filled with numbers
- * computed from the loaded RepositoryGraph. Steps that do not apply (no
- * cycles, no imports at all) are skipped, never faked.
+ * Tour descriptions use deterministic templates populated with metrics
+ * from the loaded repository graph. Omit steps without supporting evidence.
  */
 
 import type { RepositoryGraph } from './types'

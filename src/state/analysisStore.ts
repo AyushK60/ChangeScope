@@ -35,7 +35,7 @@ import type { RepositoryGraph } from '../graph/types'
 import { buildGraphIndex, validateRepositoryGraph, type GraphIndex } from '../graph/graphUtils'
 import { ingestPublicRepo, type IngestProgress, type IngestResult } from '../ingest/ingest'
 import {
-  listSnapshotMeta,
+  listRecentSnapshots,
   loadGraphSnapshot,
   saveGraphSnapshot,
   clearGraphSnapshot,
@@ -166,6 +166,7 @@ export interface AnalysisStoreDeps {
   /** Injectable for tests; defaults to the real revision-pair ingest. */
   ingestPair?: (request: CompareRequest, options: {
     token?: string | null
+    signal?: AbortSignal
     onProgress?: (p: IngestProgress) => void
   }) => Promise<RevisionPairResult>
 }
@@ -261,8 +262,8 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     } catch { return null }
   }
   const ingestPair = deps.ingestPair ?? ((request, options) =>
-    ingestRevisionPair(request, { token: options.token, onProgress: options.onProgress }))
-  let snapshot: AnalysisSnapshot = { analysis: { kind: 'idle' }, recents: listSnapshotMeta(storage) as Snapshot[] }
+    ingestRevisionPair(request, options))
+  let snapshot: AnalysisSnapshot = { analysis: { kind: 'idle' }, recents: listRecentSnapshots(storage) as Snapshot[] }
   const listeners = new Set<() => void>()
   // Monotonic token: demo/cached loads bump it so an in-flight GitHub analysis
   // cannot overwrite the user's current choice when it finishes.
@@ -274,7 +275,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     emit()
   }
   const refreshRecents = () => {
-    snapshot = { ...snapshot, recents: listSnapshotMeta(storage) as Snapshot[] }
+    snapshot = { ...snapshot, recents: listRecentSnapshots(storage) as Snapshot[] }
   }
 
   let controller:AbortController | undefined
@@ -325,6 +326,8 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
 
   const analyze = (url: string, token?: string, onQuota?: (value: Quota) => void) => {
     const runId = supersede()
+    controller = new AbortController()
+    const { signal } = controller
     setState({ kind: 'loading', stage: 'meta', message: 'Preparing analysis…', done: 0, total: null })
     const onProgress = (progress: IngestProgress) => {
       if (runToken !== runId) return
@@ -342,7 +345,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
         const result = deps.ingest
           ? await deps.ingest(url, credential, onProgress)
           : await ingestPublicRepo(url, {
-              token: credential, onProgress, lookup,
+              token: credential, onProgress, lookup, signal,
               onQuota: value => { if (runId === runToken) onQuota?.(value) },
             })
         if (runToken !== runId) return
@@ -404,6 +407,8 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
 
   const compare = (request: CompareRequest, options: { token?: string | null; cacheOnly?: boolean } = {}) => {
     const runId = supersede()
+    controller = new AbortController()
+    const { signal } = controller
     const cacheOnly = options.cacheOnly === true
 
     let parsed
@@ -481,7 +486,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
       try {
         const result = await ingestPair(
           { repo: identity, before: parsed.beforeRef, after: parsed.afterRef },
-          { token, onProgress },
+          { token, onProgress, signal },
         )
         if (runToken !== runId) return
         for (const side of [result.before, result.after]) {

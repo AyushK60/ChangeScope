@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { cacheKeyFor, clearGraphSnapshot, listSnapshotMeta, loadGraphSnapshot, saveGraphSnapshot, INDEX_KEY, type StorageLike } from '../ingest/cache'
+import { cacheKeyFor, clearGraphSnapshot, listRecentSnapshots, listSnapshotMeta, loadGraphSnapshot, saveGraphSnapshot, INDEX_KEY, type StorageLike } from '../ingest/cache'
 import { buildRepositoryGraphFromFiles } from '../ingest/buildGraph'
 import type { RepositoryGraph } from '../graph/types'
 
@@ -99,4 +99,25 @@ describe('graph snapshot cache', () => {
     expect(listSnapshotMeta(storage)).toEqual([])
     expect(storage.getItem(INDEX_KEY)).toBe('[]')
   })
+})
+
+it('ignores incomplete recent entries and keys outside the snapshot namespace', () => {
+  const storage = memoryStorage()
+  saveGraphSnapshot(makeGraph(), [], storage)
+  const [valid] = listSnapshotMeta(storage)
+  storage.setItem(INDEX_KEY, JSON.stringify([
+    { ...valid, revision: null }, { ...valid, key: 'other-setting' },
+    { ...valid, nodeCount: {} }, valid,
+  ]))
+  expect(listRecentSnapshots(storage)).toEqual([valid])
+})
+
+it('rejects corrupt snapshot metadata and mismatched revision keys before opening the graph', () => {
+  const storage = memoryStorage()
+  const graph = makeGraph()
+  const key = cacheKeyFor({ source: 'github', identity: 'demo/repo', revision: '11111111' })
+  for (const patch of [{ repository: null }, { coverage: {} }, { repository: { ...graph.repository, revision: 'other' } }]) {
+    storage.setItem(key, JSON.stringify({ graph: { ...graph, ...patch }, notes: [] }))
+    expect(loadGraphSnapshot(key, storage)).toBeNull()
+  }
 })

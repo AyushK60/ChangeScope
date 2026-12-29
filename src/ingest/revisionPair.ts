@@ -28,6 +28,7 @@ import {
   parseCommitSha,
   parseGitHubUrl,
   parseTree,
+  requirePublicRepository,
   REF_PATTERN,
   type FetchLike,
   type TreeEntry,
@@ -256,7 +257,10 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES
   const onProgress = options.onProgress ?? (() => undefined)
-  const client = createGitHubClientOptions(options.token, options.fetchLike)
+  let remaining: number | null = null
+  const client = createGitHubClientOptions(options.token, options.fetchLike, quota => {
+    remaining = quota.remaining
+  }, options.signal)
 
   let apiCalls = 0
   const checkpoint = (): void => {
@@ -288,6 +292,7 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
     }
     return commit.sha
   }
+  if (options.token?.trim()) requirePublicRepository((await call(`/repos/${fullName}`)).data)
   const beforeSha = await resolve('before', parsed.beforeRef)
   const afterSha = await resolve('after', parsed.afterRef)
   // The same ref text answered with two different commits means the ref moved mid-run.
@@ -353,8 +358,11 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
   const cappedPaths = new Set(eligible.slice(maxFiles))
 
   // ---- 4. blobs: each distinct SHA once ------------------------------------------------------
-  const rootConfig = (side: 'before' | 'after', name: 'package.json' | 'tsconfig.json'): string | null =>
-    sides[side].files.get(name)?.blobSha ?? null
+  const rootConfig = (side: 'before' | 'after', name: 'package.json' | 'tsconfig.json'): string | null => {
+    const entry = sides[side].files.get(name)
+    if ((entry?.size ?? 0) > maxFileBytes) throw new RepoTooLargeError(`${name} exceeds the per-file limit.`)
+    return entry?.blobSha ?? null
+  }
   const configBlobs = {
     before: { packageJson: rootConfig('before', 'package.json'), tsconfig: rootConfig('before', 'tsconfig.json') },
     after: { packageJson: rootConfig('after', 'package.json'), tsconfig: rootConfig('after', 'tsconfig.json') },
@@ -376,6 +384,11 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
     want(configBlobs[side].tsconfig)
   }
 
+  if (remaining !== null && wanted.size > remaining) {
+    const error = new Error(`This comparison needs ${wanted.size} more GitHub requests. Only ${remaining} remain. No source downloads started.`)
+    error.name = 'GitHubBudgetError'
+    throw error
+  }
   onProgress({ stage: 'blobs', done: 1, total: 4, message: `Downloading ${wanted.size} distinct files…`, apiCalls, downloads: 0 })
   const texts = new Map<string, string | null>() // null = download failed or oversized after decode
   let decodedTotal = 0
@@ -391,9 +404,10 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
         const text = parseBlobBase64(data)
         // Declared tree sizes are untrusted; the running decoded budget is the
         // authoritative total, so a lying `size` cannot blow past maxTotalBytes.
-        const overBudget = text != null && text.length <= maxFileBytes && decodedTotal + text.length > maxTotalBytes
-        if (text != null && !overBudget && text.length <= maxFileBytes) decodedTotal += text.length
-        texts.set(sha, text == null || text.length > maxFileBytes || overBudget ? null : text)
+        const bytes = text == null ? 0 : new TextEncoder().encode(text).length
+        const overBudget = bytes > maxFileBytes || decodedTotal + bytes > maxTotalBytes
+        if (!overBudget) decodedTotal += bytes
+        texts.set(sha, overBudget ? null : text)
       } catch (error) {
         // Rate limits and cancellation end the whole run; any other failed
         // download only omits that file (it is then dropped from BOTH sides, see below).
@@ -406,6 +420,14 @@ export async function ingestRevisionPair(input: RevisionPairInput, options: Revi
       onProgress({ stage: 'blobs', done: texts.size, total: wanted.size, message: 'Downloading sources…', apiCalls, downloads: texts.size })
     }
   }))
+
+  checkpoint()
+  // Missing resolver inputs can manufacture changes across otherwise identical files.
+  for (const config of Object.values(configBlobs)) {
+    if (Object.values(config).some(sha => sha && texts.get(sha) == null)) {
+      throw new GitHubError('Repository configuration download incomplete. Retry the comparison.', 0)
+    }
+  }
 
   // A selected path whose text is unavailable on either side leaves the comparison entirely,
   // so a failed download can never show up as an add or a remove.

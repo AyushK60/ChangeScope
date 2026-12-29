@@ -188,6 +188,17 @@ function readIndex(storage: StorageLike): CacheEntryMeta[] {
     typeof (item as CacheEntryMeta).identity === 'string')
 }
 
+// The index reader preserves legacy key/identity records. Only complete,
+// correctly namespaced metadata is safe to render or forget from the UI.
+export function listRecentSnapshots(storage: StorageLike): CacheEntryMeta[] {
+  return readIndex(storage).filter(meta => {
+    return typeof meta.revision === 'string' &&
+      typeof meta.source === 'string' && typeof meta.savedAt === 'string' &&
+      Number.isSafeInteger(meta.nodeCount) && Number.isSafeInteger(meta.edgeCount) &&
+      meta.key === cacheKeyFor(meta)
+  }).slice(0, 8)
+}
+
 /** Load + full re-validation; a damaged snapshot is removed instead of trusted. */
 export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot | null {
   let raw: string | null
@@ -208,7 +219,14 @@ export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot |
   if (typeof parsed !== 'object' || parsed === null) return null
   const record = parsed as Record<string, unknown>
   const graph = record.graph as RepositoryGraph | undefined
-  if (!graph || typeof graph !== 'object' || !Array.isArray(record.notes)) {
+  // Graph validation checks topology. Check the metadata the UI also reads.
+  if (!graph || !Array.isArray(record.notes) || !Array.isArray(graph.unresolved) ||
+      !Array.isArray(graph.coverage?.notes) || !Array.isArray(graph.repository?.languages) ||
+      typeof graph.repository.identity !== 'string' || typeof graph.repository.source !== 'string' ||
+      (graph.repository.revision !== null && typeof graph.repository.revision !== 'string') ||
+      (key.startsWith(ENTRY_PREFIX) && key !== cacheKeyFor({
+        ...graph.repository, revision: graph.repository.revision ?? 'unpinned',
+      }))) {
     storage.removeItem(key)
     return null
   }

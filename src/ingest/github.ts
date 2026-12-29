@@ -122,10 +122,12 @@ export function createGitHubClientOptions(
   token: string | null | undefined,
   fetchLike: FetchLike = globalThis.fetch.bind(globalThis) as unknown as FetchLike,
   onQuota?: (quota: Quota) => void,
+  signal?: AbortSignal,
 ): { fetchJson: (path: string) => Promise<FetchJsonResult> } {
   let stopped: GitHubRateLimitError | undefined
   let latest: Quota | undefined
   const fetchJson = async (path: string): Promise<FetchJsonResult> => {
+    signal?.throwIfAborted()
     if (stopped) throw stopped
     const url = `${API_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
     const headers: Record<string, string> = {
@@ -135,10 +137,13 @@ export function createGitHubClientOptions(
     if (token && token.trim() !== '') headers.Authorization = `Bearer ${token.trim()}`
     let response
     try {
-      response = await fetchLike(url, { headers, credentials: 'omit', redirect: 'error', cache: 'no-store' })
-    } catch (error) {
-      throw new GitHubError(`Network request to api.github.com failed: ${String(error)}`, 0)
+      response = await fetchLike(url, { headers, signal, credentials: 'omit', redirect: 'error', cache: 'no-store' })
+    } catch {
+      signal?.throwIfAborted()
+      // Transport exceptions can contain request details, including headers.
+      throw new GitHubError('Network request to api.github.com failed. Check the connection and retry.', 0)
     }
+    signal?.throwIfAborted()
     const quota = quotaHeaders(response.headers)
     const { remaining, reset, retry } = quota
     let limited = response.status === 429 || (response.status === 403 && (remaining === 0 || retry !== null))
@@ -149,8 +154,9 @@ export function createGitHubClientOptions(
         limited = typeof body?.message === 'string' && /rate limit|abuse detection/i.test(body.message)
       } catch { /* keep the original permission error */ }
     }
-    if (stopped) throw stopped
-    if (limited || remaining === 0) {
+    // A successful last request stops new work. Earlier requests may still
+    // have valid responses in flight and must be allowed to finish.
+    if (limited || (remaining === 0 && !stopped)) {
       const until = remaining === 0 ? Math.max(retry ?? 0, reset ?? 0) : retry ?? (remaining === null ? reset : null)
       quota.retry = until && until > Date.now() ? until : Date.now() + 60_000
       stopped = new GitHubRateLimitError(
@@ -185,6 +191,15 @@ export interface RepoMeta {
   defaultBranch: string
   description: string | null
   stars: number | null
+}
+
+// A token can see repositories outside the public scope. Fail closed when
+// visibility cannot be established, before reading any source or caching it.
+export function requirePublicRepository(data: unknown): void {
+  const meta = data as { private?: unknown; visibility?: unknown } | null
+  if (meta?.private !== false || (meta.visibility !== undefined && meta.visibility !== 'public')) {
+    throw new GitHubError('Only public GitHub repositories can be analyzed. Check the repository visibility.', 0)
+  }
 }
 
 export function parseRepoMeta(data: unknown): RepoMeta | null {

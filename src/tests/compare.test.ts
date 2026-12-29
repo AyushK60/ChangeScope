@@ -293,3 +293,16 @@ describe('compare store: cached snapshots and isolation', () => {
     expect(reloaded.session.comparison.boundaries.boundaries[0]?.id).toBe('no-src')
   })
 })
+
+it('does not automatically compare a snapshot missing downloads or resolver inputs', () => {
+  const storage = new MemoryStorage()
+  const { before } = cachePair(storage)
+  const request = { repo: IDENTITY, before: 'v1', after: 'v2' }
+  for (const notes of [['Repository configuration download incomplete. Retry for full resolution.'], []]) {
+    if (!notes.length) before.coverage.stats!.filesSkippedByReason['download failed'] = 1
+    saveGraphSnapshot(before, notes, storage)
+    const store = createAnalysisStore({ storage })
+    store.compare(request, { cacheOnly: true })
+    expect(store.getSnapshot().analysis.kind).toBe('compare-prompt')
+  }
+})

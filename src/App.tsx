@@ -501,8 +501,8 @@ export default function App({ timeline, session, isDemo, onExit, onCompare, onAp
           onApplyRules={onApplyRules}
           open={detailsOpen}
           onToggleOpen={() => setDetailsOpen((open) => !open)}
-          coverageOpen={coverageOpen}
-          onToggleCoverage={() => setCoverageOpen((value) => !value)}
+          coverageOpen={detailsOpen && coverageOpen}
+          onToggleCoverage={detailsOpen && coverageOpen ? () => setCoverageOpen(false) : openCoverage}
           onOpenCoverage={openCoverage}
           technical={technical}
           onToggleTechnical={() => setTechnical((t) => !t)}

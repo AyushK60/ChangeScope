@@ -73,7 +73,13 @@ export function writeRefCache(storage: StorageLike, identity: string, ref: strin
 
 export function readSnapshotFor(storage: StorageLike, identity: string, sha: string): Snapshot | null {
   if (!FULL_SHA.test(sha)) return null
-  return loadGraphSnapshot(cacheKeyFor({ source: 'github', identity, revision: sha }), storage)
+  const hit = loadGraphSnapshot(cacheKeyFor({ source: 'github', identity, revision: sha }), storage)
+  if (!hit) return null
+  const { repository, coverage } = hit.graph
+  if (repository.source !== 'github' || repository.identity !== identity || repository.revision !== sha ||
+      coverage.stats?.filesSkippedByReason['download failed'] ||
+      hit.notes.some(note => note.startsWith('Repository configuration download incomplete'))) return null
+  return hit
 }
 
 /**

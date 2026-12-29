@@ -19,6 +19,7 @@ import {
   parseCommitSha,
   parseBlobBase64,
   parseRepoMeta,
+  requirePublicRepository,
   parseTree,
   parseGitHubUrl,
   type FetchLike,
@@ -46,6 +47,7 @@ export interface IngestOptions {
   maxFiles?: number
   maxFileBytes?: number
   maxTotalBytes?: number
+  signal?: AbortSignal
   fetchLike?: FetchLike
   onQuota?: (quota: Quota) => void
   lookup?: (identity: string, sha: string) => BuildResult | null
@@ -60,11 +62,12 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   const maxFiles = options.maxFiles ?? DEFAULT_MAX_FILES
   const maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES
   const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES
-  const { fetchJson } = createGitHubClientOptions(options.token, options.fetchLike, options.onQuota)
+  const { fetchJson } = createGitHubClientOptions(options.token, options.fetchLike, options.onQuota, options.signal)
   const onProgress = options.onProgress ?? (() => undefined)
 
   onProgress({ stage: 'meta', done: 0, total: 4, message: 'Looking up repository metadata…' })
   const metaResult = await fetchJson(`/repos/${refInput.owner}/${refInput.repo}`)
+  if (options.token?.trim()) requirePublicRepository(metaResult.data)
   const meta = parseRepoMeta(metaResult.data)
   if (!meta) throw new GitHubError('GitHub repository metadata was malformed.', 0)
 
@@ -122,7 +125,8 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
 
   const rootPkg = tree.entries.find(e => e.path === 'package.json' && e.blobSha)
   const rootTs = tree.entries.find(e => e.path === 'tsconfig.json' && e.blobSha)
-  const needed = new Set([...finalSelection, rootPkg, rootTs].map(e => e?.blobSha).filter(Boolean)).size
+  const manifests = [rootPkg, rootTs].filter(entry => (entry?.size ?? 0) <= maxFileBytes)
+  const needed = new Set([...finalSelection, ...manifests].map(e => e?.blobSha).filter(Boolean)).size
   if (treeResult.remaining !== null && needed > treeResult.remaining) {
     const error = new Error('This survey needs ' + needed + ' more GitHub requests. Only ' + treeResult.remaining +
       ' remain. No source downloads started.')
@@ -149,14 +153,16 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   await runWithConcurrency(finalSelection, CONCURRENCY, async (entry) => {
     try {
       const text = await readBlob(entry.blobSha!)
+      const bytes = text == null ? 0 : new TextEncoder().encode(text).length
       if (text == null) failures += 1
-      else if (text.length > maxFileBytes) contentOversized += 1 // enforce budget on the real decoded bytes
-      else if (decodedTotal + text.length > maxTotalBytes) contentOversized += 1 // declared sizes are untrusted; the running decoded budget is authoritative
+      else if (bytes > maxFileBytes) contentOversized += 1 // enforce budget on the real decoded bytes
+      else if (decodedTotal + bytes > maxTotalBytes) contentOversized += 1 // declared sizes are untrusted; the running decoded budget is authoritative
       else {
-        decodedTotal += text.length
+        decodedTotal += bytes
         files.set(entry.path, text)
       }
     } catch (error) {
+      options.signal?.throwIfAborted()
       if (error instanceof GitHubRateLimitError) throw error
       failures += 1 // a failed blob fetch omits that file; coverage reflects it
     }
@@ -176,11 +182,17 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
     // graph build (buildRepositoryGraphFromFiles) — never hardcoded here.
     languages: [],
   }
+  async function readManifest(sha: string, size: number | null | undefined) {
+    if ((size ?? 0) > maxFileBytes) return null
+    const text = await readBlob(sha)
+    return text !== null && new TextEncoder().encode(text).length <= maxFileBytes ? text : null
+  }
   let packageJsonText: string | null = null
   if (rootPkg?.blobSha) {
     try {
-      packageJsonText = await readBlob(rootPkg.blobSha)
+      packageJsonText = await readManifest(rootPkg.blobSha, rootPkg.size)
     } catch (error) {
+      options.signal?.throwIfAborted()
       if (error instanceof GitHubRateLimitError) throw error
       packageJsonText = null // analyzed without package context; noted in coverage
     }
@@ -188,13 +200,15 @@ export async function ingestPublicRepo(input: string, options: IngestOptions = {
   let tsconfigText: string | null = null
   if (rootTs?.blobSha) {
     try {
-      tsconfigText = await readBlob(rootTs.blobSha)
+      tsconfigText = await readManifest(rootTs.blobSha, rootTs.size)
     } catch (error) {
+      options.signal?.throwIfAborted()
       if (error instanceof GitHubRateLimitError) throw error
       tsconfigText = null
     }
   }
 
+  options.signal?.throwIfAborted()
   const build = buildRepositoryGraphFromFiles(repository, files, { packageJsonText, tsconfigText })
   // Additional provenance notes gather bounded-analysis honesty (appended to
   // the graph's OWN coverage so the record travels with the artifact).
