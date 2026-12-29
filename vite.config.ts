@@ -27,6 +27,12 @@ export default defineTestConfig({
   // GitHub Pages project site (https://owner.github.io/repo/). Routing is
   // hash-based, so no server rewrites are needed anywhere.
   base: './',
-  // Avoid CPU contention between the bounded scanner and large graph tests.
-  test: { maxWorkers: 2, minWorkers: 1 },
+  test: {
+    // Only suite files directly in this directory. Imported helpers and
+    // fixtures remain available without collecting nested source trees.
+    include: ['src/tests/*.test.{ts,mjs}'],
+    // Avoid CPU contention between the bounded scanner and large graph tests.
+    maxWorkers: 2,
+    minWorkers: 1,
+  },
 })
