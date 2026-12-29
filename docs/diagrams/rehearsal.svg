@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480" role="img" aria-labelledby="title desc">
+<title id="title">Change Rehearsal</title>
+<desc id="desc">Dashboard imports ApiClient, which imports AuthService, which imports TokenStore. Starting from TokenStore, reverse traversal finds one direct and two indirect candidate dependents.</desc>
+<defs>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" stroke="#E1DACA" fill="none"/></pattern>
+<marker id="red" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#A93717"/></marker>
+<marker id="blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#1F4E79"/></marker>
+</defs>
+<rect x="0" y="0" width="1120" height="480" fill="#F4EFE4" stroke="none" />
+<rect x="0" y="0" width="1120" height="480" fill="url(#grid)" stroke="none" />
+<path d="M30 94H1090M30 456H1090M42 85v18M1078 85v18M42 447v18M1078 447v18" stroke="#91866F" stroke-width="1" fill="none" />
+<circle cx="59" cy="55" r="16" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<path d="M35 55h48M59 31v48" stroke="#A93717" stroke-width="1.5" fill="none" />
+<circle cx="59" cy="55" r="4" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="99" y="68" font-family="Georgia, serif" font-size="44" fill="#1D1A15" text-anchor="start" >Change Rehearsal</text>
+<text x="1077" y="62" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="end" letter-spacing="1">CHANGESCOPE  /  03</text>
+<text x="42" y="139" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="start" letter-spacing="1">01   /   IMPORTS</text>
+<text x="1078" y="139" font-family="Arial, sans-serif" font-size="22" fill="#5C5345" text-anchor="end" >Each arrow points to the imported module.</text>
+<path d="M172 237h226" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="148" y="190" font-family="Georgia, serif" font-size="32" fill="#1D1A15" text-anchor="middle" >Dashboard</text>
+<circle cx="148" cy="237" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<circle cx="148" cy="237" r="10" stroke="#1F4E79" stroke-width="2" fill="#1F4E79"/>
+<text x="148" y="302" font-family="Consolas, monospace" font-size="18" fill="#5C5345" text-anchor="middle" letter-spacing="1">3 HOPS</text>
+<text x="148" y="336" font-family="Arial, sans-serif" font-size="23" fill="#1D1A15" text-anchor="middle" >Indirect</text>
+<path d="M447 237h226" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="423" y="190" font-family="Georgia, serif" font-size="32" fill="#1D1A15" text-anchor="middle" >ApiClient</text>
+<circle cx="423" cy="237" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<circle cx="423" cy="237" r="10" stroke="#1F4E79" stroke-width="2" fill="#1F4E79"/>
+<text x="423" y="302" font-family="Consolas, monospace" font-size="18" fill="#5C5345" text-anchor="middle" letter-spacing="1">2 HOPS</text>
+<text x="423" y="336" font-family="Arial, sans-serif" font-size="23" fill="#1D1A15" text-anchor="middle" >Indirect</text>
+<path d="M722 237h226" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="698" y="190" font-family="Georgia, serif" font-size="32" fill="#1D1A15" text-anchor="middle" >AuthService</text>
+<circle cx="698" cy="237" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<circle cx="698" cy="237" r="10" stroke="#1F4E79" stroke-width="2" fill="#1F4E79"/>
+<text x="698" y="302" font-family="Consolas, monospace" font-size="18" fill="#5C5345" text-anchor="middle" letter-spacing="1">1 HOP</text>
+<text x="698" y="336" font-family="Arial, sans-serif" font-size="23" fill="#1D1A15" text-anchor="middle" >Direct</text>
+<text x="973" y="190" font-family="Georgia, serif" font-size="32" fill="#1D1A15" text-anchor="middle" >TokenStore</text>
+<circle cx="973" cy="237" r="22" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<circle cx="973" cy="237" r="10" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="973" y="302" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="middle" letter-spacing="1">CHANGED</text>
+<text x="973" y="336" font-family="Arial, sans-serif" font-size="23" fill="#A93717" text-anchor="middle" >Start here</text>
+<path d="M973 355v23" stroke="#A93717" stroke-width="2" fill="none" />
+<path d="M973 378H148" stroke="#A93717" stroke-width="2" fill="none" marker-end="url(#red)" stroke-dasharray="7 6"/>
+<text x="42" y="427" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="start" letter-spacing="1">02   /   REVERSE TRAVERSAL</text>
+<text x="1078" y="427" font-family="Arial, sans-serif" font-size="22" fill="#5C5345" text-anchor="end" >Follow incoming edges to find candidates for verification.</text>
+</svg>

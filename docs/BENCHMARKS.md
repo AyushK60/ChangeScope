@@ -1,156 +1,51 @@
-# Engine benchmarks (M7)
+# Local analysis benchmarks
 
-Practical measurements of the pure engine on deterministic synthetic
-repositories. Measured on demand; **never part of `npm test`**. The numbers are
-observations on one machine, not guarantees.
+How long does it take to get from a selected repository to a map, then to a list of files worth checking? These are production preview measurements on synthetic TypeScript sources. Each cell is the median of three runs, rounded to milliseconds.
 
-## Command
+| Files | Source bytes | Edges | Input | Processing | Graph | Search | Rehearsal |
+| ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |
+| 100 | 161,249 | 84 | Folder | 275 | 895 | 7 | 36 |
+| 100 | 161,249 | 84 | ZIP | 323 | 922 | 6 | 36 |
+| 500 | 812,489 | 424 | Folder | 1,028 | 1,731 | 8 | 54 |
+| 500 | 812,489 | 424 | ZIP | 890 | 1,637 | 8 | 56 |
+| 1,000 | 1,626,659 | 849 | Folder | 1,994 | 2,889 | 8 | 66 |
+| 1,000 | 1,626,659 | 849 | ZIP | 1,638 | 2,480 | 7 | 67 |
+| 3,000 | 4,914,859 | 2,549 | Folder | 6,026 | 8,728 | 9 | 134 |
+| 3,000 | 4,914,859 | 2,549 | ZIP | 4,659 | 7,190 | 11 | 129 |
 
-```bash
-npx vite-node scripts/bench-engine.ts                     # 100/300/1k/3k/10k, 5 runs each
-npx vite-node scripts/bench-engine.ts --sizes=3000 --runs=3  # narrower run
+**Environment** · 29 December 2026 · Windows 11 Home (10.0.26300) · Intel Core i7-14650HX (16 cores, 24 threads) · 23.7 GiB visible RAM · Node.js 24.22.0 · headless Microsoft Edge 159.0.4402.78, 1440 × 900, reduced motion, SwiftShader enabled.
+
+## How to read the numbers
+
+- **Processing** starts at the file input’s change event and ends when the worker returns the graph. It includes worker startup, reading, decompression where applicable, scanning, resolution, graph construction and message transfer.
+- **Graph** starts at the same event. It ends one animation frame after observing a canvas inside the graph container. This includes processing and the first load of the explorer’s JavaScript and CSS from localhost. The file picker, directory enumeration before the event, page load and subsequent camera animation are outside this interval.
+- **Search** starts when the full path `g0/module0000.ts` is entered in one input event. **Rehearsal** starts at the click after selecting the first hit. Both end one animation frame after observing the corresponding result element. Frame boundaries affect short timings. These are UI readiness estimates, not display latency measurements.
+
+The [browser benchmark](../scripts/bench-browser.mjs) generates the same source tree as a folder and a compressed ZIP. Ten directories contain a long chain (50% of files), additional importers of the chain’s first module (25%), a separate cycle (10%) and isolated files (15%). Each file contains 16 short functions. The script checks module, import and candidate counts, including 2,249 candidates for the shared module at 3,000 files.
+
+Each analysis starts in a fresh browser context without a cached graph. The browser process is reused and the OS file cache may be warm. The fixture is written just before the runs. Results exclude live GitHub requests and real repository variation. Larger files, denser graphs, additional groups and background load can change the timings. The [local reader](../src/ingest/local/read.ts) caps input at 3,000 source files, 256 KiB per file and 6 MiB total including resolution manifests.
+
+## Reproduce
+
+From the project root with Node.js 24 and Microsoft Edge installed, use a free loopback port 4291. The two optional packages go in the ignored `tmp` directory.
+
+```sh
+npm ci
+npm run build
+npm install --prefix tmp --no-save --no-audit --no-fund playwright-core@1.66.1 fflate@0.8.4
+node scripts/bench-browser.mjs
 ```
 
-The script builds each repository with `buildRepositoryGraphFromFiles` (real
-source strings, real scan + resolution), then times every step separately. It
-prints median (max) per step. No dependency is added; `vite-node` ships with the
-existing Vitest install.
+Output columns are file count, input type, source bytes, processing, graph, search and rehearsal. Fixtures are temporary. No source is executed.
 
-## Machine and date
+For a separate CPU-oriented measurement, run `npx vite-node scripts/bench-engine.ts --sizes=100,1000,3000 --runs=3`. The [engine benchmark](../scripts/bench-engine.ts) uses a different, seeded graph with multiple imports per file and times individual algorithms in Node. It excludes the browser and file I/O. On the same machine, three-run medians were as follows.
 
-- Date: 2026-11-19
-- OS: Windows 10.0.26300 (x64), Intel Core i7-14650HX, 24 logical cores, 23.7 GB RAM
-- Node: v24.22.0 (Vite-node runner), runs per size: 5
+| Modules | Imports | Scan, resolve and build | Layout and universe | Rehearsal |
+| ---: | ---: | ---: | ---: | ---: |
+| 100 | 173 | 13.6 ms | 9.4 ms | 3.0 ms |
+| 1,000 | 1,935 | 105 ms | 245 ms | 29.8 ms |
+| 3,000 | 5,870 | 265 ms | 1.91 s | 80.4 ms |
 
-## Synthetic shape
+Both benchmarks ran alongside other development workloads. The cost of layout depends on the number of groups as well as the number of modules. Pairwise relaxation does a fixed number of passes over all pairs of groups.
 
-Seeded (mulberry32), 10 modules per directory, ~3 imports per module: sibling
-imports, cross-area imports, a few high fan-in hubs, a cycle every 37th module,
-plus external (`lodash`) and unresolved specifiers. The 10k row had 10,000
-nodes · 19,628 edges · 2,482 unresolved · 3 cycles. Both a base and a mutated
-variant (one changed file, one added module) are built per repetition so the
-diff/guardrail timings compare real graphs.
-
-## Results (median, max)
-
-| modules | scan+resolve+build | validate | index | SCC | metrics | layout+universe | rehearsal | diff | guardrails | graph JSON | snapshot | heap |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 100 | 4.6 ms (22.2) | 0.3 ms | 0.2 ms | 0.2 ms | 0.9 ms | 3.3 ms (12.8) | 2.6 ms | 1.1 ms | 0.1 ms | 66 KB | 66 KB | 28.8 MB |
-| 300 | 16.0 ms (19.7) | 0.7 ms | 0.3 ms | 0.4 ms | 1.6 ms | 13.0 ms (15.1) | 2.3 ms | 3.5 ms | 0.2 ms | 208 KB | 209 KB | 33.5 MB |
-| 1,000 | 74.0 ms (85.1) | 1.5 ms | 1.4 ms | 1.2 ms | 5.4 ms | 77.2 ms (88.9) | 10.0 ms | 13.7 ms | 0.3 ms | 704 KB | 704 KB | 51.4 MB |
-| 3,000 | 669 ms (702) | 7.4 ms | 4.6 ms | 4.3 ms | 26.2 ms | 779 ms (867) | 45.7 ms | 79.8 ms | 1.9 ms | 2,149 KB | 2,149 KB | 94.7 MB |
-| 10,000 | 3.47 s (7.31) | 17.5 ms | 15.7 ms | 17.4 ms | 74.0 ms | 4.89 s (6.60) | 165 ms | 533 ms (691) | 4.1 ms | 7,205 KB | 7,205 KB | 207.9 MB |
-
-**160-file ingest cap path (the real product limit), in memory:** scan + resolve
-+ build 8.6 ms (11.0), 160 nodes / 290 edges, graph JSON 114 KB.
-
-## Reading
-
-- **Interactive up to ~3,000 modules**: at 1,000 modules the whole measured
-  pipeline (build + validate + index + SCC + metrics + layout + rehearsal + diff
-  + guardrails) is ~190 ms; at 3,000 it is ~1.6 s, split almost entirely between
-  graph build (0.67 s) and overview layout (0.78 s). No single engine step
-  exceeds 1 s median at 3,000, and the slowest maximum observed was 0.87 s.
-- **10,000 modules is not interactive**: build 3.5 s and layout 4.9 s per pass,
-  and the snapshot is 7.2 MB. A module count that large is outside what the
-  product ingests anyway (capped at 160 files per analysis), so it is reported
-  as a scaling observation, not a supported size.
-- **The product's stated practical limit is the ingest cap, not the engine**:
-  160 analyzed files cost ~9 ms to build and produce a ~114 KB snapshot, so the
-  cap is enforced for honesty about coverage and API cost, not for performance.
-- Node heap grows roughly linearly (28 MB at 100 → 208 MB at 10,000). Heap is
-  sampled without a forced GC, so it overstates live memory slightly.
-
-## Optimization made in M7 (before → after)
-
-The first 5-run measurement showed `layout+universe` at **2.93 s median at 3,000
-modules** (3.98 s max), over the 1 s budget, and at 520 ms at 1,000. Two causes:
-
-1. `moduleLayout` recomputed the 420-iteration group-anchor relaxation that
-   `buildUniverse` had just computed — the work was done twice per layout.
-2. The relaxation itself did `Map.get/set` on every pairwise force inside
-   O(G² × 420) iterations.
-
-Fixes: `moduleLayout` accepts the anchors computed by the caller (buildUniverse
-passes them), and the relaxation now uses numeric typed arrays while preserving
-the exact iteration order and arithmetic. After: **779 ms median at 3,000**
-(867 ms max) and **77 ms at 1,000** — a 3.8× and 6.7× improvement with identical
-layout geometry (the layout/universe tests still pass unchanged).
-
-## localStorage quota implication
-
-The snapshot column is the character count of the payload `saveGraphSnapshot`
-writes (identity, revision, graph, notes). Browsers apply a ~5 MB quota per
-origin (some count UTF-16 code units, i.e. ~2 bytes per character), so:
-
-- 160 files → ~114 KB, comfortably cached (the normal case);
-- 1,000 modules → ~704 KB, cached;
-- 3,000 modules → ~2.1 MB, cached near but under a 5 MB quota;
-- ~7,000 modules → ~5 MB, at the edge; 10,000 modules → 7.2 MB, refused.
-
-`saveGraphSnapshot` returns `{ saved: false, reason }` when storage refuses the
-write (quota or private mode) and the analysis stays usable in-session; it never
-throws. That path is covered by a fake storage that throws
-`QuotaExceededError` in `src/tests/negative-json.test.ts` ("a storage that
-refuses writes degrades to a typed refusal"). The index metadata write is also
-best-effort, so a full quota degrades the cache, not the app.
-
-## Browser render (M7)
-
-Measured in a real (headless) browser over CDP by
-`scripts/e2e-m7-perf.mjs` on the M5 large-graph fixture: ~307 generated code
-files served as SIMULATED GitHub responses, capped at the product's real
-160-file ingest limit. Run date 2026-11-19; same machine as the engine table
-above (Windows 10.0.26300, i7-14650HX, 23.7 GB RAM); headless Edge
-(`--headless=new`, GPU disabled), 1440×1000, Node v24.22.0. **No real GitHub
-request is made** — the fixture is generated, labelled SIMULATED in the
-results JSON.
-
-| measurement | value |
-|---|---|
-| submit → graph canvas painted | 719 ms and 1,105 ms across two runs (cold vs warm Vite transform cache; run-to-run variance is real, treat ±400 ms as noise) |
-| submit → loaded chip (full ingest incl. decode + parse + build + first render) | 776 ms and 1,114 ms |
-| hover → tooltip visible (median of 5) | 14 ms and 30 ms across the two runs (includes CDP round-trips) |
-| frame times over ~3 s of driven wheel-zoom + drag-pan (181 samples) | median 16.7 ms · p95 33.3 ms · worst 50.1 ms |
-| rehearsal: click → card / → details panel | 364 ms / 804 ms |
-| compare run: Run → panel (160-file union, small diff) | 1,456 ms |
-| JS heap (`performance.memory`, before → after the whole run) | 10.5 MB → 38.3 MB (+27.8 MB) |
-
-**Honest reading**
-
-- At 160 modules the interactive tier holds up: the frame-time median sits at
-  one 60 Hz frame and p95 at roughly two, during *continuous* synthetic
-  zoom/pan. We do not claim 60 fps on real displays — headless compositing
-  with GPU disabled is not a display, and the p95 tail (33–50 ms) reflects the
-  camera-driven re-layout of the aggregate tier under worst-case input. There
-  is no invented threshold here: no gate requires a specific fps, and we did
-  not retrofit one. Because the median/p95 are not clearly poor, no hot-spot
-  optimization was made in this step; the engine-side layout fix (3.8×) above
-  already removed the dominant cost.
-- Rehearsal (364 ms to the candidate card on a hub with >100 dependents) and a
-  160-file comparison (1.5 s over the capped union, simulated zero-latency
-  network) stay interactive.
-- The heap grows ~28 MB across a full session (load + pan/zoom + rehearsal +
-  compare). `performance.memory` cannot force GC, so this is an upper-bound
-  observation, not a leak diagnosis.
-- Dist sizes after M7: **639.89 kB JS (185.89 kB gzip) + 69.74 kB CSS
-  (12.00 kB gzip)** in one application chunk plus the index. Compare, Tour and
-  Coverage were deliberately **not** lazy-loaded: they render inside the
-  explorer shell, the split would move tens of kB at most, and every E2E flow
-  depends on their synchronous mount — an async boundary late in the release
-  buys little and risks the verified flows. The pre-existing Vite
-  chunk-size warning stays visible for exactly this reason.
-- Not measured: real-display latency, GPU-accelerated compositing, pointer
-  fidelity on trackpads, and behavior under thermal throttling.
-
-## Not measured here (engine section)
-
-- Real GitHub ingest latency (network-bound; Part B / real comparisons).
-- Memory with a forced GC.
-- (Measured as of 2026-11-19, see "Browser render" above: browser frame cost,
-  ingest-to-first-paint, hover latency, rehearsal/compare latency, and
-  unforced-GC heap growth. Still open: real-display latency and GPU compositing.)
-
-## Local folder and ZIP checks through M15
-
-On Windows with Chromium 134, one production run on generated TypeScript sources reached 1,000 modules in 1.11 s from a folder and 0.86 s from ZIP. At 3,000 modules it took 2.80 s and 2.57 s respectively. Both formats produced 2,549 edges and 2,249 candidate dependents on the larger fixture. The folder and ZIP views of ChangeScope’s development source tree agreed on 176 modules and 529 imports. These are individual measurements.
+An earlier engine run on 3,000 modules found that group layout dominated the time to construct the map. Reusing anchors and replacing repeated map lookups in the [relaxation loop](../src/graph/layout.ts) with numeric arrays reduced the five-run median for layout and universe construction from 2.93 s to 779 ms. This historical measurement uses many more groups than the ten-directory browser fixture.

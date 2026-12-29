@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="745" viewBox="0 0 1120 745" role="img" aria-labelledby="title desc">
+<title id="title">Source analysis pipeline</title>
+<desc id="desc">Files pass through bounded intake, static scanning and resolution. Importers point to their dependencies. Coverage and evidence travel with the graph. No repository code is run.</desc>
+<defs>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" stroke="#E1DACA" fill="none"/></pattern>
+<marker id="red" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#A93717"/></marker>
+<marker id="blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#1F4E79"/></marker>
+</defs>
+<rect x="0" y="0" width="1120" height="745" fill="#F4EFE4" stroke="none" />
+<rect x="0" y="0" width="1120" height="745" fill="url(#grid)" stroke="none" />
+<path d="M30 94H1090M30 721H1090M42 85v18M1078 85v18M42 712v18M1078 712v18" stroke="#91866F" stroke-width="1" fill="none" />
+<circle cx="59" cy="55" r="16" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<path d="M35 55h48M59 31v48" stroke="#A93717" stroke-width="1.5" fill="none" />
+<circle cx="59" cy="55" r="4" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="99" y="68" font-family="Georgia, serif" font-size="44" fill="#1D1A15" text-anchor="start" >Source analysis pipeline</text>
+<text x="1077" y="62" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="end" letter-spacing="1">CHANGESCOPE  /  02</text>
+<rect x="42" y="125" width="1036" height="165" fill="#FBF7EE" stroke="#91866F" />
+<path d="M44 125v165" stroke="#1F4E79" stroke-width="5" fill="none" />
+<text x="128" y="214" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">INTAKE</text>
+<path d="M206 142v131" stroke="#91866F" stroke-width="1" fill="none" />
+<path d="M252 162v30" stroke="#1F4E79" stroke-width="2" fill="none" />
+<circle cx="252" cy="148" r="17" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="155" font-family="Arial, sans-serif" font-size="20" fill="#1F4E79" text-anchor="middle" >1</text>
+<text x="295" y="157" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Input</text>
+<text x="537" y="155" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Folder, ZIP, GitHub tree or local Git revision</text>
+<path d="M252 221v30" stroke="#1F4E79" stroke-width="2" fill="none" />
+<circle cx="252" cy="207" r="17" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="214" font-family="Arial, sans-serif" font-size="20" fill="#1F4E79" text-anchor="middle" >2</text>
+<text x="295" y="216" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Validation</text>
+<text x="537" y="214" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Check paths, archive structure or remote metadata</text>
+<path d="M252 280v30" stroke="#1F4E79" stroke-width="2" fill="none" />
+<circle cx="252" cy="266" r="17" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="273" font-family="Arial, sans-serif" font-size="20" fill="#1F4E79" text-anchor="middle" >3</text>
+<text x="295" y="275" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Selection</text>
+<text x="537" y="273" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Filter paths and enforce file and byte limits</text>
+<rect x="42" y="302" width="1036" height="165" fill="#FBF7EE" stroke="#91866F" />
+<path d="M44 302v165" stroke="#A93717" stroke-width="5" fill="none" />
+<text x="128" y="391" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="middle" letter-spacing="1">GRAPH</text>
+<path d="M206 319v131" stroke="#91866F" stroke-width="1" fill="none" />
+<path d="M252 339v30" stroke="#A93717" stroke-width="2" fill="none" />
+<circle cx="252" cy="325" r="17" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="332" font-family="Arial, sans-serif" font-size="20" fill="#A93717" text-anchor="middle" >4</text>
+<text x="295" y="334" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Reading</text>
+<text x="537" y="332" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Decode selected files and collect configuration</text>
+<path d="M252 398v30" stroke="#A93717" stroke-width="2" fill="none" />
+<circle cx="252" cy="384" r="17" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="391" font-family="Arial, sans-serif" font-size="20" fill="#A93717" text-anchor="middle" >5</text>
+<text x="295" y="393" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Static scanning</text>
+<text x="537" y="391" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Find imports in JS, TS and Python source text</text>
+<path d="M252 457v30" stroke="#A93717" stroke-width="2" fill="none" />
+<circle cx="252" cy="443" r="17" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="450" font-family="Arial, sans-serif" font-size="20" fill="#A93717" text-anchor="middle" >6</text>
+<text x="295" y="452" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Resolution</text>
+<text x="537" y="450" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Match files and record unresolved imports</text>
+<rect x="42" y="479" width="1036" height="165" fill="#FBF7EE" stroke="#91866F" />
+<path d="M44 479v165" stroke="#3F6B46" stroke-width="5" fill="none" />
+<text x="128" y="568" font-family="Consolas, monospace" font-size="18" fill="#3F6B46" text-anchor="middle" letter-spacing="1">USE</text>
+<path d="M206 496v131" stroke="#91866F" stroke-width="1" fill="none" />
+<path d="M252 516v30" stroke="#3F6B46" stroke-width="2" fill="none" />
+<circle cx="252" cy="502" r="17" stroke="#3F6B46" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="509" font-family="Arial, sans-serif" font-size="20" fill="#3F6B46" text-anchor="middle" >7</text>
+<text x="295" y="511" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Directed graph</text>
+<text x="537" y="509" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Link each importer to its target and retain evidence</text>
+<path d="M252 575v30" stroke="#3F6B46" stroke-width="2" fill="none" />
+<circle cx="252" cy="561" r="17" stroke="#3F6B46" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="568" font-family="Arial, sans-serif" font-size="20" fill="#3F6B46" text-anchor="middle" >8</text>
+<text x="295" y="570" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Analysis</text>
+<text x="537" y="568" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Trace dependents, find cycles or compare graphs</text>
+<circle cx="252" cy="620" r="17" stroke="#3F6B46" stroke-width="2" fill="#FBF7EE"/>
+<text x="252" y="627" font-family="Arial, sans-serif" font-size="20" fill="#3F6B46" text-anchor="middle" >9</text>
+<text x="295" y="629" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="start" >Presentation</text>
+<text x="537" y="627" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Explore the map or export a report</text>
+<text x="560" y="690" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="middle" >Coverage records what the analysis could see. The scanners never run the source code.</text>
+</svg>

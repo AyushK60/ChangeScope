@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="585" viewBox="0 0 1120 585" role="img" aria-labelledby="title desc">
+<title id="title">Architecture Time Machine</title>
+<desc id="desc">Local Git history bundles or GitHub snapshots are validated and presented in the supplied order. The example has five samples. A missing third sample prevents differences on either side. Only A to B and D to E are compared.</desc>
+<defs>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" stroke="#E1DACA" fill="none"/></pattern>
+<marker id="red" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#A93717"/></marker>
+<marker id="blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#1F4E79"/></marker>
+</defs>
+<rect x="0" y="0" width="1120" height="585" fill="#F4EFE4" stroke="none" />
+<rect x="0" y="0" width="1120" height="585" fill="url(#grid)" stroke="none" />
+<path d="M30 94H1090M30 561H1090M42 85v18M1078 85v18M42 552v18M1078 552v18" stroke="#91866F" stroke-width="1" fill="none" />
+<circle cx="59" cy="55" r="16" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<path d="M35 55h48M59 31v48" stroke="#A93717" stroke-width="1.5" fill="none" />
+<circle cx="59" cy="55" r="4" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="99" y="68" font-family="Georgia, serif" font-size="44" fill="#1D1A15" text-anchor="start" >Architecture Time Machine</text>
+<text x="1077" y="62" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="end" letter-spacing="1">CHANGESCOPE  /  04</text>
+<rect x="42" y="121" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="200" y="160" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Pin revisions</text>
+<text x="200" y="195" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Local Git or GitHub refs</text>
+<path d="M358 169h42" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="402" y="121" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="560" y="160" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Validate</text>
+<text x="560" y="195" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Bundle or snapshot</text>
+<path d="M718 169h42" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="762" y="121" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="920" y="160" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Order frames</text>
+<text x="920" y="195" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Keep the supplied order</text>
+<text x="42" y="263" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="start" letter-spacing="1">EXAMPLE   /   FIVE SAMPLES</text>
+<path d="M42 345H1078" stroke="#91866F" stroke-width="1" fill="none" stroke-dasharray="7 6"/>
+<path d="M152 345h167" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="236" y="332" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">DIFF</text>
+<circle cx="128" cy="345" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="128" y="353" font-family="Arial, sans-serif" font-size="22" fill="#1F4E79" text-anchor="middle" >A</text>
+<text x="128" y="404" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="middle" >Ready</text>
+<circle cx="344" cy="345" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="344" y="353" font-family="Arial, sans-serif" font-size="22" fill="#1F4E79" text-anchor="middle" >B</text>
+<text x="344" y="404" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="middle" >Ready</text>
+<circle cx="560" cy="345" r="22" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<text x="560" y="353" font-family="Arial, sans-serif" font-size="22" fill="#A93717" text-anchor="middle" >C</text>
+<text x="560" y="404" font-family="Arial, sans-serif" font-size="22" fill="#A93717" text-anchor="middle" >Missing</text>
+<path d="M800 345h167" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="884" y="332" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">DIFF</text>
+<circle cx="776" cy="345" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="776" y="353" font-family="Arial, sans-serif" font-size="22" fill="#1F4E79" text-anchor="middle" >D</text>
+<text x="776" y="404" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="middle" >Ready</text>
+<circle cx="992" cy="345" r="22" stroke="#1F4E79" stroke-width="2" fill="#FBF7EE"/>
+<text x="992" y="353" font-family="Arial, sans-serif" font-size="22" fill="#1F4E79" text-anchor="middle" >E</text>
+<text x="992" y="404" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="middle" >Ready</text>
+<path d="M344 413v17H776V413" stroke="#A93717" stroke-width="1.5" fill="none" stroke-dasharray="7 6"/>
+<rect x="454" y="414" width="212" height="31" fill="#FBF7EE" stroke="none" />
+<text x="560" y="436" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="middle" letter-spacing="1">NO COMPARISON</text>
+<path d="M42 469H1078" stroke="#91866F" stroke-width="1" fill="none" />
+<text x="42" y="508" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="start" >Evolution summary</text>
+<text x="42" y="541" font-family="Arial, sans-serif" font-size="22" fill="#5C5345" text-anchor="start" >Inspect modules, imports and cycles. Only adjacent ready frames contribute changes.</text>
+</svg>

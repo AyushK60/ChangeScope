@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="656" viewBox="0 0 1120 656" role="img" aria-labelledby="title desc">
+<title id="title">Privacy and data boundaries</title>
+<desc id="desc">The browser processes selected local files in a worker. Only GitHub operations use the GitHub API. The browser may store GitHub graphs, ref mappings, rules and preferences. CLI analysis uses local files or Git. Reports and history may reveal sensitive metadata.</desc>
+<defs>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" stroke="#E1DACA" fill="none"/></pattern>
+<marker id="red" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#A93717"/></marker>
+<marker id="blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#1F4E79"/></marker>
+</defs>
+<rect x="0" y="0" width="1120" height="656" fill="#F4EFE4" stroke="none" />
+<rect x="0" y="0" width="1120" height="656" fill="url(#grid)" stroke="none" />
+<path d="M30 94H1090M30 632H1090M42 85v18M1078 85v18M42 623v18M1078 623v18" stroke="#91866F" stroke-width="1" fill="none" />
+<circle cx="59" cy="55" r="16" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<path d="M35 55h48M59 31v48" stroke="#A93717" stroke-width="1.5" fill="none" />
+<circle cx="59" cy="55" r="4" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="99" y="68" font-family="Georgia, serif" font-size="44" fill="#1D1A15" text-anchor="start" >Privacy and data boundaries</text>
+<text x="1077" y="62" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="end" letter-spacing="1">CHANGESCOPE  /  05</text>
+<rect x="42" y="122" width="670" height="355" fill="#EAF0F1" stroke="#1F4E79" stroke-dasharray="7 6"/>
+<text x="68" y="157" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="start" letter-spacing="1">BROWSER   /   ON DEVICE</text>
+<rect x="67" y="179" width="282" height="112" fill="#FBF7EE" stroke="#91866F" />
+<text x="208" y="214" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="middle" >Local worker</text>
+<text x="208" y="246" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Folder or ZIP</text>
+<text x="208" y="274" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >No source upload</text>
+<rect x="392" y="179" width="294" height="112" fill="#FBF7EE" stroke="#91866F" />
+<text x="539" y="214" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="middle" >GitHub client</text>
+<text x="539" y="246" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Quota and revisions</text>
+<text x="539" y="274" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Token in memory only</text>
+<path d="M687 223H777" stroke="#A93717" stroke-width="2" fill="none" marker-end="url(#red)" />
+<path d="M778 246H688" stroke="#A93717" stroke-width="2" fill="none" marker-end="url(#red)" />
+<rect x="779" y="122" width="299" height="169" fill="#FBF7EE" stroke="#A93717" />
+<text x="928" y="157" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="middle" letter-spacing="1">NETWORK</text>
+<text x="928" y="209" font-family="Georgia, serif" font-size="28" fill="#1D1A15" text-anchor="middle" >api.github.com</text>
+<text x="928" y="245" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Public repositories</text>
+<text x="928" y="273" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >and quota responses</text>
+<path d="M208 291v40" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<path d="M539 291v40" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="67" y="333" width="619" height="114" fill="#FBF7EE" stroke="#91866F" />
+<text x="377" y="374" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >In-memory graph and analysis</text>
+<text x="377" y="415" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >User downloads can include paths and import evidence.</text>
+<path d="M686 390H777" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<path d="M778 407H687" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="779" y="325" width="299" height="152" fill="#FBF7EE" stroke="#1F4E79" />
+<text x="928" y="357" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">BROWSER STORAGE</text>
+<text x="928" y="394" font-family="Arial, sans-serif" font-size="21" fill="#1D1A15" text-anchor="middle" >GitHub snapshots,</text>
+<text x="928" y="423" font-family="Arial, sans-serif" font-size="21" fill="#1D1A15" text-anchor="middle" >ref mappings, rules</text>
+<text x="928" y="452" font-family="Arial, sans-serif" font-size="21" fill="#1D1A15" text-anchor="middle" >and tour preference</text>
+<rect x="42" y="514" width="1036" height="91" fill="#FBF7EE" stroke="#91866F" />
+<text x="140" y="566" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">LOCAL CLI</text>
+<path d="M230 530v59" stroke="#91866F" stroke-width="1" fill="none" />
+<text x="265" y="552" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="start" >Files or local Git objects</text>
+<path d="M515 545h61" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<text x="608" y="552" font-family="Arial, sans-serif" font-size="22" fill="#1D1A15" text-anchor="start" >Analysis, reports and history bundles</text>
+<text x="265" y="583" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="start" >Open a history bundle in the browser to explore it locally.</text>
+</svg>

@@ -1,136 +1,56 @@
-# ChangeScope architecture decision record — v0.1 (M0)
+# How ChangeScope builds a map
 
-## Scope of this document
+The unit of analysis is a file. A graph records the relationships the scanners can support with evidence. The camera, selected modules and layout are separate state. That lets a browser session and a terminal command answer the same dependency question without either depending on a particular rendering.
 
-M0 decisions that later milestones build on: frontend stack, graph renderer selection, and the
-separation between graph data (pure, testable) and graph rendering (interactive). Product scope
-itself lives in `docs/PRODUCT_SPEC.md`; edge semantics in `docs/GRAPH_SCHEMA.md`.
+![Browser and CLI inputs converge on a shared analysis core and diverge into presentation and export](diagrams/system.svg)
 
-## Stack
+## System boundaries
 
-| Layer | Choice | Why |
-| --- | --- | --- |
-| UI framework | React 19 + TypeScript (strict) | Contract-ready typing for the graph schema; broad tooling |
-| Build/dev server | Vite 7 | Fast local-first workflow; no backend in M1 |
-| Renderer | **Sigma.js 3 + Graphology** | See comparison below |
-| Unit tests | Vitest 3 | Runs the same TypeScript graph code the UI uses, headlessly |
-| Lint / types | ESLint 9 (flat config, typescript-eslint) + `tsc` | `npm run lint` / `npm run typecheck` are separate gates |
+| Boundary | Responsibility | Starting point |
+|---|---|---|
+| React application | Routing, session changes and interaction state | [Root](../src/Root.tsx), [analysis store](../src/state/analysisStore.ts), [navigation](../src/state/navigation.ts) |
+| Browser inputs | Read selected files in a worker or request pinned GitHub objects | [Local runner](../src/ingest/local/run.ts), [GitHub intake](../src/ingest/ingest.ts) |
+| Node CLI | Read folders or committed Git objects, enforce process limits and return exit codes | [Command dispatcher](../cli/main.mjs), [Git adapter](../cli/git.mjs) |
+| Shared TypeScript | Build a graph, traverse it, compare revisions and prepare reports | [Graph builder](../src/ingest/buildGraph.ts), [CLI engine imports](../cli/engine.ts) |
+| Presentation | Render an interactive map or serialize a document | [Graph view](../src/components/GraphView.tsx), [report model](../src/report/model.ts) |
 
-## Renderer comparison (evaluated for M1+, thousands of directed relationships)
+Vite builds the browser application and its module worker. The [CLI build](../cli/build.mjs) bundles the shared engine separately. The browser does not need a running analysis service. Local Git access belongs to the CLI.
 
-Factual comparison of the three candidates. Licensing from each project's published license text.
+## From source to evidence
 
-| Criterion | Sigma.js 3 + Graphology | Cytoscape.js | React Flow (xyflow) |
-| --- | --- | --- | --- |
-| Rendering | WebGL 2 (canvas fallback); built for large-graph exploration; commonly used with 10k+ nodes/edges | HTML5 canvas; comfortable in the low thousands of elements, needs edge culling beyond that | SVG edges + DOM nodes; excellent for editors, DOM cost per node limits dense graphs |
-| Data model | Graphology: standalone typed graph model + algorithms; usable headlessly in Node/tests, independent of any renderer | Model lives inside the Cytoscape instance (headless mode exists but ecosystem centers on the visual instance) | Flow-model keyed to React nodes; graph theory is out of scope |
-| Drill-down / semantic zoom | Not built in (by design); we own a semantic state machine (overview → group → module) and rebuild the rendered subgraph per level | Built-in layouts and element show/hide; drill-down typically via style/visibility filtering | Node/edge show/hide trivial; strongest for app-style panels rather than dense exploration |
-| Direction encoding | Edge color/width programmable; no built-in arrowheads (trade-off accepted, see below) | Built-in `target-arrow-shape` arrowheads | Trivial (SVG markers) |
-| React integration | Thin: own `useEffect` lifecycle around Sigma instance (~150 LOC), no wrapper dependency needed | Community wrappers of varying maintenance | Native React |
-| License | Sigma.js MIT; Graphology MIT | MIT | MIT core (attribution requested; paid Pro components optional) |
+![Source analysis from input validation and bounded selection through scanning and resolution to a graph with coverage](diagrams/pipeline.svg)
 
-### Decision: Sigma.js 3 + Graphology
+1. **Select a bounded input.** Folder and ZIP imports normalize paths, remove a common wrapper and sort by path. Root manifests get priority within the byte budget so aliases can resolve. Stable ordering makes repeated selections predictable, though a truncated alphabetical sample can overrepresent some directories.
+2. **Read data only.** The page enumerates dropped entries and sends browser `File` objects to a module worker. The worker reads, decodes, scans and builds the graph. Cancellation or timeout terminates it. This isolates the work from UI events at the cost of transferring the result back to the page. The worker is a scheduling boundary. It does not sandbox untrusted code.
+3. **Resolve imports against selected files.** JS/TS and Python have separate scanners and resolvers. A relative path outside the selection cannot become a target. Imported packages can be classified as external. The graph retains unresolved references and coverage so a reviewer can distinguish missing evidence from a genuinely sparse module.
+4. **Build indexes.** The [graph contract](GRAPH_SCHEMA.md) keeps stable project-relative identifiers and typed edges. [Indexes](../src/graph/graphUtils.ts) make incoming and outgoing lookups available without rescanning the edge list for each hop. Groups summarize the selection. Containment and aggregated drawing lines do not enter the import graph.
 
-Rationale:
+For a single GitHub survey, metadata and the default branch commit identify the pinned snapshot. A cache hit avoids tree and blob downloads. On a miss the tree provides sizes and blob IDs. Identical IDs share one request. When GitHub reports the remaining budget, the client can stop before source downloads. Late responses from a superseded session cannot replace the active graph. See [privacy and cache behavior](SECURITY.md).
 
-1. **Performance headroom.** The product promise is "thousands of directed relationships" that stay
-   interactive; WebGL rendering is the only one of the three designed for that scale first.
-2. **Testable data model.** `docs/GRAPH_SCHEMA.md` requires graph data independent of layout and
-   rendering, and traversals reused by UI and tests. Graphology is a plain data structure we can
-   instantiate in Vitest without a DOM; the reverse-impact traversals used by the UI are the same
-   functions the tests exercise.
-3. **Deterministic layouts.** Force-directed animation fights reproducible screenshots and tests.
-   Neither Sigma nor the contract demands it: we compute deterministic layouts in-repo (rings by
-   semantic role), so identical input always yields identical geometry.
-4. **License-clean.** MIT across the board.
+## Rehearsing a change
 
-Accepted trade-offs (revisited if they bite):
+![Reverse traversal finds candidate importers and forward paths explain why they appear](diagrams/rehearsal.svg)
 
-- **No built-in arrowheads.** Direction is encoded by (a) the legend "`A -> B` means A imports B",
-  (b) edge color once a module is focused — cyan for outgoing imports, amber for incoming
-  dependents — and (c) exact incoming/outgoing lists in the inspector. If arrowheads become
-  necessary, `@sigma/edge-arrow` is a drop-in candidate to evaluate.
-- **Lower-level styling** than Cytoscape/React Flow; we own label budget and interaction glue.
+Given `checkout → price → currency`, changing `currency` puts `price` one hop away and `checkout` two hops away. [Rehearsal](../src/graph/rehearsal.ts) starts a breadth-first search from all changes together. Distance means the shortest distance to **any** changed module. Adding `price` to the change moves `checkout` into the first bucket.
 
-## Module layout (code architecture)
+For each candidate, only edges leading one step closer to a change contribute to a shortest explanation. This prevents cycles from producing infinite paths. The engine counts these routes separately from the bounded set it displays. Evidence follows the original import direction. A test reached via imports and a test with a matching filename appear separately because the latter provides weaker evidence.
 
-```
-src/
-  graph/        pure data layer: types, validation, traversal, metrics, layout, view models,
-                search, groupColors (derived palette), plainLanguage (dual-audience terms),
-                legend (legend model + emphasis rules), universe (persistent space + presentations)
-  fixtures/     synthetic RepositoryGraph (clearly labeled, evidence origin 'synthetic-fixture')
-  state/        navigation state machine (pure reducers, unit-tested)
-  lib/          cameraTween (rAF-independent camera animation),
-                transitionPlayer (cancellable staggered attribute tweens)
-  components/   React shell: Root (hash routing), Landing, graph pane (persistent universe
-                renderer), floating legend, contextual card, details panel, breadcrumbs, search
-```
+[Structural analysis](../src/graph/insights/index.ts) and [traversal](../src/graph/traversal.ts) expose connectivity and cycles. A strongly connected component groups mutually reachable modules. One component can contain several loops. A self-import can also form a cycle. High degree alone says nothing about code quality.
 
-Rules:
+## Rendering and navigation
 
-- `src/graph` and `src/state` must not import React or Sigma; they run headlessly in Vitest.
-- The React layer only renders presentations derived by `src/graph/universe.ts`; it never
-  recomputes traversals inline, so UI numbers and test numbers come from one implementation.
-- Node sizes are bounded functions of a **named metric** (direct degree), never a "risk score".
-- Group colors are **derived from graph data** (`buildGroupColorMap`, golden-angle hues, hex for
-  the WebGL renderer) — never hardcoded per repository group.
-- Legend emphasis rules are pure functions (`src/graph/legend.ts`); the renderer applies them by
-  direct attribute mutation (Sigma's hover mechanism) — dimmed elements stay visible.
+[Layout](../src/graph/universe.ts) computes positions, visibility and emphasis independently of React. A Graphology graph gives Sigma a rendering model. WebGL draws the interactive graph and canvas overlays supply labels and drafting marks. Focus places neighbors by role and hop distance, so visual distance is a navigation aid rather than an import metric.
 
-## Persistent universe navigation (M1.5 Checkpoint A)
+[Semantic zoom](../src/graph/semanticZoom.ts) uses different thresholds for expanding and collapsing an area. This avoids switching views repeatedly near the boundary. Camera movement and clicks feed the same navigation model. If GPU picking fails, hit testing has a CPU fallback. If WebGL cannot start, the explorer offers a text list. See [visual conventions](VISUAL_DESIGN_SYSTEM.md) and [accessibility limits](LIMITATIONS.md).
 
-One Sigma instance and one graphology graph hold all 34 nodes (6 groups + 28 modules) at fixed
-positions for the whole explorer session. Semantic navigation never remounts the renderer:
-`presentUniverse()` derives per-level visibility/emphasis/camera, newly revealed modules emerge
-from their group anchor with staggered cancellable tweens, context dims without vanishing, and the
-camera anchors come from Sigma's own normalized display data. Hidden elements render invisibly
-(bg color, ~zero size; edges use `hidden`) so the normalization — and therefore every position —
-stays stable. Draw discipline: `refresh() + render()` only; do NOT call `process()` outside mount
-(it desynchronizes hit-testing from the presented frame in embedded panes).
+## Comparing revisions and replaying history
 
-## Landing page (M1.5 Checkpoint B)
+A live [GitHub pair](../src/ingest/revisionPair.ts) selects from the union of paths under shared limits to reduce spurious changes caused by independently truncating two trees. The explorer loads the **after** graph. A removed import may appear as an overlay but cannot contribute to a rehearsal. [Guardrails](../src/graph/guardrails.ts) evaluate graph facts, including new cycles and forbidden boundary crossings. The [CLI](CLI.md) defines which findings affect its exit code.
 
-Hash routing (`#/` ⇄ `#/demo`) via `src/routes.ts`; `src/Root.tsx` switches between `Landing`
-and the explorer. The landing's URL input honestly explains that repository analysis arrives in
-M2 and never fakes an analysis. The illustrated hero graph is decorative SVG, visually separate
-from the verified demo fixture.
+![History frames in supplied order, showing adjacent comparisons and a gap](diagrams/history.svg)
 
-## M1.6 — semantic zoom, containment, bounds-aware camera
+Time Machine accepts a [validated history bundle](../src/exchange/validateHistory.ts) or an ordered sample of public GitHub refs. A missing revision keeps its place. [Evolution](../src/history/evolution.ts) compares adjacent ready frames only. An absent frame cannot create mass deletions or connect two unrelated observations.
 
-Three new pure modules in `src/graph` (unit-tested, headless):
+A [reference layout](../src/history/layout.ts) uses the union of available frames for geometry alone. Each frame keeps its own edges, metrics and indexes. Conflicting IDs, changed group assignments or a union over 100 groups or 4,000 modules disable alignment. Independent layouts preserve the data but positions can move.
 
-- `semanticZoom.ts` — wheel/pinch navigation policy. Expanding a group by zooming uses the
-  same reducer actions as clicking; expand below `0.78×` and collapse above `1.5×` of each
-  level's fitted ratio form a hysteresis dead zone. GraphView debounces camera `updated`
-  events and guards against its own tweens plus a cooldown.
-- `cameraFit.ts` — bounds-aware camera: fits the level's undimmed nodes (with node+label
-  clearance) into the overlay-free viewport rect, recentered exactly on that rect via a 2×2
-  projector solve, then verify-and-relax by real projection. Replaces all fixed ratios
-  (including on resize).
-- `geometry.ts` — deterministic convex hull + outward expansion for group enclosures.
-
-Renderer additions (GraphView): a 2D hull canvas beneath the WebGL layers draws each expanded
-group's containment region from members' live positions (membership visual — never import
-edges); a separate alpha transition player prevents emergence-task cancellation; emergence
-stagger is bounded per node (≤360 ms). `buildUniverse` normalization now replicates Sigma's
-exactly (`0.5 + (x − center)/maxSpan`, aspect-preserving, no flip) — camera targets, semantic
-zoom capture and fitting all share Sigma's framing space. Sigma is retained after a bounded
-evaluation (see `docs/RENDERER_DECISION.md`); the GPU-picking probe + CPU fallback keeps
-hover/click alive in embedded panes whose framebuffer readback is dead (self-probing, dormant
-in normal browsers). Crash containment: `ErrorBoundary` wraps the graph pane and the explorer
-root — renderer/graph failures degrade to a recoverable card, never a blank page.
-
-
-## Verification hooks
-
-- `npm run typecheck` / `npm run lint` / `npm run test` / `npm run build` — all must pass before a
-  milestone commit.
-- Browser verification uses the real dev server (`npm run dev`) with interactive checks.
-
-## Revisit triggers
-
-- Graphs > ~50k edges where label culling degrades → revisit layout levels-of-detail.
-- M4 real-repo import if edge arrowheads are required for readability → evaluate `@sigma/edge-arrow`.
-- If Cytoscape-style built-in layouts ever become needed, Graphology's ecosystem
-  (`@graphology/layout`) keeps us in-place rather than forcing a renderer switch.
+The [report contract](REPORT_FORMAT.md) separates portable results from UI state. A report records provenance and evidence for review. A history bundle carries the actual sequence of graphs required for playback.

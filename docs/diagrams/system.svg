@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="630" viewBox="0 0 1120 630" role="img" aria-labelledby="title desc">
+<title id="title">System architecture</title>
+<desc id="desc">React accepts folders and ZIPs through a browser worker or fetches public GitHub data. The Node CLI reads files and Git objects. Both use a shared TypeScript graph engine. Views, reports and history consume its results.</desc>
+<defs>
+<pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M0 28V0H28" stroke="#E1DACA" fill="none"/></pattern>
+<marker id="red" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#A93717"/></marker>
+<marker id="blue" orient="auto" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="12" refX="12" refY="6"><path d="M0 0L13 6L0 12L3 6Z" fill="#1F4E79"/></marker>
+</defs>
+<rect x="0" y="0" width="1120" height="630" fill="#F4EFE4" stroke="none" />
+<rect x="0" y="0" width="1120" height="630" fill="url(#grid)" stroke="none" />
+<path d="M30 94H1090M30 606H1090M42 85v18M1078 85v18M42 597v18M1078 597v18" stroke="#91866F" stroke-width="1" fill="none" />
+<circle cx="59" cy="55" r="16" stroke="#A93717" stroke-width="2" fill="#FBF7EE"/>
+<path d="M35 55h48M59 31v48" stroke="#A93717" stroke-width="1.5" fill="none" />
+<circle cx="59" cy="55" r="4" stroke="#A93717" stroke-width="2" fill="#A93717"/>
+<text x="99" y="68" font-family="Georgia, serif" font-size="44" fill="#1D1A15" text-anchor="start" >System architecture</text>
+<text x="1077" y="62" font-family="Consolas, monospace" font-size="18" fill="#A93717" text-anchor="end" letter-spacing="1">CHANGESCOPE  /  01</text>
+<text x="200" y="132" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">REACT  /  LOCAL</text>
+<rect x="42" y="151" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="200" y="190" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Folder or ZIP</text>
+<text x="200" y="225" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Browser worker</text>
+<path d="M200 247V275H560" stroke="#1F4E79" stroke-width="2" fill="none" />
+<text x="560" y="132" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">REACT  /  REMOTE</text>
+<rect x="402" y="151" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="560" y="190" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >GitHub API</text>
+<text x="560" y="225" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Public revision intake</text>
+<path d="M560 247V275H560" stroke="#1F4E79" stroke-width="2" fill="none" />
+<text x="920" y="132" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">NODE.JS  /  CLI</text>
+<rect x="762" y="151" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="920" y="190" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Files or local Git</text>
+<text x="920" y="225" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Filesystem and object reads</text>
+<path d="M920 247V275H560" stroke="#1F4E79" stroke-width="2" fill="none" />
+<path d="M560 247v44" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="42" y="292" width="1036" height="122" fill="#EAF0F1" stroke="#1F4E79" />
+<text x="560" y="322" font-family="Consolas, monospace" font-size="18" fill="#1F4E79" text-anchor="middle" letter-spacing="1">SHARED TYPESCRIPT ENGINE</text>
+<text x="200" y="360" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Scan and resolve</text>
+<text x="200" y="392" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >JS, TS and Python imports</text>
+<text x="560" y="360" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >RepositoryGraph</text>
+<text x="560" y="392" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Edges, evidence, coverage</text>
+<text x="920" y="360" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Analyze</text>
+<text x="920" y="392" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >Indexes, traversal, diffs</text>
+<path d="M347 353h57" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<path d="M716 353h56" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<path d="M560 414V446M200 446H920" stroke="#1F4E79" stroke-width="2" fill="none" />
+<path d="M200 446v38" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="42" y="486" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="200" y="525" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Interactive map</text>
+<text x="200" y="560" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >React, Graphology, Sigma</text>
+<path d="M560 446v38" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="402" y="486" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="560" y="525" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Reports</text>
+<text x="560" y="560" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >HTML, JSON and CSV</text>
+<path d="M920 446v38" stroke="#1F4E79" stroke-width="2" fill="none" marker-end="url(#blue)" />
+<rect x="762" y="486" width="316" height="96" fill="#FBF7EE" stroke="#91866F" />
+<text x="920" y="525" font-family="Georgia, serif" font-size="30" fill="#1D1A15" text-anchor="middle" >Revision history</text>
+<text x="920" y="560" font-family="Arial, sans-serif" font-size="21" fill="#5C5345" text-anchor="middle" >CLI bundle or GitHub series</text>
+</svg>

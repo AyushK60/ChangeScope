@@ -1,17 +1,8 @@
-# Report format (M8) — schemaVersion `1`
+# Reports · schema 1
 
-Every report the app exports is a typed `ReportDocument` built by
-`src/report/model.ts` from results the app already holds — the rehearsal plan
-(`src/graph/rehearsal.ts`), the comparison (diff + guardrails from
-`src/graph/diff.ts` / `src/graph/guardrails.ts`), or the graph's own coverage
-record. **Builders never recompute analysis a second way**: a number in a
-report is either lifted verbatim from an existing result object or it does not
-appear.
+The [report model](../src/report/model.ts) assembles coverage, rehearsal and comparison documents from results already in memory. JSON carries the full typed document. HTML presents the results for reading and printing. A CSV file contains just one table, so send the report alongside it when provenance or caveats matter.
 
-Three formats are produced by pure serializers: JSON (`src/report/json.ts`),
-CSV (`src/report/csv.ts`, one file per table) and HTML
-(`src/report/html.ts`). All of them contain exactly the same document, so a
-number can be cross-checked between formats.
+Three other JSON files have different contracts. [CLI analysis](CLI.md) returns a [repository graph](GRAPH_SCHEMA.md). A [history bundle](../src/exchange/history.ts) carries replayable snapshots. A [Time Machine summary](../src/history/summary.ts) uses `changescope.evolution.v1` and lists frame metrics, cycle witnesses and adjacent changes. Its `changes` field is null when no preceding ready neighbor exists. Keep the history bundle for replay.
 
 ## Document (all kinds)
 
@@ -21,8 +12,8 @@ number can be cross-checked between formats.
 | `kind` | `'rehearsal' \| 'compare' \| 'coverage'` | Which panel produced the report. |
 | `title` | string | Human title, e.g. `Change rehearsal report`. |
 | `provenance` | object | See below. |
-| `caveats` | string[] | The honesty caveats the UI shows: static imports only, no prediction claims, demo labelling; rehearsal reports add the mandatory naming-only test caveat (verbatim from `rehearsalCopy`). |
-| `reproduce` | object | Exact inputs needed to regenerate every number (see below). |
+| `caveats` | string[] | Limitations of static analysis and any demo or filename-only test hints. |
+| `reproduce` | object | Recorded parameters for repeating the analysis. Keep local inputs and exclusions separately. |
 | `body` | discriminated union | `kind`-specific payload (see below). |
 
 ## `provenance`
@@ -31,15 +22,12 @@ number can be cross-checked between formats.
 |---|---|
 | `tool` | `{ name, version }` — the version comes from `package.json` via a typed import (no drift). |
 | `generatedAt` | ISO 8601 export timestamp from the injectable clock. |
-| `source` | `{ identity, ref, revision }` — `identity` is `owner/name` (or the fixture label); `ref` is the ref text when the session recorded it (single-revision reports may carry `null`); `revision` is the pinned full 40-hex SHA, or `null` when unpinned; demo data is labelled via `dataOrigin`. |
+| `source` | `{ identity, ref, revision }` — The repository or fixture label, optional ref text and pinned commit ID when available. |
 | `dataOrigin` | `'demo' \| 'snapshot' \| 'live' \| 'local'`. |
-| `dataOriginLabel` | The session chip's exact wording: `SYNTHETIC DEMO`, `snapshot cached locally`, `not cached locally`. |
-| `coverage` | The coverage statement: `repositoryCodeFiles`, `filesAnalyzed`, `filesSkippedByReason` (array of `{ reason, count }`, count > 0, sorted), `capped`, `unresolvedImports`, `dynamicImports`, `graphNotes` (verbatim). A missing structured record (pre-M4 snapshot) is carried as `null` — never a fabricated zero. |
+| `dataOriginLabel` | The data origin in words, such as `SYNTHETIC DEMO` or `snapshot cached locally`. |
+| `coverage` | `repositoryCodeFiles`, `filesAnalyzed`, `filesSkippedByReason` (array of `{ reason, count }`, count > 0, sorted), `capped`, `unresolvedImports`, `dynamicImports`, `graphNotes` (verbatim). A missing structured record (older snapshot) is carried as `null` — never a fabricated zero. |
 
-Local identity and origin label are **Local folder** or **Local ZIP**. Ref and
-revision are null. CSV tables add a final source column with the origin in the
-header even for empty tables. Reproduction requires the same files and
-exclusions. Local capped indicates byte or file caps, independent of exclusions.
+Browser folder and ZIP reports identify the local input kind and have no pinned revision. Local coverage and rehearsal CSV tables add an origin column. Local `capped` checks file or byte limits independently of exclusions. For GitHub it reflects a shortfall between listed code files and analyzed files, so read the skip reasons too.
 
 ## `reproduce`
 
@@ -53,12 +41,12 @@ exclusions. Local capped indicates byte or file caps, independent of exclusions.
 | `refs` | compare | `{ before, beforeSha, after, afterSha }` — both pinned revisions. |
 | `boundaryRules` | compare | The user boundary rules that were in force (`{ id, kind, from, notImport }`). |
 
-## Body: `rehearsal` (from an existing `RehearsalPlan`)
+## Rehearsal fields
 
 - `changed` — the selected modules (`id`, `path`, `kind`, `language`, `onCycle`, `cyclePeers`).
 - `candidates` / `hopBuckets.hop1|hop2|hop3Plus` — candidate dependents with
-  `hopDistance`, `inCycle`, `totalShortestPaths` (exact DAG count),
-  `pathsShown`, `omittedShortestPaths` (exact omitted count, never estimated).
+  `hopDistance`, `inCycle`, `totalShortestPaths`,
+  `pathsShown`, `omittedShortestPaths`. Totals saturate at 100,000 shortest paths per candidate. At that ceiling omitted counts are lower bounds.
 - `evidence` — one row per evidence entry of every shown path hop:
   `candidateId`, `pathIndex`, `hop` (1-based), `from` (importer), `to`
   (imported), `relationType`, `file`, `line` (`null` when the parser recorded
@@ -71,72 +59,46 @@ exclusions. Local capped indicates byte or file caps, independent of exclusions.
   the templated `facts` sentences verbatim from the plan.
 - `budget`, `anyPathsTruncated`, `truncationNote`.
 
-## Body: `compare` (from an existing `ComparisonInfo`)
+## Compare fields
 
 - `repository.fullName`, `refs` (both refs with pinned SHAs), `identical`.
-- `counts` — lifted from `compareCounts(diff)`: modules added/removed/modified,
+- `counts` — from `compareCounts(diff)`, covering modules added/removed/modified,
   imports added/removed, unresolved added/removed, cycles introduced/broken.
 - `modules` — added/removed rows (`id`, `path`, `language`, `kind`), modified
   rows (`beforeBlobSha`, `afterBlobSha`), `unchangedCount`,
   `contentComparison` (a node without blob SHAs on both sides is never
   reported as modified).
 - `edges` — added/removed rows with their stored evidence (`file`, `line`,
-  `origin`, `note`); `unchangedCount` (a moved evidence line alone does not
-  change an edge). Direction reminder: `source -> target` means source imports
+  `origin`, `note`) and `unchangedCount` (a moved evidence line alone does not
+  change an edge). `source -> target` means source imports
   target, everywhere, in every format.
 - `unresolved` — added/removed `{file, specifier, reason}`, `unchangedCount`.
 - `cycles` — introduced/broken `{members, changedEdges}`, `unchangedCount`.
-- `languages`, `groups` (`groupingDiffers` + the honest note).
-- `guardrails` — per rule: `ruleId`, `title`, `description`, `status`
+- `languages`, `groups` (`groupingDiffers` + the accompanying note).
+- `guardrails` — `ruleId`, `title`, `description`, `status`
   (`pass`/`fail`/`not-applicable`), `informational`, `notes`, and `evidence`
   rows (`source`, `target`, `file`, `line`, `relationType`, `origin`,
   `change`, `specifier`, `reason`). FAIL means only that the rule's condition
-  is met in the after-graph; results are never combined or graded.
+  is met in the after graph. Results are never combined or graded.
 - `boundaries`, `rulesNote`, `runNotes`, `runFactsRecorded`,
   `runCountsRecorded` (false = "not recorded" for comparisons assembled from
-  cached snapshots; never an invented zero).
+  cached snapshots).
 
-## Body: `coverage` (from the graph's own record)
+## Coverage fields
 
 - `rows` — the exact rows the Coverage panel renders (`label`, `value`,
   `recorded`), from `coverageModel(graph)`.
 - `truncation` — the cap sentence when a cap truncated the survey.
 - `languages` — languages present in the analyzed nodes.
-- `stats` — the structured `CoverageStats` record verbatim (`null` for pre-M4
+- `stats` — the structured `CoverageStats` record verbatim (`null` for older
   snapshots).
 - `notes` — the graph's coverage notes verbatim.
 
-## Serializers
+## Serializers and filenames
 
-- **JSON**: plain `JSON.stringify(doc, null, 2)` + newline. The document's own
-  key order is deterministic by construction (sorted arrays, fixed insertion
-  order); no re-ordering pass. Round-trips to the exact document.
-- **CSV**: `reportTables(doc)` yields one table per area — rehearsal:
-  `dependents`, `evidence`, `tests`; compare: `changes`, `guardrails`;
-  coverage: `coverage`. RFC 4180 quoting; CRLF record separators; no trailing
-  CRLF; optional UTF-8 BOM via `{ bom: true }` (default off) for spreadsheet
-  applications that misread BOM-less UTF-8. Formula-injection defence: any
-  cell beginning with `=`, `+`, `-`, `@`, tab or CR is prefixed with a single
-  quote before quoting.
-- **HTML**: one self-contained document (inline stylesheet only, no scripts,
-  no links, no external URLs, no dynamic attribute values), semantic
-  headings/tables, a visible provenance block, and a print stylesheet
-  (`@page` margins, `break-inside: avoid` on table rows).
+- [Browser JSON](../src/report/json.ts) uses two spaces of indentation and a trailing newline. The CLI writes compact JSON. For reproducible timestamps see [CLI output](CLI.md#inputs-and-output).
+- [CSV](../src/report/csv.ts) uses CRLF record separators and doubles embedded quotes. Rehearsals supply `dependents`, `evidence` and `tests`. Comparisons supply `changes` and `guardrails`. Coverage supplies `coverage`. Formula-like cells receive an apostrophe prefix.
+- [HTML](../src/report/html.ts) includes headings, tables, provenance and print styling in one file. It requires no network access or JavaScript.
+- [Browser filenames](../src/report/fileName.ts) combine a sanitized identity, optional refs, report kind, date and optional table identifier. The stem is capped at 80 characters and falls back to `report` if empty.
 
-## Export file names
-
-`reportFileName(doc, extension, leadParts, tailParts)` in
-`src/report/fileName.ts` builds `<identity>-[refs]-<kind>-<date>[-<table>].<ext>`
-from sanitised parts: control characters are removed, path separators and
-anything outside `[A-Za-z0-9._-]` become dashes, the slug is collapsed,
-trimmed and capped at 80 characters, with a `report` fallback for an empty
-stem.
-
-## What a report does NOT claim
-
-No report claims that a static result predicts runtime behaviour, that any
-module or change is reliable or unreliable, or that any count ranks or rates anything.
-Candidates are structural candidates; guardrail FAIL states only that a
-rule's condition is met in the after-graph; coverage numbers describe the
-bounded static analysis, not the repository at runtime. The caveats the UI
-shows travel into every exported format.
+Review [sensitive export fields](SECURITY.md#exports-and-sharing) before sending a document. Candidate lists describe recorded import paths. A guardrail failure indicates that the after graph met the rule's condition. Neither result predicts runtime behavior.
