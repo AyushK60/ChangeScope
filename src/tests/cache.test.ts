@@ -116,7 +116,13 @@ it('rejects corrupt snapshot metadata and mismatched revision keys before openin
   const storage = memoryStorage()
   const graph = makeGraph()
   const key = cacheKeyFor({ source: 'github', identity: 'demo/repo', revision: '11111111' })
-  for (const patch of [{ repository: null }, { coverage: {} }, { repository: { ...graph.repository, revision: 'other' } }]) {
+  for (const patch of [
+    { repository: null }, { coverage: {} },
+    { coverage: { ...graph.coverage, stats: {} } },
+    { coverage: { ...graph.coverage, stats: { ...graph.coverage.stats, filesSkippedByReason: null } } },
+    { coverage: { ...graph.coverage, notes: [{}] } },
+    { repository: { ...graph.repository, revision: 'other' } },
+  ]) {
     storage.setItem(key, JSON.stringify({ graph: { ...graph, ...patch }, notes: [] }))
     expect(loadGraphSnapshot(key, storage)).toBeNull()
   }

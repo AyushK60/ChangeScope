@@ -199,6 +199,21 @@ export function listRecentSnapshots(storage: StorageLike): CacheEntryMeta[] {
   }).slice(0, 8)
 }
 
+function validCounts(value: unknown): boolean {
+  return !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.values(value).every(count => Number.isSafeInteger(count) && count >= 0)
+}
+
+// Legacy snapshots omit stats entirely. A partial record cannot establish
+// whether the survey completed, so never reuse it for a comparison.
+function validCoverage(coverage: RepositoryGraph['coverage']): boolean {
+  if (!Array.isArray(coverage?.notes) || !coverage.notes.every(note => typeof note === 'string')) return false
+  const { stats } = coverage
+  if (stats === undefined) return true
+  return !!stats && validCounts(stats.filesSkippedByReason) &&
+    validCounts(stats.filesAnalyzedByLanguage) && validCounts(stats.externalImportsByReason)
+}
+
 /** Load + full re-validation; a damaged snapshot is removed instead of trusted. */
 export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot | null {
   let raw: string | null
@@ -221,7 +236,7 @@ export function loadGraphSnapshot(key: string, storage: StorageLike): Snapshot |
   const graph = record.graph as RepositoryGraph | undefined
   // Graph validation checks topology. Check the metadata the UI also reads.
   if (!graph || !Array.isArray(record.notes) || !Array.isArray(graph.unresolved) ||
-      !Array.isArray(graph.coverage?.notes) || !Array.isArray(graph.repository?.languages) ||
+      !validCoverage(graph.coverage) || !Array.isArray(graph.repository?.languages) ||
       typeof graph.repository.identity !== 'string' || typeof graph.repository.source !== 'string' ||
       (graph.repository.revision !== null && typeof graph.repository.revision !== 'string') ||
       (key.startsWith(ENTRY_PREFIX) && key !== cacheKeyFor({
