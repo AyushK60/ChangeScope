@@ -38,6 +38,8 @@ GitHub API quota was spent making them.
 
 ## Quickstart
 
+On Windows with Node.js 24 installed, double-click **Start.bat**. It installs missing dependencies, starts a local server and opens the site in your browser. Keep the terminal open. Starting again reopens the same server. When finished, close the tab and double-click **Stop.bat** or press Ctrl+C in the server window. Closing a tab alone leaves the server running.
+
 Use Node.js 24. For Git history and terminal commands see the [CLI guide](docs/M14_CLI.md).
 
 ```bash
