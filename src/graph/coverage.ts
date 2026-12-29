@@ -90,7 +90,7 @@ export function coverageModel(graph: RepositoryGraph): CoverageModel {
   const analyzed = graph.coverage.supportedFiles
   const total = stats?.repositoryCodeFiles
   const truncation = stats && total !== undefined && total > analyzed
-    ? `This graph covers only part of the repository: ${analyzed} of ${total} code files were analyzed (a bounded-analysis cap applied).`
+    ? `This graph covers only part of the repository: ${analyzed} of ${total} code files were analyzed ${graph.repository.source==='local' ? '(see skipped reasons)' : '(a bounded-analysis cap applied)'}.`
     : null
 
   return { rows, truncation, mixedLanguages: languages.length > 1, languages }

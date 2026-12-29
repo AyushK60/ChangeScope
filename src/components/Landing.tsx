@@ -1,3 +1,4 @@
+import { LocalInput } from './LocalInput'
 /**
  * Landing page — "Drafting Table": a survey plate for a codebase.
  *
@@ -158,14 +159,14 @@ export function Landing({ onExplore, analysis }: LandingProps) {
             </em>
           </h1>
           <p className="landing-sub">
-            ChangeScope surveys a public repository into a directed map of areas, files and imports — then shows the
+            ChangeScope surveys local files or a public repository into a directed map of areas, files and imports — then shows the
             parts that may need checking if you change one of them. It works backwards through the arrows, so impact is
             always a candidate, never a promise.
           </p>
 
           <div className="hero-console">
             <div className="hero-console-bar" aria-hidden>
-              <span>Field instrument — GitHub ingest</span>
+              <span>Field instrument</span>
               <span className="console-scale">60 req/hr · 5,000 with token</span>
             </div>
             <div className="hero-console-body">
@@ -182,7 +183,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                     spellCheck={false}
                     placeholder="github.com/owner/repository"
                     aria-label="Public GitHub repository URL"
-                    aria-describedby={error ? 'landing-url-error' : undefined}
+                    aria-describedby={error && error.title!=='Local survey stopped' ? 'landing-url-error' : undefined}
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     disabled={loading}
@@ -213,6 +214,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
                   <p>{error.message}</p>
                 </div>
               )}
+              <LocalInput api={analysis} />
               <div className="landing-advanced">
                 <button
                   type="button"
@@ -277,7 +279,7 @@ export function Landing({ onExplore, analysis }: LandingProps) {
               Explore the demo <span aria-hidden>→</span>
             </button>
             <p className="landing-url-hint">
-              Parsed from the public GitHub API. Analysis is bounded and your repository is never executed.
+              Local files stay in your browser. GitHub URLs use the public API. Source code is never executed.
             </p>
           </div>
 

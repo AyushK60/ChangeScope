@@ -1,3 +1,4 @@
+import type { LocalRequest } from '../ingest/local/run'
 /**
  * React binding for the analysis session store (src/state/analysisStore.ts).
  * All session logic — provenance, run tokens, error mapping, honest keys,
@@ -26,6 +27,7 @@ export interface AnalysisApi {
   session: LoadedSession | null
   isDemo: boolean
   /** Load the clearly-labeled synthetic fixture (no network). */
+  local: (request:LocalRequest, exclusions:string)=>void
   loadDemo: () => void
   /** Analyze a public GitHub repository URL. */
   analyze: (url: string, token?: string) => void
@@ -53,6 +55,7 @@ export function useAnalysisSession(): AnalysisApi {
     // Derived from the graph's own data, never from a session-key string
     // comparison — a real session can never be mistaken for the demo.
     isDemo: isDemoSession(session),
+    local: store.local,
     loadDemo: store.loadDemo,
     analyze: store.analyze,
     loadCached: store.loadCached,

@@ -72,7 +72,7 @@ export const REPORT_REPRODUCE_COVERAGE =
 
 export type ReportKind = 'rehearsal' | 'compare' | 'coverage'
 
-export type ReportDataOrigin = 'demo' | 'snapshot' | 'live'
+export type ReportDataOrigin = 'demo' | 'snapshot' | 'live' | 'local'
 
 export interface ReportTool {
   name: string
@@ -366,7 +366,7 @@ function coverageStatementOf(graph: RepositoryGraph): ReportCoverageStatement {
           .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
           .map(([reason, count]) => ({ reason, count }))
       : null,
-    capped: stats ? stats.repositoryCodeFiles > analyzed : null,
+    capped: stats ? graph.repository.source==='local' ? Object.keys(stats.filesSkippedByReason).some(key=>key.endsWith(' cap')) : stats.repositoryCodeFiles > analyzed : null,
     unresolvedImports: stats ? stats.unresolved : null,
     dynamicImports: stats ? stats.dynamicImports : null,
     graphNotes: [...graph.coverage.notes],
@@ -383,8 +383,8 @@ function provenanceOf(graph: RepositoryGraph, options: ReportBuildOptions): Repo
       ref: synthetic ? null : (options.ref ?? null),
       revision: graph.repository.revision,
     },
-    dataOrigin: synthetic ? 'demo' : options.cached ? 'snapshot' : 'live',
-    dataOriginLabel: synthetic
+    dataOrigin: graph.repository.source==='local' ? 'local' : synthetic ? 'demo' : options.cached ? 'snapshot' : 'live',
+    dataOriginLabel: graph.repository.source==='local' ? graph.repository.identity : synthetic
       ? REPORT_DATA_ORIGIN_DEMO
       : options.cached
         ? REPORT_DATA_ORIGIN_SNAPSHOT
@@ -425,6 +425,7 @@ function assemble<K extends ReportKind>(
     caveats: caveatsOf(kind, graph),
     reproduce: {
       ...reproduce,
+      ...(graph.repository.source==='local' ? {howTo:'Select the same local files and exclusions again. No revision or file contents were saved. Repeat the listed inputs.'} : {}),
       graphSchemaVersion: graph.schemaVersion,
       identity: graph.repository.identity,
       revision: graph.repository.revision,

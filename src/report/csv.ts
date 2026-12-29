@@ -171,9 +171,9 @@ function guardrailsTable(body: CompareReportBody): ReportTable {
 
 // ---- coverage table ------------------------------------------------------------------------
 
-function coverageTable(body: CoverageReportBody): ReportTable {
+function coverageTable(body: CoverageReportBody, local:boolean): ReportTable {
   const rows: ReportTableCell[][] = body.rows.map((row) => [row.label, row.value, row.recorded ? 'yes' : 'no'])
-  if (body.truncation) rows.push(['Cap truncation', body.truncation, 'yes'])
+  if (body.truncation) rows.push([local ? 'Partial coverage' : 'Cap truncation', body.truncation, 'yes'])
   return {
     name: 'coverage',
     title: 'Coverage record (measured during ingest)',
@@ -186,7 +186,14 @@ function coverageTable(body: CoverageReportBody): ReportTable {
 
 /** The report's tables, one CSV per table. Order is stable per report kind. */
 export function reportTables(doc: ReportDocument): ReportTable[] {
-  if (doc.body.kind === 'rehearsal') return [dependentsTable(doc.body), evidenceTable(doc.body), testsTable(doc.body)]
+  if (doc.body.kind === 'rehearsal') return [dependentsTable(doc.body), evidenceTable(doc.body), testsTable(doc.body)].map(withOrigin)
+  function withOrigin(table:ReportTable) {
+    if (doc.provenance.dataOrigin==='local') {
+      table.header.push('source ('+doc.provenance.dataOriginLabel+')')
+      for (const row of table.rows) row.push(doc.provenance.dataOriginLabel)
+    }
+    return table
+  }
   if (doc.body.kind === 'compare') return [changesTable(doc.body), guardrailsTable(doc.body)]
-  return [coverageTable(doc.body)]
+  return [withOrigin(coverageTable(doc.body,doc.provenance.dataOrigin==='local'))]
 }

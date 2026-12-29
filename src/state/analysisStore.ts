@@ -1,3 +1,4 @@
+import { runLocal, type LocalRequest } from '../ingest/local/run'
 /**
  * Framework-free analysis session store — the single source of truth for WHICH
  * graph is loaded, WHERE it came from (provenance) and WHAT happened during
@@ -127,7 +128,7 @@ export type AnalysisState =
       message: string
       done: number
       total: number | null
-      mode?: 'analyze' | 'compare'
+      mode?: 'local' | 'analyze' | 'compare'
       apiCalls?: number
       downloads?: number
     }
@@ -144,6 +145,7 @@ export interface AnalysisSnapshot {
 export interface AnalysisStore {
   getSnapshot(): AnalysisSnapshot
   subscribe(listener: () => void): () => void
+  local(request:LocalRequest, exclusions:string): void
   loadDemo(): void
   analyze(url: string, token?: string): void
   loadCached(key: string): void
@@ -157,6 +159,7 @@ export interface AnalysisStore {
 
 export interface AnalysisStoreDeps {
   storage: StorageLike
+  localReader?: typeof runLocal
   /** Injectable for tests; defaults to the real bounded GitHub ingest. */
   ingest?: (url: string, token: string | null, onProgress: (p: IngestProgress) => void) => Promise<IngestResult>
   /** Injectable for tests; defaults to the real revision-pair ingest. */
@@ -175,7 +178,7 @@ function provenanceOf(graph: RepositoryGraph, notes: string[], cached: boolean):
         ? 'synthetic demo'
         : graph.repository.source === 'github'
           ? 'public GitHub repository'
-          : 'local analysis',
+          : graph.repository.identity,
     identity: graph.repository.identity,
     revision,
     revisionShort: revision ? revision.slice(0, 10) : null,
@@ -260,10 +263,34 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
     snapshot = { ...snapshot, recents: listSnapshotMeta(storage) as Snapshot[] }
   }
 
+  let controller:AbortController | undefined
+  function supersede() {
+    controller?.abort()
+    controller = undefined
+    return ++runToken
+  }
+
+  const local = (request:LocalRequest, exclusions:string) => {
+    const id = supersede()
+    controller = new AbortController()
+    const progress = (message:string,done:number,total:number|null) => {
+      if (id===runToken) setState({kind:'loading',mode:'local',stage:'local',message,done,total})
+    }
+    progress('Checking local files…',0,null)
+    void (deps.localReader ?? runLocal)(request,exclusions,id,controller.signal,progress).then(({graph,notes})=>{
+      if (id!==runToken) return
+      if (validateRepositoryGraph(graph).length) throw Error('Local graph did not pass validation.')
+      setState({kind:'ready',session:sessionFor('local:'+id,graph,notes,false)})
+    }).catch(error=>{
+      if (id===runToken) setState({kind:'error',title:'Local survey stopped',
+        message:error instanceof Error && error.constructor===Error ? error.message : 'Cannot access local input. Retry with a folder or ZIP.'})
+    })
+  }
+
   const loadDemo = () => {
     // Any pending GitHub analysis becomes irrelevant the moment the user picks
     // another graph; bumping the run token discards its eventual result.
-    runToken += 1
+    supersede()
     setState({
       kind: 'ready',
       session: sessionFor(DEMO_SESSION_KEY, SYNTHETIC_GRAPH, [...SYNTHETIC_GRAPH.coverage.notes], false),
@@ -271,7 +298,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
   }
 
   const loadCached = (key: string) => {
-    runToken += 1
+    supersede()
     const loaded = loadGraphSnapshot(key, storage)
     if (!loaded) {
       setState({ kind: 'error', title: 'Snapshot unavailable', message: 'The stored analysis could not be loaded or has expired. Analyze the repository again.' })
@@ -283,8 +310,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
   }
 
   const analyze = (url: string, token?: string) => {
-    const runId = runToken + 1
-    runToken = runId
+    const runId = supersede()
     setState({ kind: 'loading', stage: 'meta', message: 'Preparing analysis…', done: 0, total: null })
     const onProgress = (progress: IngestProgress) => {
       if (runToken !== runId) return
@@ -353,8 +379,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
   }
 
   const compare = (request: CompareRequest, options: { token?: string | null; cacheOnly?: boolean } = {}) => {
-    const runId = runToken + 1
-    runToken = runId
+    const runId = supersede()
     const cacheOnly = options.cacheOnly === true
 
     let parsed
@@ -494,7 +519,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
   }
 
   const exit = () => {
-    runToken += 1
+    supersede()
     setState({ kind: 'idle' })
   }
 
@@ -505,6 +530,7 @@ export function createAnalysisStore(deps: AnalysisStoreDeps): AnalysisStore {
       return () => listeners.delete(listener)
     },
     loadDemo,
+    local,
     analyze,
     loadCached,
     clearRecent,

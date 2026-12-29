@@ -360,7 +360,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
           )}
         </div>
         <SearchBox graph={graph} onSelect={openModule} />
-        {provenance.source !== 'synthetic' && <span className="chip chip-note">{provenance.sourceLabel}</span>}
+        {provenance.source === 'github' && <span className="chip chip-note">{provenance.sourceLabel}</span>}
       </header>
 
       <div className="nav-strip">
@@ -417,7 +417,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
               {REHEARSAL_CLEAR_LABEL}
             </button>
           )}
-          <button
+          {provenance.source !== 'local' && <button
             type="button"
             className="ghost-button"
             onClick={() => setCompareDialog(true)}
@@ -425,7 +425,7 @@ export default function App({ session, isDemo, onExit, onCompare, onApplyRules }
             data-testid="compare-open"
           >
             {COMPARE_ENTRY_NAV}
-          </button>
+          </button>}
           {tourStepIndex == null && (
             <button type="button" className="ghost-button" onClick={startTour} data-testid="tour-start">
               Take the tour

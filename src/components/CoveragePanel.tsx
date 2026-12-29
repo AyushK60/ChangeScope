@@ -1,3 +1,4 @@
+import { LOCAL_FILES } from '../ingest/local/read'
 /**
  * Coverage panel (M4) — the honest accounting of what the analysis covered
  * and what it skipped, for REAL sessions. Reachable two ways: the "Coverage"
@@ -55,7 +56,7 @@ export function CoveragePanel({ graph }: CoveragePanelProps) {
         <ExportMenu build={() => buildCoverageReport({ graph })} testIdPrefix="coverage" />
       </div>
       <p className="fineprint coverage-pinned" data-testid="coverage-pinned">
-        Pinned revision <span className="mono">{graph.repository.revision ?? 'unpinned'}</span> · analyzed{' '}
+        {graph.repository.source==='local' ? graph.repository.identity : <>Pinned revision <span className="mono">{graph.repository.revision ?? 'unpinned'}</span></>} · analyzed{' '}
         {new Date(graph.repository.analyzedAt).toLocaleString()} · source{' '}
         <span className="mono">{graph.repository.source}</span>
       </p>
@@ -76,10 +77,10 @@ export function CoveragePanel({ graph }: CoveragePanelProps) {
       </dl>
 
       <p className="fineprint" data-testid="coverage-limits">
-        Honest limits: at most {DEFAULT_MAX_FILES} code files per analysis (DEFAULT_MAX_FILES), {kb(DEFAULT_MAX_FILE_BYTES)}{' '}
+        {graph.repository.source==='local' ? <>Local limits · {LOCAL_FILES} code files, 256 KiB each, 6 MiB total including root manifests. No Git history or persistent cache. Languages resolve independently.</> : <>Honest limits: at most {DEFAULT_MAX_FILES} code files per analysis (DEFAULT_MAX_FILES), {kb(DEFAULT_MAX_FILE_BYTES)}{' '}
         per file, {kb(DEFAULT_MAX_TOTAL_BYTES)} total decoded source; vendored/built directories are skipped by policy;
         the repository tree itself must fit GitHub's untruncated listing. Languages resolve independently — no edge
-        crosses between them.
+        crosses between them.</>}
       </p>
       <p className="fineprint tech-only">
         Languages present (from node data): <span className="mono">{model.languages.join(', ') || '—'}</span>
