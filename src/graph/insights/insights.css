@@ -1,0 +1,44 @@
+.structural {
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--rule-strong);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.structural button { cursor: pointer; }
+.structural .structural-toggle, .structural .structural-path {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.structural .structural-toggle { font: 20px var(--display); width: 100%; }
+.structural-toggle span { color: var(--vermilion-deep); margin-right: 5px; }
+.structural h3 { font: 19px var(--display); margin: 18px 0 5px; }
+.structural p { margin: 6px 0; }
+.structural .structural-path {
+  color: var(--blueprint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font: 12px/1.6 var(--mono);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.structural .structural-path:hover { color: var(--vermilion-deep); }
+.structural-columns {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.structural ol, .structural ul { list-style: none; padding: 0; margin: 0; }
+.structural li { border-top: 1px solid var(--rule); padding: 4px 0; }
+.structural strong { display: inline-block; min-width: 3ch; font-family: var(--mono); }
+.structural-note { color: var(--ink-2); font-size: 13px; }
+.structural-loop { background: var(--paper-raised); padding: 12px 16px; margin-top: 10px; }
+.structural-loop h4 { margin: 0 0 6px; font: 12px var(--mono); }
+@media (max-width: 640px) {
+  .details-panel:has(.structural) .details-header { flex-wrap: wrap; gap: 8px; }
+  .details-panel:has(.structural) .details-toggle { flex-basis: 100%; }
+}

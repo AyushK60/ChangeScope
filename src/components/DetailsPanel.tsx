@@ -8,6 +8,7 @@ import type { RepositoryGraph } from '../graph/types'
 import type { GraphIndex } from '../graph/graphUtils'
 import type { RehearsalPlan } from '../graph/rehearsal'
 import type { View } from '../state/navigation'
+import { Insights } from '../graph/insights/Insights'
 import { Inspector } from './Inspector'
 import { CoveragePanel } from './CoveragePanel'
 import { RehearsalPanel } from './RehearsalPanel'
@@ -115,6 +116,7 @@ export function DetailsPanel({
       </div>
       {open && (
         <div className="details-content" id="details-content">
+          <Insights graph={graph} index={index} onOpenModule={onOpenModule} />
           {coverageOpen && (
             <div id="coverage-content" className="coverage-content" data-testid="coverage-content">
               <CoveragePanel graph={graph} />

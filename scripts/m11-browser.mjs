@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const milestone = process.argv[1].includes("e2e-m12") ? "m12" : "m11"
-const SHOTS = join(ROOT,"docs","screenshots",milestone,process.argv.includes("--before")?"before":"after")
+const preview = process.argv.includes('--preview')
+const SHOTS = join(ROOT, 'docs', 'screenshots', milestone, preview ? 'preview' : process.argv.includes('--before') ? 'before' : 'after')
 let CDP_PORT
-const DEV_URL = "http://127.0.0.1:5174/"
+const DEV_URL = preview ? 'http://127.0.0.1:4174/' : 'http://127.0.0.1:5174/'
 const BROWSER = process.env.E2E_BROWSER ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
 const SIM_LABEL = 'SIMULATED GitHub responses (not a real repo)'
 
@@ -37,6 +38,10 @@ function generateLargeFixture(mutation) {
   push('src/core/loopB.ts', `import { loopC } from '/src/core/loopC';\nexport const loopB = () => loopC();\n`)
   push('src/core/loopC.ts', `import { loopA } from '/src/core/loopA';\nimport { kernelFn } from '/src/core/kernel';\nexport const loopC = () => { kernelFn('cycle'); return loopA(); };\n`)
   if (mutation) push('src/render/added-in-v2.ts', `import { kernelFn } from '/src/core/kernel';\nexport const addedInV2 = () => kernelFn('added');\n`)
+  if (preview && milestone === 'm12') {
+    files.clear()
+    for (let i = 0; i < 7; i++) push('cycle/'+i+'.ts', "import './"+((i+1)%7)+"'\n")
+  }
   const tree = [...files.entries()].map(([path, content]) => ({
     path,
     type: 'blob',
@@ -260,9 +265,9 @@ async function load(dense) {
     await type(sel('landing-url-input'),'octo/large-sim')
     await tap('landing-url-submit')
   }
-  await waitFor('!!window.__sigma && !!window.__changescope',60000)
+  await waitFor(preview ? '!!document.querySelector(".sigma-nodes")' : '!!window.__sigma && !!window.__changescope',60000)
   await sleep(850)
-  console.log(await evaluate('[__changescope.graph.nodes.length,__changescope.graph.edges.length]'))
+  if (!preview) console.log(await evaluate('[__changescope.graph.nodes.length,__changescope.graph.edges.length]'))
 }
 async function run(test) {
   const dir=join(ROOT,'node_modules','.cache')
