@@ -17,6 +17,10 @@
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import './GraphView.css'
+import { useDialogFocus } from '../lib/dialogFocus'
+import { drawLocator } from './GraphLocator'
+import { intersects, labelBudget, placeLabel, type Box } from '../graph/plateLabels'
 import Graph from 'graphology'
 import Sigma from 'sigma'
 import type { RepositoryGraph } from '../graph/types'
@@ -45,8 +49,8 @@ const LABEL_PAD = 15
 /** Reserved viewport margins for overlays (marginalia rail right, controls bottom). */
 const FRAME_PAD_WIDE = { left: 26, right: 300, top: 22, bottom: 92 }
 const FRAME_PAD_NARROW = { left: 14, right: 14, top: 14, bottom: 140 }
-/** Phones: reserve room on the right for Sigma's right-of-node labels. */
-const FRAME_PAD_PHONE = { left: 14, right: 56, top: 14, bottom: 140 }
+/** Phone labels can now use either side. Keep the plate below the metadata. */
+const FRAME_PAD_PHONE = { left: 10, right: 10, top: 116, bottom: 84 }
 const NARROW_BREAKPOINT = 900
 
 interface GraphViewProps {
@@ -94,6 +98,49 @@ export function GraphView({
   onNodeClick,
   onBack,
 }: GraphViewProps) {
+  const paneRef = useRef<HTMLDivElement>(null)
+  const locatorRef = useRef<HTMLCanvasElement>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [locator, setLocator] = useState(false)
+  const rehearsing = !!rehearsalView
+  useLayoutEffect(() => {
+    const pane = paneRef.current
+    const card = pane?.parentElement?.querySelector<HTMLElement>('.rehearsal-card')
+    if (!pane || !card || !rehearsing) return
+    const observer = new ResizeObserver(() => {
+      pane.style.setProperty('--card-space', (card.offsetHeight + 20) + 'px')
+    })
+    observer.observe(card)
+    return () => {
+      observer.disconnect()
+      pane.style.removeProperty('--card-space')
+    }
+  }, [rehearsing])
+  useDialogFocus(expanded, paneRef)
+  useEffect(() => {
+    if (!expanded) return
+    const siblings: HTMLElement[] = []
+    for (let el: HTMLElement | null = paneRef.current; el?.parentElement && el !== document.body; el = el.parentElement) {
+      for (const sibling of el.parentElement.children) {
+        if (sibling !== el && sibling instanceof HTMLElement && !sibling.inert) {
+          siblings.push(sibling)
+          sibling.inert = true
+        }
+      }
+    }
+    const handle = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === '/') {
+        event.stopPropagation()
+        event.preventDefault()
+        if (event.key === 'Escape') setExpanded(false)
+      }
+    }
+    window.addEventListener('keydown', handle, true)
+    return () => {
+      window.removeEventListener('keydown', handle, true)
+      for (const sibling of siblings) sibling.inert = false
+    }
+  }, [expanded])
   const containerRef = useRef<HTMLDivElement | null>(null)
   const sigmaRef = useRef<Sigma | null>(null)
   const universeRef = useRef<UniverseBuild | null>(null)
@@ -289,7 +336,9 @@ export function GraphView({
       const width = container?.clientWidth ?? 1200
       const height = container?.clientHeight ?? 640
       const narrow = width < NARROW_BREAKPOINT
-      const pad = width < 640 ? FRAME_PAD_PHONE : narrow ? FRAME_PAD_NARROW : FRAME_PAD_WIDE
+      const full = paneRef.current?.classList.contains('expanded')
+      const pad = full ? { left: 18, right: 18, top: 56, bottom: 76 }
+        : width < 640 ? FRAME_PAD_PHONE : narrow ? FRAME_PAD_NARROW : FRAME_PAD_WIDE
       const groupView = viewRef.current.kind === 'group'
 
       const points: FitPoint[] = []
@@ -304,7 +353,7 @@ export function GraphView({
         // Group plates carry a survey ring + label below: reserve that footprint
         // so framing never clips the cartography.
         if (node.kind === 'group' && !groupView) {
-          const reach = ((universe.territory.get(node.id) ?? 0.3) + 0.16) / span
+          const reach = ((universe.territory.get(node.id) ?? 0.3) + (narrow ? 0.04 : 0.12)) / span
           points.push(
             { x: present.nx + reach, y: present.ny, pad: 6 },
             { x: present.nx - reach, y: present.ny, pad: 6 },
@@ -320,7 +369,7 @@ export function GraphView({
           height,
           ...pad,
           minRatio: 0.16,
-          maxRatio: 1.35,
+          maxRatio: 6,
         },
         (p, cam) => project(sigma, p, cam),
       )
@@ -530,10 +579,25 @@ export function GraphView({
       })
     }
 
+    const busy = () => viewRef.current.kind === 'focus' && visibleEdgesRef.current.size > 52
+    let labelBoxes: Box[] = []
+    let labelCount = 0
+    let overlayCount = 0
+    let frame: Box
     let sigma: Sigma
     try {
       sigma = new Sigma(g, container, {
         renderEdgeLabels: false,
+        nodeReducer: (id, data) => {
+          const current = viewRef.current
+          if (current.kind === 'focus' && presentationRef.current?.nodes.get(id)?.dimmed) {
+            return { ...data, size: Math.min(1.6, data.size * 0.4), color: 'rgba(92,83,69,0.18)' }
+          }
+          if (!busy() || current.kind !== 'focus' || current.moduleId === id) return data
+          return { ...data, size: data.size * 0.31 }
+        },
+        edgeReducer: (_, data) => busy() ? { ...data, size: data.size * 0.32 } : data,
+        minEdgeThickness: 0.35,
         labelColor: { color: PALETTE.label },
         labelFont: MONO_STACK,
         labelSize: 11.5,
@@ -543,7 +607,10 @@ export function GraphView({
         maxCameraRatio: 6,
         defaultEdgeType: 'line',
         defaultDrawNodeHover: drawHoverInstrument as never,
-        defaultDrawNodeLabel: drawPlatedNodeLabel as never,
+        defaultDrawNodeLabel: (ctx, data, settings) => {
+          if (!frame || labelCount >= labelBudget(frame.x1, frame.y1)) return
+          if (drawPlatedNodeLabel(ctx, data, settings, frame, labelBoxes)) labelCount++
+        },
       })
     } catch (error) {
       // Context creation can also fail after the probe (lost context, driver
@@ -554,6 +621,26 @@ export function GraphView({
       return
     }
     sigmaRef.current = sigma
+    sigma.on('beforeRender', () => {
+      const { width, height } = sigma.getDimensions()
+      const rail = width >= NARROW_BREAKPOINT && !paneRef.current?.classList.contains('expanded')
+      frame = { x0: 8, x1: width - (rail ? 300 : 8), y0: 8, y1: height - 58 }
+      labelCount = 0
+      labelBoxes = []
+      const origin = container.getBoundingClientRect()
+      for (const el of paneRef.current?.querySelectorAll('.canvas-readout,.graph-watermark,.graph-controls,.locator') ?? []) {
+        const r = el.getBoundingClientRect()
+        labelBoxes.push({ x0: r.left - origin.left, y0: r.top - origin.top, x1: r.right - origin.left, y1: r.bottom - origin.top })
+      }
+      overlayCount = labelBoxes.length
+      for (const id of visibleRef.current) {
+        const node = sigma.getNodeDisplayData(id)
+        if (!node || node.size < 1) continue
+        const { x, y } = sigma.framedGraphToViewport(node)
+        const r = Math.max(0, sigma.scaleSize(node.size) - 2)
+        labelBoxes.push({ x0: x - r, x1: x + r, y0: y - r, y1: y + r })
+      }
+    })
 
     // One fixed coordinate frame for every semantic level. Without this Sigma
     // re-normalizes against the CURRENT node extent whenever the graph is
@@ -566,7 +653,9 @@ export function GraphView({
       y: [universe.frame.minY, universe.frame.maxY],
     })
 
-    sigma.on('clickNode', ({ node }: { node: string }) => {
+    sigma.on('clickNode', ({ node, event }) => {
+      if (pickingModeRef.current === 'fallback') return
+      node = nodeAtPx(event.x, event.y) ?? node
       // The node under the cursor is about to be re-composed; keeping hover
       // would show a stale annotation and dim the new view around the old hub.
       hoveredIdRef.current = null
@@ -578,7 +667,8 @@ export function GraphView({
       hoveredIdRef.current = null
       setHoveredId(null)
     })
-    sigma.on('enterNode', ({ node }: { node: string }) => {
+    sigma.on('enterNode', ({ node, event }) => {
+      node = nodeAtPx(event.x, event.y) ?? node
       hoveredIdRef.current = node
       setHoveredId(node)
     })
@@ -989,7 +1079,8 @@ export function GraphView({
         const screen = screenOf(node.id)
         if (screen) overviewNodePoints.push(screen)
       }
-      const placedLabels: LabelBox[] = []
+      const placedLabels: LabelBox[] = labelBoxes.slice(0, overlayCount)
+      let areaLabels = 0
 
       // Each group plate: survey ring through its members, spokes, ticks, label.
       // In an area view only that area is surveyed; the rest are not on the plate.
@@ -1105,7 +1196,9 @@ export function GraphView({
           const leafLabel = rawLabel.split('/').map((part) => part.trim()).filter(Boolean).pop() ?? rawLabel
           // On a phone the full path is wider than the space between areas;
           // the leaf name is what the reader needs at that scale.
-          const label = (width < 640 ? leafLabel : rawLabel).replace(/\s*\/\s*/g, ' / ').toUpperCase()
+          const name = (width < 640 ? leafLabel : rawLabel).replace(/\s*\/\s*/g, ' / ').toUpperCase()
+          const limit = width < 640 ? 16 : 36
+          const label = name.length > limit ? name.slice(0, limit - 1) + '…' : name
           const countText = group
             ? `${group.nodeIds.length} ${group.nodeIds.length === 1 ? 'FILE' : 'FILES'}`
             : ''
@@ -1114,7 +1207,7 @@ export function GraphView({
             // open centre. The outside count joins the stack instead of
             // floating across the survey ring, where it collided with the
             // boundary files it was describing.
-            const labelY = hub.y + Math.max(disc + 32, 64)
+            const labelY = hub.y + Math.max(disc + 24, width < 520 ? 44 : 64)
             inkLabel(ctx, label, hub.x, labelY, PALETTE.ink, 10)
             // Phone plates keep only the name: the count line landed on the
             // label of the boundary file sitting just below it, and the readout
@@ -1140,7 +1233,7 @@ export function GraphView({
             // first candidate slot that does not sit on a file or another
             // label. This is what keeps dense maps legible when they shrink.
             const boxW = Math.max(textWidth(ctx, label, 10), textWidth(ctx, countText, 8.5))
-            const rightBound = width >= NARROW_BREAKPOINT ? width - 300 : width - 16
+            const rightBound = frame?.x1 ?? width - 16
             let dx = hub.x - width / 2
             let dy = hub.y - height / 2
             const dist = Math.hypot(dx, dy) || 1
@@ -1154,6 +1247,12 @@ export function GraphView({
               { x: hub.x + radius + 22, y: hub.y, align: 'left' },
               { x: hub.x - radius - 22, y: hub.y, align: 'right' },
             ]
+            for (const distance of [radius + 48, radius + 80]) {
+              for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4
+                candidates.push({ x: hub.x + distance * Math.cos(a), y: hub.y + distance * Math.sin(a), align: 'center' })
+              }
+            }
             let best = candidates[0]
             let bestScore = Infinity
             for (const candidate of candidates) {
@@ -1178,7 +1277,11 @@ export function GraphView({
               }
               if (score === 0) break
             }
-            placedLabels.push(boxOf(best.x, best.y, boxW, best.align))
+            const chosen = boxOf(best.x, best.y, boxW, best.align)
+            if (bestScore > 0 || areaLabels >= labelBudget(rightBound, height) || chosen.x0 < 4 ||
+              placedLabels.some(box => intersects(box, chosen))) continue
+            areaLabels++
+            placedLabels.push(chosen)
             // Leader tick from the plate rim toward the label.
             const leadAngle = Math.atan2(best.y - hub.y, best.x - hub.x)
             ctx.strokeStyle = hub.color
@@ -1208,7 +1311,7 @@ export function GraphView({
             .filter((n) => presentation.nodes.get(n.id)?.visible)
             .map((n) => screenOf(n.id))
             .filter((p): p is ScreenPoint => p !== null)
-          const ringLabels: LabelBox[] = []
+          const ringLabels: LabelBox[] = labelBoxes.slice()
           // A hop count is an annotation, not a node: put it where the ring is
           // empty. Pinning it due east used to write "1 HOP" straight through
           // whichever file happened to sit there.
@@ -1237,7 +1340,7 @@ export function GraphView({
               }
               if (!best || score < best.score) best = { x, y, box, score }
             }
-            if (!best) return
+            if (!best || best.score >= 240) return
             ringLabels.push(best.box)
             inkLabel(ctx, text, best.x, best.y, color, size)
           }
@@ -1357,6 +1460,7 @@ export function GraphView({
       ;(sigma as unknown as { render: () => void }).render()
     }
     const drawAllLayers = () => {
+      drawLocator(locatorRef.current, sigma, visibleRef.current)
       drawEnclosures()
       drawCartography()
       drawPulses()
@@ -1434,12 +1538,14 @@ export function GraphView({
         const display = sigma.getNodeDisplayData(node.id)
         if (!display) continue
         const v = sigma.framedGraphToViewport({ x: display.x, y: display.y })
-        const radius = Math.max(11, (display.size ?? 4) * 1.15 + 4)
+        const radius = Math.max(9, sigma.scaleSize(display.size) + 3)
         const d2 = (v.x - px) * (v.x - px) + (v.y - py) * (v.y - py)
+        if (node.kind === 'group' && viewRef.current.kind === 'overview' && d2 <= (display.size + 2.5) ** 2) return node.id
         if (d2 <= radius * radius && (!best || d2 < best.d2)) best = { id: node.id, d2 }
       }
       return best?.id ?? null
     }
+    pickingModeRef.current = 'probing'
     let cleanupPickingFallback: (() => void) | null = null
     const probePicking = () => {
       const firstVisible = universe.nodes.find((n) => n.kind === 'group')
@@ -1881,9 +1987,11 @@ export function GraphView({
 
   return (
     <div
-      className={`graph-pane view-${view.kind}`}
+      ref={paneRef}
+      className={`graph-pane view-${view.kind}${expanded ? ' expanded' : ''}`}
       data-testid="graph-pane"
-      role="img"
+      role={expanded ? 'dialog' : 'region'}
+      aria-modal={expanded || undefined}
       aria-label={`Dependency graph, ${view.kind} view, ${graph.nodes.length} modules and ${graph.edges.length} imports`}
     >
       <div ref={containerRef} className="graph-canvas" onMouseMove={trackMouse} data-testid="graph-canvas" />
@@ -1941,14 +2049,35 @@ export function GraphView({
         </div>
       )}
 
-      <div className="graph-controls" role="group" aria-label="Zoom controls">
+      <div className="graph-controls" role="group" aria-label="Graph controls">
         <button type="button" onClick={() => zoom(1)} aria-label="Zoom in" data-testid="zoom-in">+</button>
         <button type="button" onClick={() => zoom(-1)} aria-label="Zoom out" data-testid="zoom-out">−</button>
         <button type="button" onClick={fit} aria-label="Fit graph to view" data-testid="zoom-fit">
           <span aria-hidden>⤢</span>
         </button>
+        {!rendererUnavailable && <>
+          <button type="button" className="sheet-tool locator-toggle" data-testid="map-toggle"
+            aria-expanded={locator} aria-label="Minimap" onClick={() => {
+              setLocator(!locator)
+              sigmaRef.current?.scheduleRender()
+            }}>Inset</button>
+          {locator && <canvas className="locator" ref={locatorRef} width={320} height={200}
+            role="img" aria-label="Minimap with current viewport outlined" />}
+          <button type="button" className="sheet-tool" data-testid="graph-expand"
+            aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Restore' : 'Expand'}
+          </button>
+        </>}
       </div>
 
+      <div className="canvas-direction" aria-hidden>
+        <span>A</span>
+        <span className="direction-rule" />
+        <span className="direction-arrow">→</span>
+        <span>B</span>
+        <span className="direction-note">A imports B</span>
+      </div>
+      <div className="plate-caption">
       <div className="canvas-readout" aria-hidden>
         <span className="readout-kicker">PLATE {view.kind === 'overview' ? 'I' : view.kind === 'group' ? 'II' : 'III'}</span>
         <span className="readout-title">{plateLabel}</span>
@@ -1975,14 +2104,6 @@ export function GraphView({
         )}
       </div>
 
-      <div className="canvas-direction" aria-hidden>
-        <span>A</span>
-        <span className="direction-rule" />
-        <span className="direction-arrow">→</span>
-        <span>B</span>
-        <span className="direction-note">A imports B</span>
-      </div>
-
       <div
         className={`graph-watermark${graph.repository.source === 'synthetic' ? '' : ' real'}`}
         data-testid="synthetic-watermark"
@@ -1992,6 +2113,7 @@ export function GraphView({
           : graph.repository.source === 'github'
             ? `GITHUB · ${graph.repository.identity} @ ${(graph.repository.revision ?? '').slice(0, 10)} · PARSE-ONLY`
             : 'LOCAL ANALYSIS · PARSE-ONLY'}
+      </div>
       </div>
     </div>
   )
@@ -2023,6 +2145,8 @@ function drawPlatedNodeLabel(
   context: CanvasRenderingContext2D,
   data: LabelDrawData,
   settings: LabelDrawSettings,
+  frame: Box,
+  occupied: Box[],
 ) {
   const label = data.label
   if (!label) return
@@ -2030,15 +2154,15 @@ function drawPlatedNodeLabel(
   context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`
   context.textAlign = 'left'
   context.textBaseline = 'alphabetic'
-  const x = data.x + data.size + 3
-  const y = data.y + size / 3
-  const width = context.measureText(label).width
-  const padX = 3
-  const top = y - size * 0.82
-  fillLabelPlate(context, x - padX, top, width + padX * 2, size * 1.16)
+  const width = context.measureText(label).width + 6
+  const box = placeLabel(data.x, data.y, data.size, width, size * 1.2, frame, occupied)
+  if (!box) return false
+  occupied.push(box)
+  fillLabelPlate(context, box.x0, box.y0, width, size * 1.2)
   const color = settings.labelColor.color ?? PALETTE.label
   context.fillStyle = color
-  context.fillText(label, x, y)
+  context.fillText(label, box.x0 + 3, box.y0 + size * 0.9)
+  return true
 }
 
 function fillLabelPlate(context: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
