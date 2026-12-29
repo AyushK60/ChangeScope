@@ -120,6 +120,10 @@ try {
   assert.deepEqual(result.frames.map(f=>f.reason??f.status),['ready','limit','ready','limit','ready'])
   assert.equal(result.frames[0].graph.edges[0].evidence.length,4096)
   assert.equal(result.frames[2].graph.groups.length,512)
+  if(process.argv.includes('--browser')) {
+    const {verifyHistory}=await import('./e2e-m15.mjs')
+    await verifyHistory(dir,out,bounded)
+  }
   git('switch','-q','later')
   assert.match(run(0,'--help'),/history/)
   assert.match(run(0,'rehearse','src/core file.ts'),/1 hop.*src\/app.ts/)

@@ -3,7 +3,7 @@ import { cacheKeyFor } from '../ingest/cache'
 import { createGitHubClientOptions, parseCommitSha, type FetchLike } from '../ingest/github'
 import { RepoTooLargeError } from '../ingest/ingest'
 import { ingestRevisionPair, parseRevisionPairInput } from '../ingest/revisionPair'
-import { HistoryError, utc, validateSnapshot } from '../exchange/validateHistory'
+import { HistoryError, HistoryLimitError, utc, validateSnapshot } from '../exchange/validateHistory'
 
 export type Slot = (HistoryFrame & { requested?: string; cached?: boolean }) |
   { status: 'unresolved'; requested: string; reason: 'unavailable' | 'limit' | 'duplicate' }
@@ -87,8 +87,9 @@ export async function githubHistory(request: ReturnType<typeof parseRequest>, ca
         ready = {status:'ready', revision:sha, committedAt, graph}
       }
       signal.throwIfAborted()
-      bytes += new TextEncoder().encode(JSON.stringify(ready)).length
-      if (bytes > MAX_HISTORY_BYTES) throw new RepoTooLargeError('History budget')
+      const size = new TextEncoder().encode(JSON.stringify(ready)).length
+      if (bytes + size > MAX_HISTORY_BYTES) throw new RepoTooLargeError('History budget')
+      bytes += size
       if (!cached && !retryable) {
         if (cache.size >= 6) cache.delete(cache.keys().next().value!)
         cache.set(key(revision), ready)
@@ -96,7 +97,7 @@ export async function githubHistory(request: ReturnType<typeof parseRequest>, ca
       frames.push({...ready, requested, cached:!!cached})
     } catch (error) {
       signal.throwIfAborted()
-      const reason = limited || error instanceof RepoTooLargeError ? 'limit' : 'unavailable'
+      const reason = limited || error instanceof RepoTooLargeError || error instanceof HistoryLimitError ? 'limit' : 'unavailable'
       if (revision) pins.add(revision)
       frames.push(revision ? {status:'missing', requested, reason, revision, committedAt}
         : {status:'unresolved', requested, reason})

@@ -160,7 +160,7 @@ async function clickAt(x, y) {
 }
 
 async function click(selector) {
-  await evaluate(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' })`)
+  await evaluate(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center', behavior: 'instant' })`)
   await sleep(100)
   const center = await centerOf(selector)
   if (!center) throw new Error('element not found or not visible: ' + selector)

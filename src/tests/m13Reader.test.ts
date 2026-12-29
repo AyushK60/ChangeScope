@@ -104,3 +104,26 @@ it('retries incomplete blob downloads instead of replaying a transient partial r
   expect((await run()).frames[0]).toMatchObject({status:'ready',graph:{coverage:{supportedFiles:2}}})
   expect(cache.size).toBe(1)
 })
+
+it('reports excessive GitHub evidence as a limit and still opens the next pin', async () => {
+  const first = 'a'.repeat(40), second = 'b'.repeat(40)
+  const sources = new Map([
+    ['c'.repeat(40), "import './b'\n".repeat(4097)],
+    ['d'.repeat(40), 'export {}'],
+  ])
+  const fetcher = async (url:string) => {
+    const sha = new URL(url).pathname.split('/').pop()!
+    if (url.includes('/commits/')) return Response.json({sha})
+    if (url.includes('/trees/')) return Response.json({truncated:false,
+      tree:[...sources].map(([id,body],i)=>({
+        path:i?'b.ts':'a.ts',type:'blob',mode:'100644',sha:id,size:body.length,
+      })).slice(sha===first?0:1)})
+    return Response.json({content:btoa(sources.get(sha)!),encoding:'base64'})
+  }
+  const result = await githubHistory(parseRequest('team/demo',first+' '+second),new Map(),
+    new AbortController().signal,vi.fn(),fetcher)
+  expect(result.frames).toMatchObject([
+    {revision:first,status:'missing',reason:'limit'},
+    {revision:second,status:'ready'},
+  ])
+})

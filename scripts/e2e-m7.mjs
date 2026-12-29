@@ -318,7 +318,7 @@ async function centerOf(selector) {
   return evaluate(`(() => {
     const el = document.querySelector(${JSON.stringify(selector)})
     if (!el) return null
-    el.scrollIntoView({ block: 'center' })
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
     const r = el.getBoundingClientRect()
     if (r.width === 0 && r.height === 0) return null
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
@@ -326,7 +326,7 @@ async function centerOf(selector) {
 }
 
 async function click(selector) {
-  await evaluate(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center' })`)
+  await evaluate(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ block: 'center', behavior: 'instant' })`)
   await sleep(120)
   const center = await centerOf(selector)
   if (!center) throw new Error('element not found or not visible: ' + selector)
