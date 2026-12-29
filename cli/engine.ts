@@ -11,6 +11,7 @@ import type { HistoryBundle, HistoryFrame } from '../src/exchange/history'
 import { HISTORY_FORMAT } from '../src/exchange/history'
 
 export { MAX_HISTORY_BYTES, MAX_HISTORY_FRAMES } from '../src/exchange/history'
+export { validateHistory, HistoryLimitError, HistoryError } from '../src/exchange/validateHistory'
 export { MAX_ENTRIES, safePath } from '../src/ingest/local/paths'
 export { isLikelyVendored } from '../src/ingest/ingest'
 export { MAX_RULESET_JSON_BYTES, GuardrailRuleError } from '../src/graph/guardrails'

@@ -3,6 +3,7 @@ import { spawnSync, execFileSync } from 'node:child_process'
 import { existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { validateHistory } from '../cli/generated/engine.mjs'
 
 const project = fileURLToPath(new URL('../',import.meta.url))
 process.chdir(project)
@@ -54,6 +55,7 @@ try {
   run(3,'history','--last','4','--out',out,'--label','M14 fixture')
   const data=readFileSync(out,'utf8')
   const bundle=JSON.parse(data)
+  validateHistory(bundle)
   assert.deepEqual(bundle.frames.map(f=>f.revision),[a,b,gap,c])
   assert.deepEqual(bundle.frames.map(f=>f.status),['ready','ready','missing','ready'])
   assert.deepEqual(bundle.frames.map(f=>f.graph?.edges.length),[1,3,undefined,1])
@@ -93,6 +95,32 @@ try {
   assert.equal(frames[1].committedAt,null)
   assert.equal(git('status','--porcelain'),before)
   assert.equal(git('rev-parse','HEAD'),c)
+  // Exercise both sides of the wire limits with actual committed sources.
+  git('switch','-qc','limits')
+  put('src/app.ts',"import './core file'\n".repeat(4096))
+  const exactEvidence=commit(5)
+  put('src/app.ts',"import './core file'\n".repeat(4097))
+  const overEvidence=commit(6)
+  put('src/app.ts',"import './core file'\n")
+  // The root group is always present, along with src.
+  for(let i=1;i<=510;i++){
+    mkdirSync(join(repo,'pkg'+i))
+    put('pkg'+i+'/index.ts','export {}')
+  }
+  const exactGroups=commit(7)
+  mkdirSync(join(repo,'extra'))
+  put('extra/index.ts','export {}')
+  const overGroups=commit(8)
+  const bounded=join(dir,'bounded.history.json')
+  const revisions=[exactEvidence,overEvidence,exactGroups,overGroups,c]
+  run(3,'history',...revisions,'--out',bounded)
+  const result=JSON.parse(readFileSync(bounded))
+  validateHistory(result)
+  assert.deepEqual(result.frames.map(f=>f.revision),revisions)
+  assert.deepEqual(result.frames.map(f=>f.reason??f.status),['ready','limit','ready','limit','ready'])
+  assert.equal(result.frames[0].graph.edges[0].evidence.length,4096)
+  assert.equal(result.frames[2].graph.groups.length,512)
+  git('switch','-q','later')
   assert.match(run(0,'--help'),/history/)
   assert.match(run(0,'rehearse','src/core file.ts'),/1 hop.*src\/app.ts/)
   assert.match(run(0,'report','--format','html'),/<html/i)

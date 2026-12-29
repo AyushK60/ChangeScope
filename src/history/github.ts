@@ -3,7 +3,7 @@ import { cacheKeyFor } from '../ingest/cache'
 import { createGitHubClientOptions, parseCommitSha, type FetchLike } from '../ingest/github'
 import { RepoTooLargeError } from '../ingest/ingest'
 import { ingestRevisionPair, parseRevisionPairInput } from '../ingest/revisionPair'
-import { HistoryError, utc, validateSnapshot } from './reader'
+import { HistoryError, utc, validateSnapshot } from '../exchange/validateHistory'
 
 export type Slot = (HistoryFrame & { requested?: string; cached?: boolean }) |
   { status: 'unresolved'; requested: string; reason: 'unavailable' | 'limit' | 'duplicate' }

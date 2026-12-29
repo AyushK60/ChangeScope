@@ -72,3 +72,7 @@ Use a normal, stationary local checkout root with a real .git directory and trus
 - Output contains relative names and import evidence. Common absolute paths, URLs, controls and credential patterns cause rejection. This is no guarantee of secret detection. Use exclusions and review before sharing. No source bodies, raw Git diagnostics or absolute checkout paths are intentionally included.
 
 The [generated fixture](../scripts/m14-demo.history.json) comes from four real local commits with generated source. Expect 2 modules / 1 edge, 3 / 3 with a cycle, an unavailable frame with no source, then 2 / 1. `npm run test:cli` recreates it in an isolated temporary repository and checks structural equality. For first creation only, `node scripts/m14-test.mjs --generate` requires the fixture path to be absent.
+
+### Browser interoperability (M14.5)
+
+The CLI validates each serialized history snapshot with the same v1 validator as Time Machine. Each graph supports 512 groups including the root, with up to 4,096 evidence entries per dependency or unresolved import. A list overflow produces a missing frame with reason `limit`, a diagnostic on stderr and exit 3. Other eligible frames remain available. No comparison spans a gap. Unsupported metadata or incompatible content fails before output. These history limits do not lower the standalone analysis limits.

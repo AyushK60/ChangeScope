@@ -2,7 +2,8 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { lstatSync } from 'node:fs'
 import { check, relativeName, Limit, output } from './io.mjs'
-import { MAX_ENTRIES, MAX_HISTORY_BYTES, MAX_HISTORY_FRAMES, history } from './generated/engine.mjs'
+import { MAX_ENTRIES, MAX_HISTORY_BYTES, MAX_HISTORY_FRAMES, history,
+  validateHistory, HistoryLimitError, HistoryError } from './generated/engine.mjs'
 
 const oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 class Unavailable extends Error {}
@@ -102,6 +103,13 @@ export function repository(root,analyze) {
     check(ids.every(id=>oid.test(id)) && new Set(ids).size===ids.length,'Expected distinct commit IDs.')
     if (ids.length<Number(last)) console.error('Fewer local commits available than requested. Check clone depth.')
     const bundle = history(label,[])
+    // Validate metadata even when every selected commit is unavailable.
+    try {
+      validateHistory(history(label,[{revision:ids[0],committedAt:null,status:'missing',reason:'unavailable'}]))
+    } catch (e) {
+      if (e instanceof HistoryError) check(false,'Choose a history-compatible repository label.')
+      throw e
+    }
     let remaining = MAX_HISTORY_BYTES-Buffer.byteLength(JSON.stringify(bundle))-1
     for (const revision of ids) {
       let committedAt = null, frame
@@ -110,10 +118,15 @@ export function repository(root,analyze) {
         if (/^-?\d+$/.test(stamp) && Number.isFinite(new Date(Number(stamp)*1000).getTime()))
           committedAt = new Date(Number(stamp)*1000).toISOString()
         frame = {revision,committedAt,status:'ready',graph:await snapshot(revision)}
-        if (Buffer.byteLength(JSON.stringify(frame))>remaining-512*(ids.length-bundle.frames.length)) throw new Limit()
+        const encoded = JSON.stringify(frame)
+        if (Buffer.byteLength(encoded)>remaining-512*(ids.length-bundle.frames.length)) throw new Limit('History byte budget reached.')
+        // Check exactly what the browser sees, including omitted optional properties.
+        validateHistory(history(label,[JSON.parse(encoded)]))
       } catch (e) {
-        const limit = e instanceof Limit || e.message.startsWith('More than')
+        const limit = e instanceof HistoryLimitError || e instanceof Limit || e.message.startsWith('More than')
+        if (e instanceof HistoryError && !limit) check(false,'Snapshot incompatible with history v1. '+e.message)
         if (!limit && !(e instanceof Unavailable) && !e.message.startsWith('No readable')) throw e
+        if (limit) console.error(revision+': '+(e instanceof HistoryLimitError ? e.message : 'Resource or history byte limit reached.'))
         frame = {revision,committedAt,status:'missing',reason:limit?'limit':'unavailable'}
       }
       remaining -= Buffer.byteLength(JSON.stringify(frame))+1
