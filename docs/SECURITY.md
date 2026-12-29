@@ -10,13 +10,13 @@ ChangeScope reads repositories as data. The scanners do not import modules, eval
 |---|---|
 | Open the demo, select a folder, drop a directory or read a ZIP | Once the app has loaded, these actions need no remote analysis service. Local source and graphs stay in browser memory unless you export a result. |
 | Check quota or inspect a public GitHub repository | The browser contacts `api.github.com` directly. GitHub receives request metadata and the relevant repository, ref or object ID. The quota check requests `/rate_limit`. |
-| Reopen a recent snapshot | The browser reads graph data from local storage. A cached pair can also restore a comparison without a network call. |
+| Reopen a recent snapshot | The browser reads graph data from local storage. A cached pair can also restore a comparison without a network call. Automatic comparison reuse excludes known download failures and incomplete configuration. |
 | Import a history bundle | The browser reads a local JSON file and validates its frames. Direct GitHub history is a separate operation that requests public revisions. |
 | Use the CLI | The installed tool reads disk files or local Git objects. It writes to stdout or a file you specify. Building the tool may require npm registry access. |
 
 ### Credentials and caching
 
-Use only public repositories. The optional token on the landing page can authorize quota checks, a survey or a comparison launched there. The [API client](../src/ingest/github.ts) sends the token as a bearer header, omits browser credentials, rejects redirects and requests no HTTP cache. The application keeps the input in memory and does not deliberately write the token to URLs, graph snapshots or exports. The [history client](../src/history/github.ts) uses unauthenticated requests and a separate in-memory frame cache.
+Use only public repositories. The optional token on the landing page can authorize quota checks, a survey or a comparison launched there. For authenticated network runs, ChangeScope checks public repository metadata before reading source. This adds one metadata request to an authenticated comparison. Use a token with minimal access and clear old snapshots on shared devices. The [API client](../src/ingest/github.ts) sends the token as a bearer header, omits browser credentials, rejects redirects and requests no HTTP cache. The application keeps the input in memory and does not deliberately write the token to URLs, graph snapshots or exports. The [history client](../src/history/github.ts) uses unauthenticated requests and a separate in-memory frame cache.
 
 Treat the running page, browser extensions and developer tools as part of the trust boundary. Prefer a trusted local build and leave the token field empty when possible. If the budget runs out, wait for reset, reopen a cached graph or supply a local ZIP. The countdown does not continually poll GitHub.
 

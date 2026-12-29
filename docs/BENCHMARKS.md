@@ -4,16 +4,22 @@ How long does it take to get from a selected repository to a map, then to a list
 
 | Files | Source bytes | Edges | Input | Processing | Graph | Search | Rehearsal |
 | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |
-| 100 | 161,249 | 84 | Folder | 275 | 895 | 7 | 36 |
-| 100 | 161,249 | 84 | ZIP | 323 | 922 | 6 | 36 |
-| 500 | 812,489 | 424 | Folder | 1,028 | 1,731 | 8 | 54 |
-| 500 | 812,489 | 424 | ZIP | 890 | 1,637 | 8 | 56 |
-| 1,000 | 1,626,659 | 849 | Folder | 1,994 | 2,889 | 8 | 66 |
-| 1,000 | 1,626,659 | 849 | ZIP | 1,638 | 2,480 | 7 | 67 |
-| 3,000 | 4,914,859 | 2,549 | Folder | 6,026 | 8,728 | 9 | 134 |
-| 3,000 | 4,914,859 | 2,549 | ZIP | 4,659 | 7,190 | 11 | 129 |
+| 100 | 161,249 | 84 | Folder | 117 | 567 | 24 | 25 |
+| 100 | 161,249 | 84 | ZIP | 117 | 564 | 30 | 25 |
+| 500 | 812,489 | 424 | Folder | 390 | 886 | 23 | 27 |
+| 500 | 812,489 | 424 | ZIP | 368 | 886 | 29 | 28 |
+| 1,000 | 1,626,659 | 849 | Folder | 716 | 1,312 | 24 | 34 |
+| 1,000 | 1,626,659 | 849 | ZIP | 664 | 1,234 | 18 | 33 |
+| 3,000 | 4,914,859 | 2,549 | Folder | 2,059 | 3,286 | 21 | 62 |
+| 3,000 | 4,914,859 | 2,549 | ZIP | 1,836 | 3,083 | 26 | 66 |
 
 **Environment** · 29 December 2026 · Windows 11 Home (10.0.26300) · Intel Core i7-14650HX (16 cores, 24 threads) · 23.7 GiB visible RAM · Node.js 24.22.0 · headless Microsoft Edge 159.0.4402.78, 1440 × 900, reduced motion, SwiftShader enabled.
+
+## Why timings vary
+
+The table shows a quieter run. Windows reported processor load of 2% at the start and 8% at the end. These are spot readings. An earlier run of the same harness started at 67% and reached the first canvas frame in 2,815 / 2,614 ms at 1,000 files and 8,092 / 7,595 ms at 3,000 files (folder / ZIP). Both runs used production bundles, ten source directories plus a root group and the same measurement endpoints. The slower run also spent more time waiting for the worker. These observations show substantial variability before rendering begins. They do not isolate CPU load as the only cause.
+
+For a separate warm-context check, reuse a single browser context, open a fresh page per sample and discard an initial 1,000-file folder run. Three more samples per input produced 1,271 / 1,242 ms to the graph at 1,000 files. Each page still analyzed the source again.
 
 ## How to read the numbers
 
@@ -46,6 +52,6 @@ For a separate CPU-oriented measurement, run `npx vite-node scripts/bench-engine
 | 1,000 | 1,935 | 105 ms | 245 ms | 29.8 ms |
 | 3,000 | 5,870 | 265 ms | 1.91 s | 80.4 ms |
 
-Both benchmarks ran alongside other development workloads. The cost of layout depends on the number of groups as well as the number of modules. Pairwise relaxation does a fixed number of passes over all pairs of groups.
+The separate engine measurements ran alongside other development workloads. The cost of layout depends on the number of groups as well as the number of modules. Pairwise relaxation does a fixed number of passes over all pairs of groups.
 
 An earlier engine run on 3,000 modules found that group layout dominated the time to construct the map. Reusing anchors and replacing repeated map lookups in the [relaxation loop](../src/graph/layout.ts) with numeric arrays reduced the five-run median for layout and universe construction from 2.93 s to 779 ms. This historical measurement uses many more groups than the ten-directory browser fixture.

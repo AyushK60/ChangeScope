@@ -81,3 +81,7 @@ The [generated fixture](../scripts/m14-demo.history.json) comes from four real l
 ### Browser interoperability
 
 The CLI validates each serialized history snapshot with the same v1 validator as Time Machine. Each graph supports 512 groups including the root, with up to 4,096 evidence entries per dependency or unresolved import. A list overflow produces a missing frame with reason `limit`, a diagnostic on stderr and exit 3. Other eligible frames remain available. No comparison spans a gap. Unsupported metadata or incompatible content fails before output. These history limits do not lower the standalone analysis limits.
+
+### Optional browser check
+
+After building the browser app and CLI, install the optional browser tools as described in [Benchmarks](BENCHMARKS.md). Run `node scripts/m14-test.mjs --browser` with Microsoft Edge installed and loopback port 4195 available. The harness builds temporary Git fixtures, loads CLI history in the production preview and verifies playback, gaps, size limits and summary downloads. The default `npm run test:cli` needs neither a browser nor Playwright.

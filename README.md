@@ -83,7 +83,7 @@ ChangeScope reads source without executing it. Local folder and ZIP analysis sta
 
 Check **Coverage** before drawing conclusions. Computed imports, unsupported aliases, runtime wiring and skipped files can hide dependencies. Local browser analysis accepts up to 3,000 source files within a 6 MiB budget. GitHub surveys select at most 160 source files. [Full limits](docs/LIMITATIONS.md)
 
-In three-run medians on a Windows machine with Edge, a synthetic 1,000-file map reached its first canvas frame in **2.89 s from a folder** and **2.48 s from a ZIP**. Source size, group count and machine load matter. [Measurements and reproduction](docs/BENCHMARKS.md)
+On Windows with Edge, the median time to the first canvas frame for 1,000 synthetic files was **1.31 s from a folder** and **1.23 s from a ZIP** in a quieter three-run sample. A busier run on the same machine took 2.82 s and 2.61 s respectively. [Measurements and reproduction](docs/BENCHMARKS.md)
 
 ## Verify and contribute
 
@@ -96,4 +96,4 @@ npm run build:cli
 npm run test:cli
 ```
 
-Local verification on Node.js 24 covered 764 Vitest tests across 53 files and 32 CLI invocations. See [Contributing](CONTRIBUTING.md) for change checks and privacy guidance.
+Local verification on Node.js 24 covered 774 Vitest tests across 53 files and 32 CLI invocations. See [Contributing](CONTRIBUTING.md) for change checks and privacy guidance.

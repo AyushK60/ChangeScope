@@ -10,7 +10,7 @@ Use a small synthetic folder or the built-in demo where possible. Record the inp
 
 - Keep scanners and resolvers in [ingest](src/ingest), graph algorithms in [graph](src/graph) and display behavior in [components](src/components). Preserve shared behavior across the browser and [CLI](cli).
 - An edge **A → B** means A imports B. Traverse incoming edges for change candidates. Show evidence in the original import direction.
-- Add a regression test under [src/tests](src/tests) and keep fixtures deterministic. Use intercepted GitHub responses. Never execute analyzed source or add network calls to local analysis.
+- Place suite files directly in [src/tests](src/tests) using `*.test.ts` or `*.test.mjs`. Keep fixture data in a subdirectory. The discovery check lists files without importing them and compares them with the intended suite. Keep analyzed repositories out of the test directory. Use intercepted GitHub responses. Never execute analyzed source or add network calls to local analysis.
 - Check [privacy boundaries](docs/SECURITY.md) when changing paths, storage or reports. Document new limits. For UI work, verify keyboard navigation, a narrow viewport and reduced motion.
 
 ## Before review
@@ -18,6 +18,7 @@ Use a small synthetic folder or the built-in demo where possible. Record the inp
 ```sh
 npm run typecheck
 npm run lint
+node scripts/check-test-discovery.mjs
 npm test
 npm run build
 npm run build:cli
