@@ -123,3 +123,26 @@ from graph fixtures in tests; print styling exists only as CSS (`@page`,
 no-break rows) with no scripts involved. The print path downloads the HTML
 report rather than opening a tab — the app never opens new tabs or windows
 (banned API scan), and the CSP is not relaxed for exports.
+
+## Local intake
+
+The page enumerates browser-selected entries only. The app does not traverse
+the OS, extract to disk, execute code or persist local graphs. Folder APIs
+expose browser-provided Files and do not reliably expose filesystem link
+metadata. Select a trusted directory boundary. The app never resolves a link.
+Review selected roots and exports. Filename filtering cannot discover secrets
+embedded in ordinary source code.
+
+ZIP support is deliberately narrow. Single-disk ZIP32, stored or raw DEFLATE,
+known sizes, plain ASCII or flagged UTF-8 names, optional timestamp and UID/GID
+metadata. No descriptors, encryption, ZIP64, links, special types, conflicting
+headers, overlaps, path overrides, traversal, ambiguous paths, case-folded
+duplicates or nested archive extensions. Nested content is never unpacked.
+Only selected sources and root manifests are inflated. A terminable worker
+counts output and checks exact length and CRC for those entries. Skipped payloads
+are never inflated or integrity checked. A 16 MiB archive ceiling and 12,000
+entry cap precede selection. Invalid text and binary controls are skipped.
+VCS, dependency, virtual environment, output and common credential names are
+filtered before reading, including protected wrapper directories. See
+src/ingest/local/read.ts for the exact patterns. The same-origin worker runs
+under the existing production policy.

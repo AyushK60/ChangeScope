@@ -54,6 +54,26 @@ All of the above were verified in a fresh cold-start clone on 2026-11-19
 No network is needed to try the app: the landing page offers a clearly
 labelled synthetic demo repository.
 
+## Local surveys
+
+Choose a folder, open a ZIP or drop one directory or ZIP on **On this device**.
+The browser reads supported files in memory. No credentials, upload, saved
+snapshot, Git history or comparison. Exports include relative paths and import
+evidence. Review them before sharing. The demo and GitHub flows remain separate.
+
+The picker root or one enclosing ZIP directory is removed when all files
+share it. Use a wrapper matching the selected folder for parity. Names use NFC
+and forward slashes. Exclusions are comma-separated exact file or directory
+paths relative to that root, case-sensitive without globs. Choose exclusions
+before picking. They cannot re-enable policy exclusions. Retry by selecting again.
+
+Local limits are 160 source files, 256 KiB each and 6 MiB read including
+root package.json and tsconfig.json. Those manifests come first, then sources
+in path order. Skips appear in Coverage. At most 12,000 entries, 16 MiB ZIP
+and 30 seconds for intake. Use a modern browser with workers. Directory drop
+requires the Entries API. Use the picker if unavailable. Use folders for
+unsupported ZIP variants. See [intake rules](docs/SECURITY.md).
+
 ## What you can do
 
 - **Import a repository** — paste a public GitHub URL (or `owner/repo`) on
@@ -132,7 +152,7 @@ field-by-field schema.
 
 ## Honest limits
 
-- **Size.** The ingest cap is 160 source files per run (per-file budget
+- **Size.** The GitHub ingest cap is 160 source files per run (per-file budget
   256 KB, total decoded budget 6 MB) — enforced so coverage and API cost stay
   honest. The engine handles more (see `docs/BENCHMARKS.md`: the full
   pipeline stays interactive to roughly 3,000 modules on the measured
@@ -168,7 +188,7 @@ field-by-field schema.
 - Talks only to the **public GitHub REST API** for repository trees and
   source blobs. A pasted token lives in memory only — never stored, never
   sent anywhere but GitHub, never logged.
-- Results are cached in your browser's `localStorage` so re-analyzing is
+- GitHub results are cached in your browser's `localStorage` so re-analyzing is
   free. Comparison snapshots cache graph + notes, never source text.
   Boundary rules are stored locally per repository identity. "Forget"
   removes them.

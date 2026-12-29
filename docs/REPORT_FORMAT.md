@@ -32,9 +32,14 @@ number can be cross-checked between formats.
 | `tool` | `{ name, version }` — the version comes from `package.json` via a typed import (no drift). |
 | `generatedAt` | ISO 8601 export timestamp from the injectable clock. |
 | `source` | `{ identity, ref, revision }` — `identity` is `owner/name` (or the fixture label); `ref` is the ref text when the session recorded it (single-revision reports may carry `null`); `revision` is the pinned full 40-hex SHA, or `null` when unpinned; demo data is labelled via `dataOrigin`. |
-| `dataOrigin` | `'demo' \| 'snapshot' \| 'live'`. |
+| `dataOrigin` | `'demo' \| 'snapshot' \| 'live' \| 'local'`. |
 | `dataOriginLabel` | The session chip's exact wording: `SYNTHETIC DEMO`, `snapshot cached locally`, `not cached locally`. |
 | `coverage` | The coverage statement: `repositoryCodeFiles`, `filesAnalyzed`, `filesSkippedByReason` (array of `{ reason, count }`, count > 0, sorted), `capped`, `unresolvedImports`, `dynamicImports`, `graphNotes` (verbatim). A missing structured record (pre-M4 snapshot) is carried as `null` — never a fabricated zero. |
+
+Local identity and origin label are **Local folder** or **Local ZIP**. Ref and
+revision are null. CSV tables add a final source column with the origin in the
+header even for empty tables. Reproduction requires the same files and
+exclusions. Local capped indicates byte or file caps, independent of exclusions.
 
 ## `reproduce`
 
